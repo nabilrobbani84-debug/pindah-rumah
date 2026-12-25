@@ -19,6 +19,8 @@ Terakhir dijalankan 25 Desember 2026.
 | FPS, memori, GPU | Unreal Insights | **BELUM DIJALANKAN** |
 | Paket Windows | `Tools\Package.ps1` | **BELUM DIJALANKAN** |
 
+Modul Unreal juga ditinjau oleh agen kedua yang tidak menulis kodenya. Dua belas temuannya sudah ditangani, kecuali pembatas laju permintaan lobi yang dicatat sebagai pekerjaan lanjutan.
+
 Pemeriksaan sintaks memakai tiruan API yang ditulis untuk proyek ini. Ia menangkap salah ketik, tipe yang keliru, dan aturan UHT yang umum, tetapi tidak membuktikan bahwa kode cocok dengan header Unreal yang asli.
 
 ## Playtest bot

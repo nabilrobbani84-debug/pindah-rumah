@@ -27,6 +27,8 @@ APRCharacter::APRCharacter(const FObjectInitializer& ObjectInitializer)
     bUseControllerRotationYaw = false;
     // Posisi pemain lain datang dari snapshot, jadi replikasi gerakan bawaan tidak dipakai.
     SetReplicateMovement(false);
+    // Paling banyak delapan pawn; level lebih panjang daripada jarak relevansi bawaan.
+    bAlwaysRelevant = true;
 
     GetCapsuleComponent()->InitCapsuleSize(30.0f, static_cast<float>(HalfHeight));
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);

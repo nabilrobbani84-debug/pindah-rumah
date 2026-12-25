@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cmath>
 
-#ifndef PRSIMCORE_API
+#ifdef PRSIMCORE_API
+#include "HAL/Platform.h" // UBT mengisi makro ini dengan DLLEXPORT/DLLIMPORT, yang didefinisikan di sini
+#else
 #define PRSIMCORE_API
 #endif
 

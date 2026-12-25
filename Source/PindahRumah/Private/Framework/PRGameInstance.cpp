@@ -115,9 +115,12 @@ void UPRGameInstance::LeaveGame()
     ReturnToMainMenu();
 }
 
-void UPRGameInstance::OnNetworkFailure(UWorld*, UNetDriver*, ENetworkFailure::Type Type, const FString& Error)
+void UPRGameInstance::OnNetworkFailure(UWorld* World, UNetDriver*, ENetworkFailure::Type Type, const FString& Error)
 {
     UE_LOG(LogPindahRumah, Warning, TEXT("Jaringan gagal (%s): %s"), ENetworkFailure::ToString(Type), *Error);
+    // Di host, ini hanya berarti satu pemain terputus; sesinya tetap berjalan.
+    const bool bLostPeer = Type == ENetworkFailure::ConnectionLost || Type == ENetworkFailure::ConnectionTimeout;
+    if (bLostPeer && World && World->GetNetMode() != NM_Client) { return; }
     // Server mengirim kunci teks (Error.*); selain itu tampilkan pesan umum.
     LastError = PR::Text(Error.StartsWith(TEXT("Error.")) ? Error : FString(TEXT("Error.Network")));
 }

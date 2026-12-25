@@ -50,7 +50,7 @@ Paket Windows:
 .\Tools\Package.ps1 -Configuration Shipping
 ```
 
-Hasil paket: `Saved\Packages\Windows\PindahRumah.exe`.
+Hasil paket: `Saved\Packages\Windows\PindahRumah.exe`. Pada pemakaian pertama, skrip ini juga membuat satu material dasar di `Content\PindahRumah\Materials`; simpan berkas itu di Git.
 
 Skrip-skrip ini ditulis tanpa akses ke Windows dan **belum pernah dijalankan**.
 
@@ -69,6 +69,8 @@ Skrip-skrip ini ditulis tanpa akses ke Windows dan **belum pernah dijalankan**.
 | `Unreal Engine 5.8 atau 5.9 tidak ditemukan` | Isi `UE_ROOT` |
 | Diminta mengganti versi engine | Pilih 5.8; 5.9 belum diuji |
 | Teks tampil sebagai kunci, misalnya `Menu.Host` | Folder `Content/Strings` tidak ikut terbawa |
+| Padi, papan, atau bambu tampil abu-abu | Material `M_Dasar` belum dibuat; jalankan `Tools\Unreal\create_materials.py` di editor |
+| Target `PindahRumahServer` gagal | Butuh engine yang dibangun dari kode sumber, bukan dari launcher |
 | Klien tidak bisa tersambung | Alamat, firewall, dan versi build harus sama |
 | Layar kosong setelah mulai | Kirim `Saved/Logs/PindahRumah.log` |
 

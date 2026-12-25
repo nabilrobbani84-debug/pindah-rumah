@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
 
 namespace PR
 {
@@ -19,6 +20,10 @@ UStaticMesh* GetShape(EShape Shape)
 
 UMaterialInterface* GetBaseMaterial()
 {
+    // M_Dasar dibuat Tools/Unreal/create_materials.py dengan izin instancing, yang dibutuhkan build paket.
+    // Tanpa aset itu, editor memakai material bawaan engine.
+    static const TCHAR* const Package = TEXT("/Game/PindahRumah/Materials/M_Dasar");
+    if (FPackageName::DoesPackageExist(Package)) { return LoadObject<UMaterialInterface>(nullptr, Package); }
     return LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 }
 

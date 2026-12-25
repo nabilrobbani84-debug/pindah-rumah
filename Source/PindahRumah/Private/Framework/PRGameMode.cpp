@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/HUD.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -45,7 +46,7 @@ APRGameMode::APRGameMode()
     PlayerControllerClass = APRPlayerController::StaticClass();
     PlayerStateClass = APRPlayerState::StaticClass();
     DefaultPawnClass = APRCharacter::StaticClass();
-    HUDClass = nullptr;
+    HUDClass = AHUD::StaticClass(); // hanya untuk teks pr.Debug; HUD pemain memakai Slate
     // Pawn baru dibuat saat pertandingan mulai, bukan saat pemain masuk lobi.
     bStartPlayersAsSpectators = true;
     Match = CreateDefaultSubobject<UPRMatchComponent>(TEXT("Match"));
@@ -223,8 +224,10 @@ void APRGameMode::StartMatch()
     bool bHasGuard = false;
     int32 Team = 0;
     const auto& Members = Lobby.GetSlots();
+    bool bGuardWanted = false;
+    for (const PRSim::SessionSlot& Member : Members) { bGuardWanted |= Member.bUsed && Member.bWantsGuard; }
     // Slot yang dipakai manusia dulu, lalu bot mengisi sisanya bila host memintanya.
-    const bool bSoloCarrier = State->bFillBots && Lobby.NumUsed() == 1 && !Members[0].bWantsGuard;
+    const bool bSoloCarrier = State->bFillBots && Lobby.NumUsed() == 1 && !bGuardWanted;
     for (int32 Slot = 0; Slot < PRSim::kMaxPlayers; ++Slot)
     {
         if (!Members[Slot].bUsed) { continue; }

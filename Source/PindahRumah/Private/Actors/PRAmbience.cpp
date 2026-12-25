@@ -98,8 +98,9 @@ void APRAmbience::EndPlay(const EEndPlayReason::Type Reason)
 
 APRAmbience* APRAmbience::Find(UWorld* World)
 {
-    if (World) { for (TActorIterator<APRAmbience> It(World); It; ++It) { return *It; } }
-    return nullptr;
+    if (!World) { return nullptr; }
+    TActorIterator<APRAmbience> It(World);
+    return It ? *It : nullptr;
 }
 
 void APRAmbience::PlayUISound(UWorld* World, bool bConfirm)

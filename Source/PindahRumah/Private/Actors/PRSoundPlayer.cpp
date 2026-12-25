@@ -40,7 +40,8 @@ void UPRSoundPlayer::BeginPlay()
     AmbientWave->Duration = INDEFINITELY_LOOPING_DURATION;
     AmbientWave->SoundGroup = SOUNDGROUP_Default;
     AmbientWave->bLooping = false;
-    AmbientWave->OnSoundWaveProceduralUnderflow = FOnSoundWaveProceduralUnderflow::CreateUObject(this, &UPRSoundPlayer::FillAmbient);
+    AmbientWave->OnSoundWaveProceduralUnderflow = FOnSoundWaveProceduralUnderflow::CreateLambda(
+        [Source = Ambient](USoundWaveProcedural* Wave, int32 SamplesNeeded) { Source->Fill(Wave, SamplesNeeded); });
     AmbientPlayer = NewObject<UAudioComponent>(GetOwner());
     AmbientPlayer->bAutoActivate = false;
     AmbientPlayer->bAllowSpatialization = false;
@@ -54,29 +55,27 @@ void UPRSoundPlayer::BeginPlay()
 void UPRSoundPlayer::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (AmbientPlayer) { AmbientPlayer->Stop(); }
-    if (AmbientWave) { AmbientWave->OnSoundWaveProceduralUnderflow.Unbind(); }
     for (UAudioComponent* Player : Players) { if (Player) { Player->Stop(); } }
     Super::EndPlay(Reason);
 }
 
 void UPRSoundPlayer::SetAmbient(const PRSim::AmbientParams& Params)
 {
-    FScopeLock Lock(&AmbientLock);
-    Ambient = Params;
+    FScopeLock Guard(&Ambient->Lock);
+    Ambient->Params = Params;
 }
 
-void UPRSoundPlayer::FillAmbient(USoundWaveProcedural* Wave, int32 SamplesNeeded)
+void UPRSoundPlayer::FAmbientSource::Fill(USoundWaveProcedural* Wave, int32 SamplesNeeded)
 {
-    // Dipanggil dari thread audio: hanya Synth (milik thread ini) dan salinan parameter yang disentuh.
-    PRSim::AmbientParams Params;
+    PRSim::AmbientParams Now;
     {
-        FScopeLock Lock(&AmbientLock);
-        Params = Ambient;
+        FScopeLock Guard(&Lock);
+        Now = Params;
     }
     const int32 Count = FMath::Clamp(SamplesNeeded, 1024, 8192);
     TArray<float> Samples;
     Samples.SetNumUninitialized(Count);
-    Synth.Render(Samples.GetData(), Count, Params);
+    Synth.Render(Samples.GetData(), Count, Now);
     TArray<int16> Pcm;
     Pcm.SetNumUninitialized(Count);
     for (int32 I = 0; I < Count; ++I) { Pcm[I] = static_cast<int16>(FMath::Clamp(Samples[I], -1.0f, 1.0f) * 32767.0f); }

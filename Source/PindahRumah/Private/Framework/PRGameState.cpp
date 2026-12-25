@@ -1,12 +1,13 @@
 #include "Framework/PRGameState.h"
 
 #include "Engine/World.h"
-#include "GameFramework/GameModeBase.h"
 #include "Net/UnrealNetwork.h"
 
 #include "Actors/PRAmbience.h"
 #include "Actors/PRHouseActor.h"
 #include "Actors/PRLevelActor.h"
+#include "Framework/PRGameMode.h"
+#include "Framework/PRMatchComponent.h"
 #include "PRCommon.h"
 
 APRGameState::APRGameState()
@@ -30,11 +31,17 @@ void APRGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
     DOREPLIFETIME(APRGameState, NetSnapshot);
 }
 
+void APRGameState::PostInitializeComponents()
+{
+    Super::PostInitializeComponents();
+    // Sebelum BeginPlay: GameMode di server dan replikasi pertama di klien sudah mengisi buffer lebih dulu.
+    // Server tidak menunggu jaringan, jadi tundaannya cukup untuk meratakan 60 Hz ke laju gambar.
+    Buffer = PRSim::InterpolationBuffer(HasAuthority() ? 0.035 : 0.10);
+}
+
 void APRGameState::BeginPlay()
 {
     Super::BeginPlay();
-    // Server tidak menunggu jaringan, jadi tundaannya cukup untuk meratakan 60 Hz ke laju gambar.
-    Buffer = PRSim::InterpolationBuffer(HasAuthority() ? 0.035 : 0.10);
 
     // Dunia dibangun di tiap mesin dari PRSim::Level01, bukan direplikasi.
     UWorld* World = GetWorld();
@@ -47,7 +54,7 @@ void APRGameState::BeginPlay()
         LocalStage.Add(World->SpawnActor<APRAmbience>(APRAmbience::StaticClass(), FTransform::Identity, Params));
     }
     for (AActor* Actor : LocalStage) { if (Actor) { Actor->AddTickPrerequisiteActor(this); } }
-    if (AGameModeBase* Mode = World->GetAuthGameMode()) { AddTickPrerequisiteActor(Mode); }
+    if (const APRGameMode* Mode = World->GetAuthGameMode<APRGameMode>()) { AddTickPrerequisiteComponent(Mode->GetMatch()); }
 }
 
 void APRGameState::EndPlay(const EEndPlayReason::Type Reason)

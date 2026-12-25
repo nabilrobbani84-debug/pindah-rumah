@@ -6,7 +6,7 @@ Logika sesi, snapshot, interpolasi, dan sambung ulang **teruji** dalam simulasi 
 
 ## Arsitektur
 
-Listen server: satu pemain menjadi host, tujuh lainnya klien. Target `PindahRumahServer` tersedia untuk server khusus.
+Listen server: satu pemain menjadi host, tujuh lainnya klien. Target `PindahRumahServer` tersedia untuk server khusus, tetapi hanya bisa dibangun dengan engine dari kode sumber.
 
 | Siapa | Tugas |
 |---|---|
@@ -70,4 +70,4 @@ Skrip membuka satu host dan tiga klien sebagai proses terpisah, menjalankan satu
 
 ## Belum ada
 
-Undangan Steam atau EOS, pencarian sesi, NAT traversal, migrasi host, obrolan suara, dan proteksi kecurangan selain otoritas server.
+Undangan Steam atau EOS, pencarian sesi, NAT traversal, migrasi host, obrolan suara, pembatas laju permintaan lobi, dan proteksi kecurangan selain otoritas server.

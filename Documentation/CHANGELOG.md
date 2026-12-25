@@ -18,3 +18,12 @@
 - Tiang yang tersangkut di sungai lepas sendiri setelah kejadian berakhir.
 - Halaman tujuan hanya diperkeras di sekitar rumah, bukan sampai ke bukit.
 - Tajuk pohon disembunyikan saat menghalangi kamera.
+
+**Diperbaiki setelah tinjauan independen modul Unreal**
+- Inti simulasi kini mengenal makro ekspor Unreal; sebelumnya build editor pasti gagal. Uji inti sekarang ikut memeriksa hal ini.
+- Rumah tampil di menu dan lobi; sebelumnya snapshot awal terhapus sebelum sempat ditampilkan.
+- Karakter rekan tim selalu relevan di jaringan, sepanjang level.
+- Sintesis suara latar aman saat level ditutup.
+- Host tidak lagi melihat pesan jaringan putus ketika yang terputus hanya satu pemain.
+- Pemain tunggal yang meminta peran penjaga selalu mendapatkannya, di slot mana pun.
+- Teks `pr.Debug` bisa tampil, dan shader SM6 ikut dipaketkan.

@@ -24,6 +24,11 @@ if(PR_SANITIZE)
   target_link_options(PRSimCore PUBLIC -fsanitize=address,undefined)
 endif()
 
+# Kompilasi ulang inti dengan makro ekspor seperti di build editor Unreal; cukup sampai berkas objek.
+add_library(PRSimCoreAsModule OBJECT ${CORE_SRC})
+target_include_directories(PRSimCoreAsModule PRIVATE ${CORE}/Public ${CMAKE_CURRENT_SOURCE_DIR}/UnrealStub)
+target_compile_definitions(PRSimCoreAsModule PRIVATE PRSIMCORE_API=DLLEXPORT)
+
 file(GLOB TEST_SRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 add_executable(pr_tests ${TEST_SRC})
 target_link_libraries(pr_tests PRIVATE PRSimCore)

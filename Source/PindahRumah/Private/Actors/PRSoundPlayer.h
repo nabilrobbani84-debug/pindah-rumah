@@ -37,9 +37,16 @@ private:
     {
         double FreeAt = 0.0;
     };
+    // Dimiliki bersama dengan thread audio, yang bisa masih memintanya sesaat setelah komponen ini hilang.
+    struct FAmbientSource
+    {
+        void Fill(USoundWaveProcedural* Wave, int32 SamplesNeeded);
+        FCriticalSection Lock;
+        PRSim::AmbientParams Params;
+        PRSim::AmbientSynth Synth; // hanya disentuh thread audio
+    };
     void Start(PRSim::SoundId Id, const FVector& Location, float Intensity, bool bSpatial);
     const TArray<int16>& GetPcm(PRSim::SoundId Id, int32 Variant);
-    void FillAmbient(USoundWaveProcedural* Wave, int32 SamplesNeeded);
 
     UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Players;
     UPROPERTY() TObjectPtr<UAudioComponent> AmbientPlayer;
@@ -48,8 +55,6 @@ private:
 
     TArray<FVoice> Voices;
     TMap<int32, TArray<int16>> Cache;
-    PRSim::AmbientSynth Synth;
-    PRSim::AmbientParams Ambient;
-    FCriticalSection AmbientLock;
+    TSharedRef<FAmbientSource, ESPMode::ThreadSafe> Ambient = MakeShared<FAmbientSource, ESPMode::ThreadSafe>();
     int32 Counter = 0;
 };

@@ -10,6 +10,8 @@
 UPRMatchComponent::UPRMatchComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
+    // Sebelum GameState dan tampilan, supaya host melihat hasil langkah ini di frame yang sama.
+    PrimaryComponentTick.TickGroup = TG_PrePhysics;
     Controls.SetNum(PRSim::kMaxPlayers);
 }
 

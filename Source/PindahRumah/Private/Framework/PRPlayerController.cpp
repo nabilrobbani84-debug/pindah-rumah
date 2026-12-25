@@ -190,7 +190,8 @@ void APRPlayerController::UpdateGameplayInput(float DeltaTime)
     if (Me->Mode != PRSim::PlayerMode::Carrying) { bLifted = false; }
 
     const bool bBlocked = ShownPage != static_cast<int32>(EPRPage::None);
-    const FVector2D Stick = bBlocked ? FVector2D::ZeroVector : Enhanced->GetBoundActionValue(Input->Move).Get<FVector2D>().GetClampedToMaxSize(1.0);
+    FVector2D Stick = bBlocked ? FVector2D::ZeroVector : Enhanced->GetBoundActionValue(Input->Move).Get<FVector2D>();
+    if (Stick.SizeSquared() > 1.0) { Stick.Normalize(); }
     const bool bBrace = !bBlocked && Enhanced->GetBoundActionValue(Input->Brace).Get<bool>();
     const FRotationMatrix Yaw(FRotator(0.0, GetControlRotation().Yaw, 0.0));
     const FVector World = Yaw.GetUnitAxis(EAxis::X) * Stick.Y + Yaw.GetUnitAxis(EAxis::Y) * Stick.X;
