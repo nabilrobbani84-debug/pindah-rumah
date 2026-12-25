@@ -1,0 +1,330 @@
+#include "PRSim/PRNet.h"
+
+namespace PRSim
+{
+namespace
+{
+class BitWriter
+{
+public:
+    void Bits(std::uint32_t V, int Count)
+    {
+        for (int I = 0; I < Count; ++I)
+        {
+            if ((Pos & 7) == 0) { Bytes.push_back(0); }
+            Bytes.back() = static_cast<std::uint8_t>(Bytes.back() | (((V >> I) & 1u) << (Pos & 7)));
+            ++Pos;
+        }
+    }
+    void Ranged(double V, double Lo, double Hi, int Count)
+    {
+        const double Max = static_cast<double>((1ull << Count) - 1);
+        Bits(static_cast<std::uint32_t>(std::llround((Clamp(V, Lo, Hi) - Lo) / (Hi - Lo) * Max)), Count);
+    }
+    std::vector<std::uint8_t> Bytes;
+
+private:
+    size_t Pos = 0;
+};
+
+class BitReader
+{
+public:
+    explicit BitReader(const std::vector<std::uint8_t>& In) : Bytes(In) {}
+    std::uint32_t Bits(int Count)
+    {
+        std::uint32_t V = 0;
+        for (int I = 0; I < Count; ++I, ++Pos)
+        {
+            if ((Pos >> 3) >= Bytes.size()) { bOk = false; return 0; }
+            V |= static_cast<std::uint32_t>((Bytes[Pos >> 3] >> (Pos & 7)) & 1u) << I;
+        }
+        return V;
+    }
+    double Ranged(double Lo, double Hi, int Count)
+    {
+        return Lo + (Hi - Lo) * Bits(Count) / static_cast<double>((1ull << Count) - 1);
+    }
+    template <typename E> E Enum(int Count, int Limit)
+    {
+        const std::uint32_t V = Bits(Count);
+        if (static_cast<int>(V) >= Limit) { bOk = false; return static_cast<E>(0); }
+        return static_cast<E>(V);
+    }
+    bool bOk = true;
+    bool AtEnd() const { return (Pos + 7) / 8 == Bytes.size(); }
+
+private:
+    const std::vector<std::uint8_t>& Bytes;
+    size_t Pos = 0;
+};
+
+constexpr double kInvSqrt2 = 0.70710678118654752;
+
+void WriteQuat(BitWriter& W, const Quat& Q)
+{
+    // "Smallest three": komponen terbesar dihilangkan lalu direkonstruksi.
+    const double C[4] = {Q.W, Q.X, Q.Y, Q.Z};
+    int Big = 0;
+    for (int I = 1; I < 4; ++I) { if (std::fabs(C[I]) > std::fabs(C[Big])) { Big = I; } }
+    const double Sign = C[Big] < 0.0 ? -1.0 : 1.0;
+    W.Bits(static_cast<std::uint32_t>(Big), 2);
+    for (int I = 0; I < 4; ++I) { if (I != Big) { W.Ranged(C[I] * Sign, -kInvSqrt2, kInvSqrt2, 13); } }
+}
+Quat ReadQuat(BitReader& R)
+{
+    const int Big = static_cast<int>(R.Bits(2));
+    double C[4] = {}, Sum = 0.0;
+    for (int I = 0; I < 4; ++I) { if (I != Big) { C[I] = R.Ranged(-kInvSqrt2, kInvSqrt2, 13); Sum += C[I] * C[I]; } }
+    C[Big] = std::sqrt(std::max(0.0, 1.0 - Sum));
+    return Quat{C[0], C[1], C[2], C[3]}.Normalized();
+}
+
+constexpr double kWorldMinX = -40.0, kWorldMaxX = 260.0, kWorldY = 64.0, kWorldZ = 16.0;
+void WritePos(BitWriter& W, const Vec3& P)
+{
+    W.Ranged(P.X, kWorldMinX, kWorldMaxX, 16);
+    W.Ranged(P.Y, -kWorldY, kWorldY, 14);
+    W.Ranged(P.Z, -kWorldZ, kWorldZ, 12);
+}
+Vec3 ReadPos(BitReader& R)
+{
+    Vec3 P;
+    P.X = R.Ranged(kWorldMinX, kWorldMaxX, 16);
+    P.Y = R.Ranged(-kWorldY, kWorldY, 14);
+    P.Z = R.Ranged(-kWorldZ, kWorldZ, 12);
+    return P;
+}
+}
+
+Snapshot CaptureSnapshot(const MatchSim& M)
+{
+    Snapshot S;
+    const HouseState& H = M.GetHouse().GetState();
+    S.Tick = M.GetTick();
+    S.Pos = H.Pos;
+    S.Vel = H.Vel;
+    S.Rot = H.Rot;
+    S.Integrity = H.Integrity;
+    S.Stability = H.Stability;
+    S.Balance = H.Balance;
+    S.Phase = M.GetPhase();
+    S.Where = M.GetSection();
+    S.Event = M.GetDirector().Current().Type;
+    S.bEventStarted = M.GetDirector().Current().bStarted;
+    S.SnaggedPost = M.GetHouse().SnaggedPost();
+    S.Wetness = M.GetLevel().GetWetness();
+    S.BridgeRoll = std::atan(M.GetLevel().Sample(110.0, 1.0).Height - M.GetLevel().Sample(110.0, 0.0).Height);
+    S.Time = M.GetStats().Time;
+    S.Repair = M.GetRepair();
+    S.Fire = M.GetInterior().FireLevel();
+    for (int I = 0; I < kGripCount; ++I)
+    {
+        const Carrier& C = M.GetHouse().GetCarriers()[I];
+        S.Grips[I] = {C.PlayerId, C.Stamina, C.SlipMeter, C.LoadN / M.GetHouse().GetTuning().MaxLiftForce, C.LiftSmoothed};
+    }
+    for (int I = 0; I < kItemCount; ++I)
+    {
+        const Item& T = M.GetInterior().GetItems()[I];
+        S.Items[I] = {T.Pos.X, T.Pos.Y, T.Tip, T.TipAxis, T.State, T.bHeld};
+    }
+    const Grandma& N = M.GetInterior().GetGrandma();
+    S.GrandmaComposure = N.Composure;
+    S.GrandmaPoseState = N.Pose;
+    const Guard& G = M.GetInterior().GetGuard();
+    S.GuardPos = G.Motion.Pos;
+    S.GuardStun = G.Motion.Stun;
+    S.GuardTarget = G.Target;
+    for (int I = 0; I < kMaxPlayers; ++I)
+    {
+        const MatchPlayer& P = M.GetPlayers()[I];
+        S.Players[I] = {P.IsActive(), P.Role, P.Mode, P.Pos};
+    }
+    return S;
+}
+
+std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S)
+{
+    BitWriter W;
+    W.Bits(S.Tick, 32);
+    WritePos(W, S.Pos);
+    W.Ranged(S.Vel.X, -4, 4, 9);
+    W.Ranged(S.Vel.Y, -4, 4, 9);
+    W.Ranged(S.Vel.Z, -4, 4, 9);
+    WriteQuat(W, S.Rot);
+    W.Ranged(S.Integrity, 0, 100, 10);
+    W.Ranged(S.Stability, 0, 1, 7);
+    W.Ranged(S.Wetness, 0, 1, 6);
+    W.Ranged(S.BridgeRoll, -0.12, 0.12, 9);
+    W.Ranged(S.Time, 0, 6553.5, 16);
+    W.Ranged(S.Repair, 0, 1, 6);
+    W.Ranged(S.Fire, 0, 1, 5);
+    W.Bits(static_cast<std::uint32_t>(S.Balance), 2);
+    W.Bits(static_cast<std::uint32_t>(S.Phase), 2);
+    W.Bits(static_cast<std::uint32_t>(S.Where), 3);
+    W.Bits(static_cast<std::uint32_t>(S.Event), 4);
+    W.Bits(S.bEventStarted ? 1 : 0, 1);
+    W.Bits(static_cast<std::uint32_t>(S.SnaggedPost + 1), 3);
+    for (const NetGrip& G : S.Grips)
+    {
+        W.Bits(G.PlayerId >= 0 ? 1 : 0, 1);
+        if (G.PlayerId < 0) { continue; }
+        W.Bits(static_cast<std::uint32_t>(G.PlayerId), 3);
+        W.Ranged(G.Stamina, 0, 1, 6);
+        W.Ranged(G.Slip, 0, 1, 5);
+        W.Ranged(G.Load, 0, 1.3, 6);
+        W.Ranged(G.Lift, -1, 1, 5);
+    }
+    for (const NetItem& I : S.Items)
+    {
+        W.Ranged(I.X, -2.8, 2.8, 10);
+        W.Ranged(I.Y, -1.8, 1.8, 9);
+        W.Bits(static_cast<std::uint32_t>(I.State), 2);
+        W.Bits(I.bHeld ? 1 : 0, 1);
+        W.Bits(I.Tip > 0.005 ? 1 : 0, 1);
+        if (I.Tip > 0.005) { W.Ranged(I.Tip, 0, 1.6, 8); W.Bits(static_cast<std::uint32_t>(I.TipAxis), 2); }
+    }
+    W.Ranged(S.GrandmaComposure, 0, 100, 7);
+    W.Bits(static_cast<std::uint32_t>(S.GrandmaPoseState), 2);
+    W.Ranged(S.GuardPos.X, -2.8, 2.8, 10);
+    W.Ranged(S.GuardPos.Y, -1.8, 1.8, 9);
+    W.Ranged(S.GuardStun, 0, 2, 5);
+    W.Bits(static_cast<std::uint32_t>(S.GuardTarget), 2);
+    for (const NetPlayer& P : S.Players)
+    {
+        W.Bits(P.bActive ? 1 : 0, 1);
+        if (!P.bActive) { continue; }
+        W.Bits(static_cast<std::uint32_t>(P.Role), 1);
+        W.Bits(static_cast<std::uint32_t>(P.Mode), 2);
+        // Pengangkat dan penjaga mengikuti rumah, jadi posisi dunia hanya dikirim bila bebas atau jatuh.
+        if (P.Mode == PlayerMode::Free || P.Mode == PlayerMode::Down) { WritePos(W, P.Pos); }
+    }
+    return std::move(W.Bytes);
+}
+
+bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
+{
+    BitReader R(Bytes);
+    Snapshot S;
+    S.Tick = R.Bits(32);
+    S.Pos = ReadPos(R);
+    S.Vel.X = R.Ranged(-4, 4, 9);
+    S.Vel.Y = R.Ranged(-4, 4, 9);
+    S.Vel.Z = R.Ranged(-4, 4, 9);
+    S.Rot = ReadQuat(R);
+    S.Integrity = R.Ranged(0, 100, 10);
+    S.Stability = R.Ranged(0, 1, 7);
+    S.Wetness = R.Ranged(0, 1, 6);
+    S.BridgeRoll = R.Ranged(-0.12, 0.12, 9);
+    S.Time = R.Ranged(0, 6553.5, 16);
+    S.Repair = R.Ranged(0, 1, 6);
+    S.Fire = R.Ranged(0, 1, 5);
+    S.Balance = R.Enum<BalanceState>(2, 4);
+    S.Phase = R.Enum<MatchPhase>(2, 4);
+    S.Where = R.Enum<Section>(3, kSectionCount);
+    S.Event = R.Enum<EventType>(4, kEventCount);
+    S.bEventStarted = R.Bits(1) != 0;
+    S.SnaggedPost = static_cast<int>(R.Bits(3)) - 1;
+    if (S.SnaggedPost >= kPostCount) { return false; }
+    for (NetGrip& G : S.Grips)
+    {
+        if (R.Bits(1) == 0) { G = NetGrip(); continue; }
+        G.PlayerId = static_cast<int>(R.Bits(3));
+        G.Stamina = R.Ranged(0, 1, 6);
+        G.Slip = R.Ranged(0, 1, 5);
+        G.Load = R.Ranged(0, 1.3, 6);
+        G.Lift = R.Ranged(-1, 1, 5);
+    }
+    for (NetItem& I : S.Items)
+    {
+        I.X = R.Ranged(-2.8, 2.8, 10);
+        I.Y = R.Ranged(-1.8, 1.8, 9);
+        I.State = R.Enum<ItemState>(2, 4);
+        I.bHeld = R.Bits(1) != 0;
+        if (R.Bits(1) != 0) { I.Tip = R.Ranged(0, 1.6, 8); I.TipAxis = static_cast<int>(R.Bits(2)); }
+    }
+    S.GrandmaComposure = R.Ranged(0, 100, 7);
+    S.GrandmaPoseState = R.Enum<GrandmaPose>(2, 3);
+    S.GuardPos.X = R.Ranged(-2.8, 2.8, 10);
+    S.GuardPos.Y = R.Ranged(-1.8, 1.8, 9);
+    S.GuardStun = R.Ranged(0, 2, 5);
+    S.GuardTarget = R.Enum<TargetKind>(2, 4);
+    for (int I = 0; I < kMaxPlayers; ++I)
+    {
+        NetPlayer& P = S.Players[I];
+        P.bActive = R.Bits(1) != 0;
+        if (!P.bActive) { continue; }
+        P.Role = R.Enum<PlayerRole>(1, 2);
+        P.Mode = R.Enum<PlayerMode>(2, 4);
+        if (P.Mode == PlayerMode::Free || P.Mode == PlayerMode::Down) { P.Pos = ReadPos(R); }
+    }
+    if (!R.bOk || !R.AtEnd()) { return false; }
+    // Posisi pemain yang menempel pada rumah direkonstruksi dari keadaan rumah.
+    const CarryTuning T;
+    for (int G = 0; G < kGripCount; ++G)
+    {
+        if (S.Grips[G].PlayerId >= 0) { S.Players[S.Grips[G].PlayerId].Pos = S.Pos + S.Rot.Rotate(HouseCarryingSystem::GripLocal(G, T)); }
+    }
+    for (NetPlayer& P : S.Players)
+    {
+        if (P.bActive && P.Mode == PlayerMode::Inside) { P.Pos = S.Pos + S.Rot.Rotate({S.GuardPos.X, S.GuardPos.Y, T.FloorZ}); }
+    }
+    Out = S;
+    return true;
+}
+
+void InterpolationBuffer::Push(const Snapshot& S, double LocalTime)
+{
+    const auto At = std::lower_bound(Buffer.begin(), Buffer.end(), S.Tick, [](const Snapshot& A, std::uint32_t T) { return A.Tick < T; });
+    if (At != Buffer.end() && At->Tick == S.Tick) { return; } // duplikat
+    // Paket yang datang paling awal paling mendekati latensi sebenarnya: ikuti cepat ke atas, turun perlahan.
+    const double Seen = S.Tick / TickRate - LocalTime;
+    if (!bHasOffset || std::fabs(Seen - Offset) > 1.0) { Offset = Seen; bHasOffset = true; }
+    else { Offset += (Seen - Offset) * (Seen > Offset ? 0.2 : 0.01); }
+    Buffer.insert(At, S);
+    if (Buffer.size() > 32) { Buffer.erase(Buffer.begin()); }
+}
+
+bool InterpolationBuffer::Sample(double LocalTime, Snapshot& Out) const
+{
+    if (Buffer.empty()) { return false; }
+    const double Want = (LocalTime + Offset - Delay) * TickRate;
+    if (Want <= Buffer.front().Tick) { Out = Buffer.front(); return true; }
+    if (Want >= Buffer.back().Tick)
+    {
+        // Ekstrapolasi singkat saja, supaya kehilangan paket tidak melempar rumah.
+        Out = Buffer.back();
+        const double Ahead = std::min((Want - Buffer.back().Tick) / TickRate, 0.12);
+        if (Ahead > 0.0) { ++ExtrapolationCount; }
+        Out.Pos += Out.Vel * Ahead;
+        return true;
+    }
+    size_t I = 1;
+    while (Buffer[I].Tick < Want) { ++I; }
+    const Snapshot& A = Buffer[I - 1];
+    const Snapshot& B = Buffer[I];
+    const double T = (Want - A.Tick) / static_cast<double>(B.Tick - A.Tick);
+    Out = T < 0.5 ? A : B; // keadaan diskret
+    Out.Tick = B.Tick;
+    if ((B.Pos - A.Pos).Length() > 3.0) { Out = B; return true; } // teleport checkpoint: jangan digeser perlahan
+    Out.Pos = LerpVec(A.Pos, B.Pos, T);
+    Out.Vel = LerpVec(A.Vel, B.Vel, T);
+    Out.Rot = Nlerp(A.Rot, B.Rot, T);
+    Out.BridgeRoll = Lerp(A.BridgeRoll, B.BridgeRoll, T);
+    Out.GuardPos = LerpVec(A.GuardPos, B.GuardPos, T);
+    for (int K = 0; K < kItemCount; ++K)
+    {
+        Out.Items[K].X = Lerp(A.Items[K].X, B.Items[K].X, T);
+        Out.Items[K].Y = Lerp(A.Items[K].Y, B.Items[K].Y, T);
+        Out.Items[K].Tip = Lerp(A.Items[K].Tip, B.Items[K].Tip, T);
+    }
+    for (int K = 0; K < kMaxPlayers; ++K)
+    {
+        if (A.Players[K].bActive && B.Players[K].bActive && (A.Players[K].Pos - B.Players[K].Pos).Length() < 3.0)
+        {
+            Out.Players[K].Pos = LerpVec(A.Players[K].Pos, B.Players[K].Pos, T);
+        }
+    }
+    return true;
+}
+} // namespace PRSim

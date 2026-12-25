@@ -1,0 +1,385 @@
+#include "PRSim/PRMatch.h"
+
+namespace PRSim
+{
+MatchSim::MatchSim(const MatchConfig& InConfig) : Config(InConfig), House(InConfig.Carry), Director(InConfig.Seed)
+{
+    House.Reset(Config.StartX, Level01::PathY(Config.StartX), Level01::PathYaw(Config.StartX), Level);
+    CurrentSection = Checkpoint = Level01::SectionAt(Config.StartX);
+}
+
+int MatchSim::NumPlayers() const
+{
+    return static_cast<int>(std::count_if(Players.begin(), Players.end(), [](const MatchPlayer& P) { return P.IsActive(); }));
+}
+const MatchPlayer* MatchSim::FindPlayer(int Id) const
+{
+    return (Id >= 0 && Id < kMaxPlayers && Players[Id].IsActive()) ? &Players[Id] : nullptr;
+}
+double MatchSim::DistanceToGoal() const { return (House.GetState().Pos - Level01::GoalPosition()).Length2D(); }
+
+void MatchSim::RefreshMass()
+{
+    int Carriers = 0;
+    for (const MatchPlayer& P : Players) { Carriers += (P.IsActive() && P.Role == PlayerRole::Carrier) ? 1 : 0; }
+    House.SetMassForCarriers(Carriers);
+}
+
+bool MatchSim::AddPlayer(int Id, PlayerRole Role)
+{
+    if (Id < 0 || Id >= kMaxPlayers || Players[Id].IsActive()) { return false; }
+    if (Role == PlayerRole::Guard)
+    {
+        for (const MatchPlayer& P : Players) { if (P.IsActive() && P.Role == PlayerRole::Guard) { return false; } }
+        Interior.EnterGuard();
+    }
+    MatchPlayer& P = Players[Id];
+    P = MatchPlayer();
+    P.Id = Id;
+    P.Role = Role;
+    P.Mode = Role == PlayerRole::Guard ? PlayerMode::Inside : PlayerMode::Free;
+    const Vec3 Spawn = House.WorldPoint({-5.0 - 0.8 * (Id / 4), -2.4 + 1.6 * (Id % 4), 0.0});
+    P.Pos = {Spawn.X, Spawn.Y, Level.Sample(Spawn.X, Spawn.Y).Height};
+    RefreshMass();
+    return true;
+}
+
+void MatchSim::RemovePlayer(int Id)
+{
+    if (!FindPlayer(Id)) { return; }
+    House.Detach(Id);
+    if (Players[Id].Role == PlayerRole::Guard) { Interior.LeaveGuard(); }
+    Players[Id] = MatchPlayer();
+    RefreshMass();
+}
+
+void MatchSim::SetInput(int Id, const PlayerInput& Input)
+{
+    if (!FindPlayer(Id) || !Input.Move.IsFinite() || !std::isfinite(Input.Lift)) { return; }
+    PlayerInput& I = Players[Id].Input;
+    I = Input;
+    I.Move.Z = 0.0;
+    I.Move = ClampLength(I.Move, 1.0);
+    I.Lift = Clamp(I.Lift, -1.0, 1.0);
+}
+
+void MatchSim::SetFreePosition(int Id, const Vec3& Pos)
+{
+    if (!FindPlayer(Id) || !Pos.IsFinite()) { return; }
+    Players[Id].bExternalMove = true;
+    if (Players[Id].Mode == PlayerMode::Free) { Players[Id].Pos = Pos; }
+}
+
+bool MatchSim::RequestGrab(int Id, int Grip)
+{
+    if (!FindPlayer(Id) || Grip < 0 || Grip >= kGripCount || Phase == MatchPhase::Finished) { return false; }
+    MatchPlayer& P = Players[Id];
+    if (P.Role != PlayerRole::Carrier || P.Mode != PlayerMode::Free) { return false; }
+    const Vec3 G = House.WorldPoint(HouseCarryingSystem::GripLocal(Grip, House.GetTuning()));
+    if ((G - P.Pos).Length2D() > kGrabReach || !House.Attach(Id, Grip)) { return false; }
+    P.Mode = PlayerMode::Carrying;
+    return true;
+}
+
+void MatchSim::RequestRelease(int Id)
+{
+    if (!FindPlayer(Id) || Players[Id].Mode != PlayerMode::Carrying) { return; }
+    House.Detach(Id);
+    Players[Id].Mode = PlayerMode::Free;
+}
+
+bool MatchSim::RequestCallout(int Id)
+{
+    if (!FindPlayer(Id) || CalloutCooldown > 0.0 || Phase == MatchPhase::Finished) { return false; }
+    CalloutWindow = 1.2;
+    CalloutCooldown = 10.0;
+    Push(CueType::CalloutStarted, Id);
+    return true;
+}
+
+void MatchSim::SetPhase(MatchPhase P)
+{
+    if (P == Phase) { return; }
+    Phase = P;
+    Push(CueType::PhaseChanged, static_cast<int>(P));
+}
+
+void MatchSim::KnockDown(MatchPlayer& P, double Seconds, CueType Why)
+{
+    House.Detach(P.Id);
+    P.Mode = PlayerMode::Down;
+    P.DownTime = Seconds;
+    Push(Why, P.Id, 0, Seconds, P.Pos);
+}
+
+void MatchSim::StepPlayers(double Dt)
+{
+    for (MatchPlayer& P : Players)
+    {
+        if (!P.IsActive()) { continue; }
+        if (P.Mode == PlayerMode::Carrying)
+        {
+            const Carrier& C = House.GetCarriers()[House.GripOf(P.Id)];
+            P.Pos = C.Foot;
+            const TerrainSample G = Level.Sample(P.Pos.X, P.Pos.Y);
+            if (C.Event == CarrierEvent::Slipped) { KnockDown(P, 1.8, CueType::PlayerSlipped); }
+            else if (G.WaterDepth > 1.0) { KnockDown(P, 2.6, CueType::PlayerSwept); }
+        }
+        else if (P.Mode == PlayerMode::Free)
+        {
+            if (!P.bExternalMove)
+            {
+                const TerrainSample G = Level.Sample(P.Pos.X, P.Pos.Y);
+                P.Pos += P.Input.Move * (4.2 * G.SpeedScale * Dt);
+            }
+            const TerrainSample G = Level.Sample(P.Pos.X, P.Pos.Y);
+            P.Pos.Z = G.Height;
+            if (G.WaterDepth > 1.0) { KnockDown(P, 2.6, CueType::PlayerSwept); }
+        }
+        else if (P.Mode == PlayerMode::Down)
+        {
+            P.DownTime -= Dt;
+            if (P.DownTime > 0.0) { continue; }
+            P.Mode = PlayerMode::Free;
+            // Pemain yang hanyut muncul lagi di jalur tepat di belakang rumah.
+            if (Level.Sample(P.Pos.X, P.Pos.Y).WaterDepth > 0.6)
+            {
+                const double X = House.GetState().Pos.X - 5.0;
+                P.Pos = {X, Level01::PathY(X), Level.Sample(X, Level01::PathY(X)).Height};
+                P.bExternalMove = false;
+            }
+        }
+        else
+        {
+            GuardInput G;
+            G.Move = P.Input.Move;
+            G.bInteract = P.Input.bInteract;
+            G.bPush = P.Input.bPush;
+            Interior.SetGuardInput(G);
+            const Vec3 L = Interior.GetGuard().Motion.Pos;
+            P.Pos = House.WorldPoint({L.X, L.Y, House.GetTuning().FloorZ});
+        }
+    }
+}
+
+void MatchSim::StepCallout(double Dt)
+{
+    CalloutCooldown = std::max(0.0, CalloutCooldown - Dt);
+    if (CalloutWindow > 0.0)
+    {
+        CalloutWindow -= Dt;
+        int Lifting = 0;
+        for (const MatchPlayer& P : Players) { Lifting += (P.Mode == PlayerMode::Carrying && P.IsActive() && P.Input.Lift > 0.5) ? 1 : 0; }
+        const int N = House.NumCarriers();
+        if (N >= 2 && Lifting * 10 >= N * 7)
+        {
+            CalloutWindow = 0.0;
+            BoostTime = 5.0;
+            ++Stats.CalloutsSynced;
+            Push(CueType::CalloutSuccess, Lifting);
+        }
+        else if (CalloutWindow <= 0.0) { Push(CueType::CalloutFailed, Lifting); }
+    }
+    BoostTime = std::max(0.0, BoostTime - Dt);
+    House.SetLiftBoost(BoostTime > 0.0 ? 1.3 : 1.0);
+}
+
+void MatchSim::StepEvents(double Dt)
+{
+    const EventType Before = Director.Current().Type;
+    DirectorContext C;
+    C.Where = CurrentSection;
+    C.Stability = House.GetState().Stability;
+    C.ItemsFallen = Interior.NumFallen();
+    for (const MatchPlayer& P : Players) { C.PlayersDown += (P.IsActive() && P.Mode == PlayerMode::Down) ? 1 : 0; }
+    C.bMoving = House.GetState().Vel.Length2D() > 0.3;
+    C.bRecovering = Phase != MatchPhase::Carrying || Grace > 0.0;
+    C.Difficulty = Config.Difficulty;
+    const bool bStart = Config.bEvents && Director.Step(Dt, C);
+    const ActiveEvent& E = Director.Current();
+    const int Type = static_cast<int>(E.Type);
+
+    if (E.Type != Before)
+    {
+        if (E.Type != EventType::None) { Push(CueType::EventWarning, Type, 0, E.Telegraph); }
+        else
+        {
+            Push(CueType::EventEnded, static_cast<int>(Before));
+            // Jaminan tidak buntu: tiang lepas sendiri bila tim tidak sanggup mengangkatnya sampai kejadian berakhir.
+            if (Before == EventType::PostSnag) { House.ReleaseSnag(); }
+            if (RoadBlockIndex >= 0) { Level.GetObstaclesMutable()[RoadBlockIndex].Height = -100.0; }
+        }
+    }
+    if (!bStart) { return; }
+
+    Push(CueType::EventStarted, Type, 0, E.Side);
+    const HouseState& H = House.GetState();
+    if (E.Type == EventType::SuddenRain) { RainTime = E.Remaining; }
+    else if (E.Type == EventType::PostSnag) { House.SnagPost(E.Side < 0 ? 0 : 3); }
+    else if (E.Type == EventType::RoadBlock)
+    {
+        // Gerobak menepi di salah satu sisi jauh di depan; masih menyisakan jalur selebar rumah.
+        const double X = std::min(H.Pos.X + 11.0, Level01::SectionStart(Section::Goal) - 1.0);
+        const double Y = Level01::PathY(X) + E.Side * 2.6;
+        const Obstacle O{{X, Y, Level.Sample(X, Y).Height}, 0.6, 1.4};
+        if (RoadBlockIndex < 0) { RoadBlockIndex = static_cast<int>(Level.GetObstacles().size()); Level.GetObstaclesMutable().push_back(O); }
+        else { Level.GetObstaclesMutable()[RoadBlockIndex] = O; }
+    }
+    else if (E.Type == EventType::BridgeSway) { SwayAmp = std::max(SwayAmp, DegToRad(4.0)); }
+}
+
+void MatchSim::StepWorld(double Dt)
+{
+    const HouseState& H = House.GetState();
+    const ActiveEvent& E = Director.Current();
+
+    RainTime = std::max(0.0, RainTime - Dt);
+    const double Wet = Level.GetWetness();
+    Level.SetWetness(Wet + (RainTime > 0.0 ? 0.12 : -0.015) * Dt);
+
+    // Jembatan berayun karena kejadian, atau karena tim berjalan terlalu cepat di atasnya.
+    if (CurrentSection == Section::Bridge)
+    {
+        const double Rush = std::max(0.0, H.Vel.Length2D() - 1.15);
+        SwayAmp = Clamp(SwayAmp + (Rush * 0.05 - 0.012) * Dt, 0.0, DegToRad(5.0));
+    }
+    else { SwayAmp = std::max(0.0, SwayAmp - 0.05 * Dt); }
+    if (E.Type == EventType::BridgeSway && E.bStarted) { SwayAmp = std::max(SwayAmp, DegToRad(3.5)); }
+    SwayPhase += 2.0 * kPi * 0.35 * Dt;
+    Level.SetBridgeRoll(SwayAmp * std::sin(SwayPhase));
+
+    Vec3 Force;
+    for (const Carrier& C : House.GetCarriers())
+    {
+        if (C.IsActive()) { Force += Level.Sample(C.Foot.X, C.Foot.Y).Current * 110.0; }
+    }
+    if (E.Type == EventType::Gust && E.bStarted) { Force.Y += E.Side * 520.0 * std::sin(kPi * Clamp(E.Remaining / 4.0, 0.0, 1.0)); }
+    House.SetExternalForce(Force);
+
+    const auto Critters = E.bStarted && (E.Type == EventType::Chicken || E.Type == EventType::Ducks);
+    for (const MatchPlayer& P : Players)
+    {
+        if (!P.IsActive() || P.Mode != PlayerMode::Carrying) { continue; }
+        CarrierInput In;
+        In.Move = P.Input.Move;
+        In.Lift = Phase == MatchPhase::Broken ? -1.0 : P.Input.Lift;
+        In.bBrace = P.Input.bBrace;
+        if (Phase == MatchPhase::Broken) { In.Move = Vec3(); }
+        // Hewan di kaki: melangkah pelan (pasang kuda-kuda) aman, menerobos membuat langkah tersendat.
+        if (Critters && !In.bBrace) { In.Move *= 0.55 + 0.35 * std::sin(SwayPhase * 3.0 + P.Id); }
+        House.SetInput(P.Id, In);
+    }
+}
+
+void MatchSim::ResetToCheckpoint()
+{
+    const double X = Level01::SectionStart(Checkpoint) + (Checkpoint == Section::Start ? Config.StartX : 1.0);
+    ++Stats.CheckpointResets;
+    House.Reset(X, Level01::PathY(X), Level01::PathYaw(X), Level);
+    for (MatchPlayer& P : Players)
+    {
+        if (!P.IsActive() || P.Role == PlayerRole::Guard) { continue; }
+        House.Detach(P.Id);
+        P.Mode = PlayerMode::Free;
+        const Vec3 S = House.WorldPoint({-4.6, -2.0 + 1.3 * (P.Id % 4), 0.0});
+        P.Pos = {S.X, S.Y, Level.Sample(S.X, S.Y).Height};
+        P.bExternalMove = false;
+    }
+    StuckTime = NoProgressTime = 0.0;
+    Grace = 6.0;
+    Push(CueType::CheckpointReset, static_cast<int>(Checkpoint));
+}
+
+void MatchSim::StepObjective(double Dt)
+{
+    const HouseState& H = House.GetState();
+    const Section Now = Level01::SectionAt(H.Pos.X);
+    if (Now > CurrentSection)
+    {
+        CurrentSection = Checkpoint = Now;
+        Push(CueType::SectionReached, static_cast<int>(Now));
+    }
+
+    // Menyeret rumah juga dihitung berangkat; tanpa ini tim yang kesulitan mengangkat tidak pernah bisa selesai.
+    const bool bMovedAway = std::fabs(H.Pos.X - Config.StartX) > 1.0;
+    if (Phase == MatchPhase::Preparing && (H.PostsOnGround == 0 || bMovedAway)) { SetPhase(MatchPhase::Carrying); }
+    if (Phase == MatchPhase::Carrying && H.Integrity <= 0.0)
+    {
+        ++Stats.Collapses;
+        RepairProgress = 0.0;
+        SetPhase(MatchPhase::Broken);
+    }
+    if (Phase == MatchPhase::Broken)
+    {
+        int Hands = 0;
+        for (const MatchPlayer& P : Players)
+        {
+            Hands += (P.IsActive() && P.Role == PlayerRole::Carrier && P.Mode != PlayerMode::Down && P.Input.bInteract
+                      && (P.Pos - H.Pos).Length2D() < 6.0) ? 1 : 0;
+        }
+        RepairProgress += Hands * Dt / 24.0;
+        if (RepairProgress >= 1.0)
+        {
+            House.Repair(45.0);
+            Grace = 5.0;
+            SetPhase(MatchPhase::Carrying);
+        }
+    }
+
+    // Keluar jauh dari jalur atau tercebur: beri waktu untuk pulih sendiri sebelum dikembalikan ke checkpoint.
+    const double Off = std::fabs(H.Pos.Y - Level01::PathY(H.Pos.X));
+    const bool bLost = Off > 9.0 || (CurrentSection == Section::Bridge && Off > 2.2 && H.Pos.Z < 1.3);
+    StuckTime = bLost ? StuckTime + Dt : 0.0;
+    // Pengawas kemajuan: tim yang terus mendorong tanpa hasil juga ditolong. Istirahat tidak dihitung.
+    bool bPushing = false;
+    for (const Carrier& C : House.GetCarriers()) { bPushing |= C.IsActive() && C.Input.Move.Length2D() > 0.5; }
+    if ((H.Pos - ProgressAnchor).Length2D() > 1.0) { ProgressAnchor = H.Pos; NoProgressTime = 0.0; }
+    else if (bPushing && Phase == MatchPhase::Carrying && DistanceToGoal() > 4.0) { NoProgressTime += Dt; }
+    if (StuckTime > 6.0 || NoProgressTime > 40.0) { ResetToCheckpoint(); }
+    Grace = std::max(0.0, Grace - Dt);
+
+    if (LastSnag >= 0 && House.SnaggedPost() < 0) { Push(CueType::SnagReleased, LastSnag); }
+    LastSnag = House.SnaggedPost();
+
+    const bool bPlaced = DistanceToGoal() < kGoalRadius && std::fabs(WrapAngle(H.Rot.Yaw())) < DegToRad(12)
+        && H.Balance == BalanceState::Resting && H.Vel.Length() < 0.1;
+    PlacedTime = bPlaced ? PlacedTime + Dt : 0.0;
+    if (PlacedTime > 1.5 && Phase == MatchPhase::Carrying)
+    {
+        Score = ComputeScore(Stats, H.Integrity, Interior, Config.ParTime);
+        SetPhase(MatchPhase::Finished);
+    }
+}
+
+void MatchSim::Step(double Dt)
+{
+    Cues.clear();
+    if (!(Dt > 0.0)) { return; }
+    ++Tick;
+    if (Phase == MatchPhase::Finished) { return; }
+
+    StepPlayers(Dt);
+    StepCallout(Dt);
+    StepEvents(Dt);
+    StepWorld(Dt);
+    House.SetCargo(Interior.BuildCargo(House.GetTuning().FloorZ));
+    House.Step(Dt, Level, Level.GetObstacles());
+    for (const ImpactEvent& I : House.GetImpacts()) { Push(CueType::HouseImpact, I.ObstacleIndex, 0, I.Speed, I.Point); }
+    Interior.Step(Dt, House.GetState(), House.GetImpacts());
+    for (const InteriorEvent& E : Interior.GetEvents()) { Push(CueType::Interior, static_cast<int>(E.Type), E.Index, E.Intensity); }
+    if (Interior.IsOnFire()) { House.Repair(-0.9 * Interior.FireLevel() * Dt); }
+
+    // Waktu berjalan sejak rumah pertama kali terangkat, supaya persiapan dan tutorial tidak menghukum.
+    if (Phase != MatchPhase::Preparing)
+    {
+        Stats.Time += Dt;
+        Stats.ComposureSum += Interior.GetGrandma().Composure * Dt;
+        if (House.GetState().Balance != BalanceState::Resting)
+        {
+            Stats.CarriedTime += Dt;
+            Stats.StabilitySum += House.GetState().Stability * Dt;
+        }
+    }
+    StepObjective(Dt);
+}
+} // namespace PRSim

@@ -1,0 +1,16 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.8",
+    "Category": "Games",
+    "Description": "Pindah Rumah - gim kooperatif berbasis fisika, terinspirasi tradisi Bugis Mappalette Bola.",
+    "Modules": [
+        { "Name": "PRSimCore", "Type": "Runtime", "LoadingPhase": "PreDefault" },
+        { "Name": "PindahRumah", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": [ "Engine" ] }
+    ],
+    "Plugins": [
+        { "Name": "EnhancedInput", "Enabled": true },
+        { "Name": "ProceduralMeshComponent", "Enabled": true },
+        { "Name": "ModelContextProtocol", "Enabled": true, "Optional": true, "TargetAllowList": [ "Editor" ] },
+        { "Name": "AllToolsets", "Enabled": true, "Optional": true, "TargetAllowList": [ "Editor" ] }
+    ]
+}

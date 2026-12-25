@@ -1,0 +1,61 @@
+// Snapshot terkuantisasi dan buffer interpolasi klien. Transport-nya milik Unreal (properti tereplikasi).
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "PRSim/PRMatch.h"
+
+namespace PRSim
+{
+struct NetGrip { int PlayerId = -1; double Stamina = 1.0, Slip = 0.0, Load = 0.0, Lift = 0.0; };
+struct NetItem { double X = 0.0, Y = 0.0, Tip = 0.0; int TipAxis = 0; ItemState State = ItemState::Upright; bool bHeld = false; };
+struct NetPlayer { bool bActive = false; PlayerRole Role = PlayerRole::Carrier; PlayerMode Mode = PlayerMode::Free; Vec3 Pos; };
+
+struct Snapshot
+{
+    std::uint32_t Tick = 0;
+    Vec3 Pos, Vel;
+    Quat Rot;
+    double Integrity = 100.0, Stability = 1.0, Wetness = 0.0, BridgeRoll = 0.0, Time = 0.0, Repair = 0.0, Fire = 0.0;
+    BalanceState Balance = BalanceState::Resting;
+    MatchPhase Phase = MatchPhase::Preparing;
+    Section Where = Section::Start;
+    EventType Event = EventType::None;
+    bool bEventStarted = false;
+    int SnaggedPost = -1;
+    NetGrip Grips[kGripCount];
+    NetItem Items[kItemCount];
+    double GrandmaComposure = 100.0;
+    GrandmaPose GrandmaPoseState = GrandmaPose::Seated;
+    Vec3 GuardPos;
+    double GuardStun = 0.0;
+    TargetKind GuardTarget = TargetKind::None;
+    NetPlayer Players[kMaxPlayers];
+};
+
+PRSIMCORE_API Snapshot CaptureSnapshot(const MatchSim& M);
+PRSIMCORE_API std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S);
+// false bila data terpotong atau di luar jangkauan; Out tidak boleh dipakai.
+PRSIMCORE_API bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out);
+
+// Klien menampilkan masa lalu sedikit (Delay) supaya selalu ada dua snapshot untuk diinterpolasi.
+class PRSIMCORE_API InterpolationBuffer
+{
+public:
+    explicit InterpolationBuffer(double InDelay = 0.1, double InTickRate = 60.0) : Delay(InDelay), TickRate(InTickRate) {}
+    void Push(const Snapshot& S, double LocalTime);
+    // false bila belum ada data sama sekali.
+    bool Sample(double LocalTime, Snapshot& Out) const;
+    size_t Size() const { return Buffer.size(); }
+    int Extrapolations() const { return ExtrapolationCount; }
+
+private:
+    double Delay;
+    double TickRate;
+    double Offset = 0.0; // waktu server dikurangi waktu lokal, dihaluskan
+    bool bHasOffset = false;
+    std::vector<Snapshot> Buffer; // terurut menurut Tick
+    mutable int ExtrapolationCount = 0;
+};
+} // namespace PRSim
