@@ -1,0 +1,77 @@
+# Panduan Build
+
+## Yang dibutuhkan
+
+| Alat | Versi |
+|---|---|
+| Windows | 10 atau 11, 64-bit |
+| Unreal Engine | 5.8 dari Epic Games Launcher |
+| Visual Studio | 2022 dengan workload *Desktop development with C++* dan *Game development with C++* |
+| CMake | 3.20 ke atas, hanya untuk uji inti |
+| Penyimpanan | Sekitar 150 GB untuk engine dan hasil build |
+
+Kalau folder engine tidak ditemukan otomatis, isi variabel `UE_ROOT` atau tambahkan `-EngineRoot "D:\UE_5.8"` pada perintah mana pun.
+
+## Langkah
+
+Jalankan dari folder proyek di PowerShell. Bila skrip ditolak oleh kebijakan eksekusi, izinkan hanya untuk jendela ini:
+
+```powershell
+Set-ExecutionPolicy -Scope Process RemoteSigned
+```
+
+Uji simulasi inti:
+
+```powershell
+.\Tools\TestCore.ps1
+```
+
+Kompilasi editor:
+
+```powershell
+.\Tools\Build.ps1
+```
+
+Uji otomasi:
+
+```powershell
+.\Tools\RunTests.ps1
+```
+
+Empat pemain di satu komputer:
+
+```powershell
+.\Tools\RunLocalMultiplayer.ps1 -Clients 3
+```
+
+Paket Windows:
+
+```powershell
+.\Tools\Package.ps1 -Configuration Shipping
+```
+
+Hasil paket: `Saved\Packages\Windows\PindahRumah.exe`.
+
+Skrip-skrip ini ditulis tanpa akses ke Windows dan **belum pernah dijalankan**.
+
+## Bermain bersama
+
+1. Host memilih Main Bersama, lalu Buka Sesi. Port yang dipakai UDP 7777.
+2. Teman mengisi alamat IP host, misalnya `192.168.1.10:7777`.
+3. Lewat internet, host perlu meneruskan UDP 7777 di router atau memakai VPN.
+4. Windows Firewall akan bertanya saat pertama kali. Izinkan untuk jaringan privat.
+
+## Bila gagal
+
+| Gejala | Yang diperiksa |
+|---|---|
+| Error kompilasi | Perbaiki error pertama dulu; sisanya sering hanya akibat |
+| `Unreal Engine 5.8 atau 5.9 tidak ditemukan` | Isi `UE_ROOT` |
+| Diminta mengganti versi engine | Pilih 5.8; 5.9 belum diuji |
+| Teks tampil sebagai kunci, misalnya `Menu.Host` | Folder `Content/Strings` tidak ikut terbawa |
+| Klien tidak bisa tersambung | Alamat, firewall, dan versi build harus sama |
+| Layar kosong setelah mulai | Kirim `Saved/Logs/PindahRumah.log` |
+
+## Melanjutkan dengan Claude Code di Windows
+
+Buka folder proyek ini di Claude Code pada komputer yang memiliki Unreal, lalu minta: *"Jalankan Tools\Build.ps1, perbaiki error pertama, dan ulangi sampai berhasil."* `CLAUDE.md` sudah berisi konteks yang dibutuhkan.

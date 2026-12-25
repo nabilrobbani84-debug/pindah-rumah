@@ -1,0 +1,41 @@
+# Laporan Performa
+
+Baru simulasi inti yang terukur. Target 60 FPS **belum terbukti**, karena gim belum pernah dijalankan di Unreal.
+
+## Terukur
+
+Diukur di Linux 4 inti dengan gcc 13 dan build rilis. Komputer pemain akan berbeda.
+
+| Hal | Hasil | Anggaran |
+|---|---|---|
+| Satu tick simulasi, 4 sampai 8 pemain, termasuk bot | 4 sampai 6 mikrodetik | 16.667 mikrodetik per frame pada 60 FPS |
+| Tick yang sama saat semua inti sibuk | sampai 106 mikrodetik | |
+| Snapshot | 69 byte (4 klien), 84 byte (8 klien) | |
+| Data turun per klien | 1,36 sampai 1,63 KB/dtk | 100 KB/dtk |
+
+Biaya simulasi server dengan demikian di bawah 1% waktu frame. Beban utama kemungkinan besar ada pada rendering.
+
+## Perlu diukur di Windows
+
+| Hal | Perintah | Sasaran |
+|---|---|---|
+| Waktu frame | `stat unit` | di bawah 16,6 md |
+| GPU | `stat gpu`, `ProfileGPU` | di bawah 14 md pada mutu Tinggi |
+| Draw call | `stat scenerendering` | di bawah 2.500 |
+| Memori | `stat memory`, `memreport -full` | di bawah 4 GB |
+| VRAM | `stat rhi` | di bawah 4 GB pada mutu Sedang |
+| Jaringan | `stat net` | di bawah 10 KB/dtk per klien |
+| Rekaman lengkap | Unreal Insights, `-trace=default,gpu,net` | |
+
+Spesifikasi sasaran yang diusulkan, belum disepakati: Core i5-12400 atau Ryzen 5 5600, RTX 3060 atau RX 6600, RAM 16 GB, 1080p pada mutu Tinggi.
+
+## Yang patut dicurigai lebih dulu
+
+Ini dugaan dari membaca kode, bukan hasil pengukuran.
+
+1. Banyak komponen mesh kecil: rumah, tubuh karakter, dan hewan masing-masing terdiri atas belasan bagian yang bergerak.
+2. Bayangan dari padi dan rumput pada mutu Tinggi.
+3. Penggambaran ulang Slate setiap frame.
+4. Waktu membangun tanah saat level dimuat.
+
+Jangan mengoptimasi sebelum hasil Insights menunjukkan salah satunya memang mahal.

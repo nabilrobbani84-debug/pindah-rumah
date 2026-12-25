@@ -1,0 +1,51 @@
+# Panduan UI dan UX
+
+## Status
+
+Semua halaman ditulis dengan Slate. Tampilannya **belum pernah dilihat di Unreal**, jadi jarak dan ukuran perlu disesuaikan setelah kompilasi pertama.
+
+## Halaman
+
+| Halaman | Isi |
+|---|---|
+| Menu utama | Main bersama, latihan dengan bot, setelan, keluar |
+| Main bersama | Nama, buka sesi, alamat host, gabung, masuk lagi |
+| Lobi dan pilih tokoh | Delapan tempat, delapan tokoh, minta jadi penjaga, siap, tantangan, bot |
+| Memuat | Judul dan satu kiat |
+| Jeda | Lanjut, setelan, tinggalkan sesi |
+| Setelan | Mutu gambar, suara, musik, kamera, ukuran HUD, aksesibilitas, bahasa |
+| Hasil | Bintang, lima nilai, jumlah, dan status tantangan berikutnya |
+
+## HUD
+
+| Bagian | Letak | Isi |
+|---|---|---|
+| Keseimbangan | Kiri bawah | Gelembung waterpas dua arah dengan kata keadaan |
+| Tujuan | Tengah atas | Bagian jalur, jarak, waktu |
+| Peringatan | Bawah tujuan | Kejadian yang akan datang dan jawaban yang benar |
+| Tim | Kiri atas | Peran dan keadaan tiap pemain |
+| Meter | Di samping keseimbangan | Rumah, nenek, tenaga sendiri |
+| Petunjuk | Tengah bawah | Tindakan yang bisa dilakukan sekarang |
+
+Bagian tengah layar dibiarkan kosong, karena di sanalah rumah dan jalur berada.
+
+## Gaya
+
+- Panel kayu gelap transparan, teks krem, sudut membulat.
+- Fonta bawaan Unreal, ukuran 75% sampai 160%.
+- Kalimat pendek dan langsung: apa yang terjadi, lalu apa yang harus dilakukan.
+- Warna selalu ditemani kata atau bentuk.
+
+## Tutorial
+
+Tidak ada layar tutorial terpisah. Satu petunjuk paling relevan muncul saat dibutuhkan: memegang, mengangkat, menyeimbangkan, memberi aba-aba, menjaga perabot, menolong nenek, menyeberangi jembatan dan sungai, sampai menurunkan rumah. Pemain bisa mematikannya di setelan.
+
+## Aksesibilitas
+
+| Tersedia | Belum ada |
+|---|---|
+| Palet aman buta warna | Pemetaan ulang tombol |
+| Keterangan bunyi | Pembaca layar |
+| Ukuran HUD | Mode tahan atau tekan sekali |
+| Guncangan kamera 0 sampai 100% | |
+| Gamepad untuk permainan | Navigasi menu dengan gamepad belum diuji |
