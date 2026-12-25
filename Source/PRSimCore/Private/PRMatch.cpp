@@ -16,6 +16,12 @@ const MatchPlayer* MatchSim::FindPlayer(int Id) const
 {
     return (Id >= 0 && Id < kMaxPlayers && Players[Id].IsActive()) ? &Players[Id] : nullptr;
 }
+Weather MatchSim::GetWeather() const
+{
+    if (RainTime > 0.0) { return bHeavyRain ? Weather::HeavyRain : Weather::LightRain; }
+    // Mendung selalu mendahului dan mengikuti hujan, jadi langit ikut memberi peringatan.
+    return (Director.Current().Type == EventType::SuddenRain || Level.GetWetness() > 0.05) ? Weather::Cloudy : Weather::Clear;
+}
 double MatchSim::DistanceToGoal() const { return (House.GetState().Pos - Level01::GoalPosition()).Length2D(); }
 
 void MatchSim::RefreshMass()
@@ -214,14 +220,14 @@ void MatchSim::StepEvents(double Dt)
 
     Push(CueType::EventStarted, Type, 0, E.Side);
     const HouseState& H = House.GetState();
-    if (E.Type == EventType::SuddenRain) { RainTime = E.Remaining; }
+    if (E.Type == EventType::SuddenRain) { RainTime = E.Remaining; bHeavyRain = E.Side > 0.0; }
     else if (E.Type == EventType::PostSnag) { House.SnagPost(E.Side < 0 ? 0 : 3); }
     else if (E.Type == EventType::RoadBlock)
     {
         // Gerobak menepi di salah satu sisi jauh di depan; masih menyisakan jalur selebar rumah.
         const double X = std::min(H.Pos.X + 11.0, Level01::SectionStart(Section::Goal) - 1.0);
         const double Y = Level01::PathY(X) + E.Side * 2.6;
-        const Obstacle O{{X, Y, Level.Sample(X, Y).Height}, 0.6, 1.4};
+        const Obstacle O{{X, Y, Level.Sample(X, Y).Height}, 0.6, 1.4, ObstacleKind::Cart};
         if (RoadBlockIndex < 0) { RoadBlockIndex = static_cast<int>(Level.GetObstacles().size()); Level.GetObstaclesMutable().push_back(O); }
         else { Level.GetObstaclesMutable()[RoadBlockIndex] = O; }
     }
@@ -235,7 +241,7 @@ void MatchSim::StepWorld(double Dt)
 
     RainTime = std::max(0.0, RainTime - Dt);
     const double Wet = Level.GetWetness();
-    Level.SetWetness(Wet + (RainTime > 0.0 ? 0.12 : -0.015) * Dt);
+    Level.SetWetness(Wet + (RainTime > 0.0 ? (bHeavyRain ? 0.14 : 0.07) : -0.015) * Dt);
 
     // Jembatan berayun karena kejadian, atau karena tim berjalan terlalu cepat di atasnya.
     if (CurrentSection == Section::Bridge)

@@ -27,20 +27,20 @@ const char* Level01::SectionKey(Section S) { return kKeys[static_cast<int>(S) % 
 Level01::Level01()
 {
     // Offset lateral dari jalur. Denah rumah setengah lebar 2.0 m, jadi 2.9 m menyisakan celah sempit tetapi adil.
-    const auto Add = [this](double X, double Offset, double R, double H)
+    const auto Add = [this](double X, double Offset, double R, double H, ObstacleKind K)
     {
         const double Y = PathY(X) + Offset;
-        Obstacles.push_back({{X, Y, Sample(X, Y).Height}, R, H});
+        Obstacles.push_back({{X, Y, Sample(X, Y).Height}, R, H, K});
     };
-    for (const double X : {6.0, 14.0}) { Add(X, 6.0, 0.25, 9.0); Add(X, -6.5, 0.25, 9.0); }          // pohon kelapa
-    for (const double X : {63.0, 76.0, 88.0}) { Add(X, 4.6, 0.45, 1.0); Add(X - 5.0, -4.8, 0.45, 1.0); } // batu besar
-    Add(136.0, 4.0, 0.6, 1.2);
-    Add(143.0, -4.0, 0.6, 1.2);
-    Add(150.0, 4.2, 0.5, 1.2);                                                                        // batu sungai
-    for (const double X : {160.0, 166.0, 172.0, 178.0, 184.0, 190.0}) { Add(X, 3.7, 0.12, 1.3); Add(X, -3.7, 0.12, 1.3); } // pagar
-    Add(163.0, -3.3, 0.25, 8.0);
-    Add(175.0, 3.3, 0.25, 8.0);
-    Add(187.0, -3.3, 0.6, 1.0);                                                                       // sumur
+    for (const double X : {6.0, 14.0}) { Add(X, 6.0, 0.25, 9.0, ObstacleKind::Palm); Add(X, -6.5, 0.25, 9.0, ObstacleKind::Palm); }          // pohon kelapa
+    for (const double X : {63.0, 76.0, 88.0}) { Add(X, 4.6, 0.45, 1.0, ObstacleKind::Rock); Add(X - 5.0, -4.8, 0.45, 1.0, ObstacleKind::Rock); } // batu besar
+    Add(136.0, 4.0, 0.6, 1.2, ObstacleKind::Rock);
+    Add(143.0, -4.0, 0.6, 1.2, ObstacleKind::Rock);
+    Add(150.0, 4.2, 0.5, 1.2, ObstacleKind::Rock);                                                                        // batu sungai
+    for (const double X : {160.0, 166.0, 172.0, 178.0, 184.0, 190.0}) { Add(X, 3.7, 0.12, 1.3, ObstacleKind::Fence); Add(X, -3.7, 0.12, 1.3, ObstacleKind::Fence); } // pagar
+    Add(163.0, -3.3, 0.25, 8.0, ObstacleKind::Tree);
+    Add(175.0, 3.3, 0.25, 8.0, ObstacleKind::Tree);
+    Add(187.0, -3.3, 0.6, 1.0, ObstacleKind::Well);                                                                       // sumur
 }
 
 TerrainSample Level01::Sample(double X, double Y) const

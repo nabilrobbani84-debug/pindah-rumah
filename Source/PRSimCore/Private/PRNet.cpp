@@ -112,6 +112,10 @@ Snapshot CaptureSnapshot(const MatchSim& M)
     S.Where = M.GetSection();
     S.Event = M.GetDirector().Current().Type;
     S.bEventStarted = M.GetDirector().Current().bStarted;
+    S.EventSide = M.GetDirector().Current().Side < 0.0 ? -1.0 : 1.0;
+    S.Sky = M.GetWeather();
+    S.bCallout = M.GetCalloutTime() > 0.0;
+    S.bBoost = M.IsBoosted();
     S.SnaggedPost = M.GetHouse().SnaggedPost();
     S.Wetness = M.GetLevel().GetWetness();
     S.BridgeRoll = std::atan(M.GetLevel().Sample(110.0, 1.0).Height - M.GetLevel().Sample(110.0, 0.0).Height);
@@ -163,7 +167,8 @@ std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S)
     W.Bits(static_cast<std::uint32_t>(S.Phase), 2);
     W.Bits(static_cast<std::uint32_t>(S.Where), 3);
     W.Bits(static_cast<std::uint32_t>(S.Event), 4);
-    W.Bits(S.bEventStarted ? 1 : 0, 1);
+    W.Bits((S.bEventStarted ? 1u : 0u) | (S.EventSide > 0.0 ? 2u : 0u) | (S.bCallout ? 4u : 0u) | (S.bBoost ? 8u : 0u), 4);
+    W.Bits(static_cast<std::uint32_t>(S.Sky), 2);
     W.Bits(static_cast<std::uint32_t>(S.SnaggedPost + 1), 3);
     for (const NetGrip& G : S.Grips)
     {
@@ -223,7 +228,12 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     S.Phase = R.Enum<MatchPhase>(2, 4);
     S.Where = R.Enum<Section>(3, kSectionCount);
     S.Event = R.Enum<EventType>(4, kEventCount);
-    S.bEventStarted = R.Bits(1) != 0;
+    const std::uint32_t Flags = R.Bits(4);
+    S.bEventStarted = (Flags & 1u) != 0;
+    S.EventSide = (Flags & 2u) != 0 ? 1.0 : -1.0;
+    S.bCallout = (Flags & 4u) != 0;
+    S.bBoost = (Flags & 8u) != 0;
+    S.Sky = R.Enum<Weather>(2, 4);
     S.SnaggedPost = static_cast<int>(R.Bits(3)) - 1;
     if (S.SnaggedPost >= kPostCount) { return false; }
     for (NetGrip& G : S.Grips)
@@ -271,6 +281,33 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     }
     Out = S;
     return true;
+}
+
+const char* TutorialKey(const Snapshot& S, int Slot)
+{
+    if (Slot < 0 || Slot >= kMaxPlayers || !S.Players[Slot].bActive || S.Phase == MatchPhase::Finished) { return nullptr; }
+    const NetPlayer& P = S.Players[Slot];
+    if (P.Mode == PlayerMode::Down) { return "Tutorial.Down"; }
+    if (P.Mode == PlayerMode::Inside)
+    {
+        if (S.Fire > 0.0) { return "Tutorial.GuardFire"; }
+        if (S.GrandmaPoseState == GrandmaPose::OnFloor) { return "Tutorial.GuardRescue"; }
+        bool bFallen = false, bSliding = false;
+        for (const NetItem& I : S.Items) { bFallen |= I.State == ItemState::Fallen; bSliding |= I.State == ItemState::Sliding || I.State == ItemState::Tipping; }
+        if (bSliding) { return "Tutorial.GuardHold"; }
+        if (bFallen) { return "Tutorial.GuardRecover"; }
+        return S.Phase == MatchPhase::Preparing ? "Tutorial.GuardMove" : nullptr;
+    }
+    if (S.Phase == MatchPhase::Broken) { return "Tutorial.Repair"; }
+    if (P.Mode == PlayerMode::Free) { return "Tutorial.Grab"; }
+    if (S.SnaggedPost >= 0) { return "Tutorial.Snag"; }
+    if (std::fabs(S.Pos.X - Level01::kGoalX) < 2.5) { return "Tutorial.Lower"; }
+    if (S.Balance == BalanceState::Resting) { return "Tutorial.Lift"; }
+    for (const NetGrip& G : S.Grips) { if (G.PlayerId == Slot && G.Slip > 0.45) { return "Tutorial.Slip"; } }
+    if (S.Balance == BalanceState::Unsteady || S.Balance == BalanceState::Critical) { return "Tutorial.Balance"; }
+    if (S.Where == Section::Bridge) { return "Tutorial.Bridge"; }
+    if (S.Where == Section::River) { return "Tutorial.Callout"; }
+    return S.Where == Section::Start ? "Tutorial.Walk" : nullptr;
 }
 
 void InterpolationBuffer::Push(const Snapshot& S, double LocalTime)

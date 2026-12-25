@@ -24,11 +24,14 @@ public:
     virtual TerrainSample Sample(double X, double Y) const = 0;
 };
 
-// Rintangan vertikal berbentuk silinder: pohon, tiang pagar, batu, sumur.
+enum class ObstacleKind : unsigned char { Palm, Tree, Rock, Fence, Well, Cart };
+
+// Rintangan vertikal berbentuk silinder. Kind hanya untuk tampilan.
 struct Obstacle
 {
     Vec3 Base;
     double Radius = 0.3;
     double Height = 2.0;
+    ObstacleKind Kind = ObstacleKind::Rock;
 };
 } // namespace PRSim

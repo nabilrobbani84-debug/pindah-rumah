@@ -15,6 +15,7 @@ namespace PRSim
 enum class PlayerRole : unsigned char { Carrier, Guard };
 enum class PlayerMode : unsigned char { Free, Carrying, Inside, Down };
 enum class MatchPhase : unsigned char { Preparing, Carrying, Broken, Finished };
+enum class Weather : unsigned char { Clear, Cloudy, LightRain, HeavyRain };
 enum class CueType : unsigned char
 {
     PhaseChanged, SectionReached, EventWarning, EventStarted, EventEnded, HouseImpact, PlayerSlipped, PlayerSwept,
@@ -95,6 +96,8 @@ public:
     unsigned GetTick() const { return Tick; }
     double GetCalloutTime() const { return CalloutWindow; }
     double GetRepair() const { return RepairProgress; }
+    bool IsBoosted() const { return BoostTime > 0.0; }
+    Weather GetWeather() const;
     int NumPlayers() const;
     double DistanceToGoal() const;
 
@@ -127,6 +130,7 @@ private:
     double CalloutCooldown = 0.0;
     double BoostTime = 0.0;
     double RainTime = 0.0;
+    bool bHeavyRain = false;
     double SwayPhase = 0.0;
     double SwayAmp = 0.0;
     double RepairProgress = 0.0;

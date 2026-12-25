@@ -23,6 +23,10 @@ struct Snapshot
     Section Where = Section::Start;
     EventType Event = EventType::None;
     bool bEventStarted = false;
+    double EventSide = 1.0;
+    Weather Sky = Weather::Clear;
+    bool bCallout = false; // jendela aba-aba sedang terbuka
+    bool bBoost = false;
     int SnaggedPost = -1;
     NetGrip Grips[kGripCount];
     NetItem Items[kItemCount];
@@ -33,6 +37,9 @@ struct Snapshot
     TargetKind GuardTarget = TargetKind::None;
     NetPlayer Players[kMaxPlayers];
 };
+
+// Petunjuk tutorial yang paling relevan bagi satu pemain saat ini (kunci lokalisasi), atau nullptr.
+PRSIMCORE_API const char* TutorialKey(const Snapshot& S, int Slot);
 
 PRSIMCORE_API Snapshot CaptureSnapshot(const MatchSim& M);
 PRSIMCORE_API std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S);
@@ -47,6 +54,7 @@ public:
     void Push(const Snapshot& S, double LocalTime);
     // false bila belum ada data sama sekali.
     bool Sample(double LocalTime, Snapshot& Out) const;
+    void Clear() { Buffer.clear(); bHasOffset = false; }
     size_t Size() const { return Buffer.size(); }
     int Extrapolations() const { return ExtrapolationCount; }
 

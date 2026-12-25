@@ -31,9 +31,12 @@ enable_testing()
 # Dipecah per berkas agar ctest -j menjalankannya paralel.
 foreach(Shard Quat_ Rumah_ Angkat_ Posisi_ Gerak_ Keseimbangan_ Batas_ Pemulihan_ Turunkan_ Benturan_ Licin_ Stamina_ Tersangkut_ Input_ Determinisme_
               Interior_ Nenek_ Level_ Director_ Skor_ Match_Bot Match_Tim Match_Pe Match_Aba Match_Rumah Match_Tiga Match_Menyeret
-              Net_ NetEmpat NetDelapan NetBuruk NetPutus Sesi_)
+              Net_ NetEmpat NetDelapan NetBuruk NetPutus Sesi_
+              Tubuh_ Suara_ Tutorial_)
   add_test(NAME ${Shard} COMMAND pr_tests ${Shard})
 endforeach()
 
 add_executable(pr_playtest ${CMAKE_CURRENT_SOURCE_DIR}/../Playtest/Playtest.cpp)
 target_link_libraries(pr_playtest PRIVATE PRSimCore Threads::Threads)
+add_executable(pr_render_audio ${CMAKE_CURRENT_SOURCE_DIR}/../Playtest/RenderAudio.cpp)
+target_link_libraries(pr_render_audio PRIVATE PRSimCore)
