@@ -1,0 +1,28 @@
+# PINDAH RUMAH: panduan untuk Claude Code
+
+Gim kooperatif fisika 4 sampai 8 pemain, Unreal Engine 5.8, C++. Balas pengguna dalam bahasa Indonesia. Komentar kode dan teks gim juga berbahasa Indonesia; nama simbol berbahasa Inggris.
+
+## Peta
+
+- `Source/PRSimCore`: seluruh aturan permainan. C++20 murni, tanpa header Unreal, satuan SI (meter, kg, detik), Z ke atas. Perubahan aturan dilakukan di sini, bersama ujinya.
+- `Source/PindahRumah`: pembungkus Unreal. Membaca hasil lewat `APRGameState::GetView()`, tidak menghitung aturan sendiri.
+- Konversi satuan hanya lewat `PR::ToCm` dan kawan-kawan di `Private/PRCommon.h`.
+- `Content/Strings/PR_id.csv` dan `PR_en.csv`: semua teks yang dilihat pemain. Tidak ada teks langsung di kode.
+
+## Perintah
+
+- Uji inti: `Tools/test_core.sh`, atau `Tools\TestCore.ps1` di Windows. Jalankan setiap kali `PRSimCore` atau teks berubah.
+- Keseimbangan: `out/core/pr_playtest 12 0.8` (jumlah seed, keterampilan bot 0 sampai 1).
+- Unreal: `Tools\Build.ps1`, `Tools\RunTests.ps1`, `Tools\RunLocalMultiplayer.ps1`, `Tools\Package.ps1`.
+- Geometri aset: `python3 Tools/Blender/test_assets.py`.
+
+## Aturan
+
+- Server memegang simulasi. Klien hanya mengirim input dan permintaan; validasi terjadi di server.
+- Keadaan yang harus bertahan masuk `PRSim::Snapshot`. Kejadian sesaat menjadi `Cue`, dan boleh hilang.
+- Parameter fisika ada di `CarryTuning`. Setelah mengubahnya, jalankan playtest untuk tim 4 sampai 8 dan catat hasilnya di `Documentation/PERFORMANCE_REPORT.md`.
+- UHT menolak nama parameter yang sama dengan anggota warisan (`Role`, `Player`, `Pawn`, `Controller`, `Character`).
+- Placeholder harus ditandai sebagai placeholder. Fitur baru disebut selesai setelah dikompilasi dan dijalankan di Unreal.
+- Jangan membuka server MCP Unreal ke jaringan; ia menerima perintah Python tanpa autentikasi.
+
+Skill Unreal ada di `.claude/skills`; sumber dan versinya di `Documentation/REPOSITORY_MANIFEST.md`.
