@@ -48,35 +48,41 @@ void Session::PromoteHost()
     for (SessionSlot& S : Slots) { if (S.bUsed && S.bConnected) { S.bHost = true; return; } }
 }
 
+JoinError Session::CanJoin(const std::string& Name, const std::string& Token) const
+{
+    if (Token.empty() || Token.size() > 128) { return JoinError::InvalidToken; }
+    for (const SessionSlot& S : Slots)
+    {
+        // Token yang masih tersambung ditolak supaya koneksi kedua tidak bisa membajak slot aktif.
+        if (S.bUsed && S.Token == Token) { return S.bConnected ? JoinError::InvalidToken : JoinError::None; }
+    }
+    if (Phase == SessionPhase::InMatch || Phase == SessionPhase::Countdown) { return JoinError::MatchRunning; }
+    if (SanitizeName(Name).empty()) { return JoinError::InvalidName; }
+    return NumUsed() < kMaxPlayers ? JoinError::None : JoinError::Full;
+}
+
 JoinResult Session::Join(const std::string& Name, const std::string& Token)
 {
-    if (Token.empty() || Token.size() > 128) { return {JoinError::InvalidToken, -1, false}; }
+    const JoinError Error = CanJoin(Name, Token);
+    if (Error != JoinError::None) { return {Error, -1, false}; }
     for (int I = 0; I < kMaxPlayers; ++I)
     {
         if (!Slots[I].bUsed || Slots[I].Token != Token) { continue; }
-        // Token yang masih tersambung ditolak supaya koneksi kedua tidak bisa membajak slot aktif.
-        if (Slots[I].bConnected) { return {JoinError::InvalidToken, -1, false}; }
         Slots[I].bConnected = true;
         Slots[I].Offline = 0.0;
         PromoteHost();
         return {JoinError::None, I, true};
     }
-    if (Phase == SessionPhase::InMatch || Phase == SessionPhase::Countdown) { return {JoinError::MatchRunning, -1, false}; }
-    const std::string Clean = SanitizeName(Name);
-    if (Clean.empty()) { return {JoinError::InvalidName, -1, false}; }
-    for (int I = 0; I < kMaxPlayers; ++I)
-    {
-        if (Slots[I].bUsed) { continue; }
-        const int Character = FreeCharacter();
-        Slots[I] = SessionSlot();
-        Slots[I].bUsed = Slots[I].bConnected = true;
-        Slots[I].Name = Clean;
-        Slots[I].Token = Token;
-        Slots[I].Character = Character;
-        PromoteHost();
-        return {JoinError::None, I, false};
-    }
-    return {JoinError::Full, -1, false};
+    int Free = 0;
+    while (Slots[Free].bUsed) { ++Free; }
+    const int Character = FreeCharacter();
+    Slots[Free] = SessionSlot();
+    Slots[Free].bUsed = Slots[Free].bConnected = true;
+    Slots[Free].Name = SanitizeName(Name);
+    Slots[Free].Token = Token;
+    Slots[Free].Character = Character;
+    PromoteHost();
+    return {JoinError::None, Free, false};
 }
 
 void Session::Disconnect(int Slot)

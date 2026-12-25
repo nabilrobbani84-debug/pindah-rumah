@@ -114,6 +114,7 @@ Snapshot CaptureSnapshot(const MatchSim& M)
     S.bEventStarted = M.GetDirector().Current().bStarted;
     S.EventSide = M.GetDirector().Current().Side < 0.0 ? -1.0 : 1.0;
     S.Sky = M.GetWeather();
+    if (const Obstacle* Cart = M.GetCart()) { S.CartX = Cart->Base.X; S.CartSide = Cart->Base.Y > Level01::PathY(Cart->Base.X) ? 1.0 : -1.0; }
     S.bCallout = M.GetCalloutTime() > 0.0;
     S.bBoost = M.IsBoosted();
     S.SnaggedPost = M.GetHouse().SnaggedPost();
@@ -169,6 +170,8 @@ std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S)
     W.Bits(static_cast<std::uint32_t>(S.Event), 4);
     W.Bits((S.bEventStarted ? 1u : 0u) | (S.EventSide > 0.0 ? 2u : 0u) | (S.bCallout ? 4u : 0u) | (S.bBoost ? 8u : 0u), 4);
     W.Bits(static_cast<std::uint32_t>(S.Sky), 2);
+    W.Bits(S.CartX > 0.0 ? 1 : 0, 1);
+    if (S.CartX > 0.0) { W.Ranged(S.CartX, 0, 255, 12); W.Bits(S.CartSide > 0.0 ? 1 : 0, 1); }
     W.Bits(static_cast<std::uint32_t>(S.SnaggedPost + 1), 3);
     for (const NetGrip& G : S.Grips)
     {
@@ -234,6 +237,7 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     S.bCallout = (Flags & 4u) != 0;
     S.bBoost = (Flags & 8u) != 0;
     S.Sky = R.Enum<Weather>(2, 4);
+    if (R.Bits(1) != 0) { S.CartX = R.Ranged(0, 255, 12); S.CartSide = R.Bits(1) != 0 ? 1.0 : -1.0; }
     S.SnaggedPost = static_cast<int>(R.Bits(3)) - 1;
     if (S.SnaggedPost >= kPostCount) { return false; }
     for (NetGrip& G : S.Grips)

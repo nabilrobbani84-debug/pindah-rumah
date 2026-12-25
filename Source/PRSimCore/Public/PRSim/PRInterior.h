@@ -24,6 +24,8 @@ struct ItemDef
     Vec3 Start;
 };
 PRSIMCORE_API const ItemDef& GetItemDef(int Index);
+// Transform tampilan sebuah barang di ruang lokal rumah: berputar pada rusuk bawah sisi jatuhnya.
+PRSIMCORE_API void ItemPose(int Index, double X, double Y, double Tip, int TipAxis, double FloorZ, Vec3& OutCenter, Quat& OutRot);
 
 struct Item
 {

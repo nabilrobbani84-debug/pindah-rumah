@@ -42,6 +42,8 @@ public:
     static constexpr double kReconnectGrace = 120.0;
     static constexpr double kCountdown = 5.0;
 
+    // Pemeriksaan tanpa mengubah keadaan, untuk PreLogin.
+    JoinError CanJoin(const std::string& Name, const std::string& Token) const;
     JoinResult Join(const std::string& Name, const std::string& Token);
     void Disconnect(int Slot);
     void Leave(int Slot);

@@ -83,3 +83,12 @@ PR_TEST(Tutorial_MengikutiKeadaanDanCuacaBerubah)
     for (const char* K : {"Tutorial.Grab", "Tutorial.Lift", "Tutorial.Walk", "Tutorial.Balance", "Tutorial.Bridge", "Tutorial.Callout", "Tutorial.Lower", "Tutorial.GuardMove", "Tutorial.GuardHold", "Tutorial.GuardRecover"}) { if (!Seen.count(K)) { std::printf("      tidak pernah muncul: %s\n", K); } EXPECT_TRUE(Seen.count(K) == 1); }
     EXPECT_TRUE(Skies.size() == 4); Snapshot Z; EXPECT_TRUE(TutorialKey(Z, -1) == nullptr && TutorialKey(Z, 99) == nullptr);
 }
+PR_TEST(Tubuh_BarangTerjungkalTidakMenembusLantai)
+{
+    for (int I = 0; I < kItemCount; ++I) { for (int A = 0; A < 4; ++A) { for (double Tip = 0; Tip <= 1.58; Tip += 0.1)
+    {
+        Vec3 C; Quat Q; ItemPose(I, 0.4, -0.3, Tip, A, -0.6, C, Q); const Vec3 H = GetItemDef(I).Half; double Low = 9;
+        for (int K = 0; K < 8; ++K) { Low = std::min(Low, (C + Q.Rotate({K & 1 ? H.X : -H.X, K & 2 ? H.Y : -H.Y, K & 4 ? H.Z : -H.Z})).Z); }
+        EXPECT_NEAR(Low, -0.6, 0.012);
+    } } }
+}

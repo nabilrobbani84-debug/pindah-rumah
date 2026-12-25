@@ -25,6 +25,8 @@ struct Snapshot
     bool bEventStarted = false;
     double EventSide = 1.0;
     Weather Sky = Weather::Clear;
+    double CartX = 0.0; // 0 = tidak ada gerobak
+    double CartSide = 1.0;
     bool bCallout = false; // jendela aba-aba sedang terbuka
     bool bBoost = false;
     int SnaggedPost = -1;

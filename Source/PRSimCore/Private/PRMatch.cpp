@@ -16,6 +16,10 @@ const MatchPlayer* MatchSim::FindPlayer(int Id) const
 {
     return (Id >= 0 && Id < kMaxPlayers && Players[Id].IsActive()) ? &Players[Id] : nullptr;
 }
+const Obstacle* MatchSim::GetCart() const
+{
+    return RoadBlockIndex >= 0 && Level.GetObstacles()[RoadBlockIndex].Height > 0.0 ? &Level.GetObstacles()[RoadBlockIndex] : nullptr;
+}
 Weather MatchSim::GetWeather() const
 {
     if (RainTime > 0.0) { return bHeavyRain ? Weather::HeavyRain : Weather::LightRain; }

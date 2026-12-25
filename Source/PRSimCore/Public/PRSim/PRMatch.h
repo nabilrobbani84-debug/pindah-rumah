@@ -98,6 +98,7 @@ public:
     double GetRepair() const { return RepairProgress; }
     bool IsBoosted() const { return BoostTime > 0.0; }
     Weather GetWeather() const;
+    const Obstacle* GetCart() const; // gerobak penghalang jalan, nullptr bila tidak ada
     int NumPlayers() const;
     double DistanceToGoal() const;
 

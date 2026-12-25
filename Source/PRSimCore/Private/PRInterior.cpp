@@ -39,6 +39,16 @@ GrandmaMood MoodFor(double Composure)
 
 const ItemDef& GetItemDef(int Index) { return kDefs[Index < 0 || Index >= kItemCount ? 0 : Index]; }
 
+void ItemPose(int Index, double X, double Y, double Tip, int TipAxis, double FloorZ, Vec3& OutCenter, Quat& OutRot)
+{
+    const Vec3 Half = GetItemDef(Index).Half;
+    static const Vec3 kDirs[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+    const Vec3 Dir = kDirs[TipAxis & 3];
+    const Vec3 Pivot{Dir.X * Half.X, Dir.Y * Half.Y, 0.0};
+    OutRot = Quat::FromAxisAngle(Cross({0, 0, 1}, Dir), Tip);
+    OutCenter = Vec3{X, Y, FloorZ} + Pivot + OutRot.Rotate(Vec3{0, 0, Half.Z} - Pivot);
+}
+
 HouseInteriorSystem::HouseInteriorSystem() { Reset(); }
 
 void HouseInteriorSystem::Reset()
