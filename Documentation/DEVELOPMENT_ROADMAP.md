@@ -33,7 +33,7 @@ Tiap tonggak bergantung pada yang sebelumnya.
 3. Profiling dan perbaikan yang terbukti perlu.
 
 ### Tonggak 3: Terlihat seperti gimnya
-1. Bangun dan impor 20 aset Blender, ganti bentuk dasar.
+1. Impor 20 aset FBX ke Unreal, lalu ganti bentuk dasar di actor. FBX-nya sudah dibangun dan diperiksa.
 2. Material PBR, air, dan Niagara.
 3. Karakter dengan rangka, animasi, dan IK.
 4. Audio rekaman dan musik.

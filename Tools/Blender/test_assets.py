@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 import assets
-from geometry import signed_volume, triangles
+from geometry import box, coplanar_overlaps, signed_volume, triangles
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -63,6 +63,23 @@ class AssetTests(unittest.TestCase):
         for name, value in {"FloorZ": assets.FLOOR_Z, "GripZ": assets.GRIP_Z, "PostBottomZ": assets.POST_Z}.items():
             self.assertAlmostEqual(float(re.search(rf"{name} = (-?[\d.]+)", text)[1]), value)
         self.assertAlmostEqual(bounds(assets.house_posts(2))[2][0], assets.POST_Z)
+
+    def test_house_has_no_light_gaps(self):
+        for detail in range(4):
+            walls = [p for p in assets.house_body(detail).parts if max(v[2] for v in p.verts) > assets.FLOOR_Z + 0.1]
+            self.assertLessEqual(min(v[2] for p in walls for v in p.verts), assets.FLOOR_Z - 0.035)
+            gable = [[v[2] for v in p.verts] for p in assets.house_roof(detail).parts if p.material == assets.WOOD_LIGHT]
+            tiers = sorted({(min(z), max(z)) for z in gable})
+            self.assertEqual(len(tiers), 3)
+            for (_, top), (bottom, _) in zip(tiers, tiers[1:]):
+                self.assertGreater(top, bottom)
+
+    def test_no_flickering_surfaces(self):
+        self.assertTrue(coplanar_overlaps([box("A", (0, 0, 0), (1, 1, 1)), box("B", (0.5, 0, 0), (1, 1, 1))]))
+        self.assertFalse(coplanar_overlaps([box("A", (0, 0, 0), (1, 1, 1)), box("B", (1, 0, 0), (1, 1, 1))]))
+        for asset, detail in self.each():
+            with self.subTest(asset=asset.name, detail=detail):
+                self.assertEqual(coplanar_overlaps(asset.parts), [])
 
 
 if __name__ == "__main__":

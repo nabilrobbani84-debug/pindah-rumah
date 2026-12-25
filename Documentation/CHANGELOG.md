@@ -9,7 +9,7 @@
 - Modul Unreal: jaringan, karakter, rumah, level, cuaca, audio, HUD, dan menu. Belum dikompilasi.
 - Teks bahasa Indonesia dan Inggris.
 - Skrip build, uji, multiplayer lokal, dan paket untuk Windows. Belum dijalankan.
-- Geometri 20 aset beserta skrip Blender dan impor Unreal. Dua skrip terakhir belum dijalankan.
+- Geometri 20 aset, diekspor ke FBX dengan Blender 5.3.1 dan dibaca ulang oleh `check_fbx.py`. Impor ke Unreal belum dijalankan.
 - Dua puluh skill Unreal, `CLAUDE.md`, dan 16 dokumen.
 
 **Diperbaiki**
@@ -18,6 +18,12 @@
 - Tiang yang tersangkut di sungai lepas sendiri setelah kejadian berakhir.
 - Halaman tujuan hanya diperkeras di sekitar rumah, bukan sampai ke bukit.
 - Tajuk pohon disembunyikan saat menghalangi kamera.
+
+**Diperbaiki setelah aset pertama kali dibangun di Blender**
+- Tangent kini ikut diekspor; sebelumnya hilang pada mesh bertutup silinder.
+- Celah tembus cahaya di timpalaja dan di pertemuan lantai dengan dinding ditutup.
+- Bidang yang berimpit di kusen jendela dan sudut dinding dipisahkan supaya tidak berkedip.
+- Bebek punya warna, leher, dan paruh sendiri, jadi mudah dibedakan dari ayam.
 
 **Diperbaiki setelah tinjauan independen modul Unreal**
 - Inti simulasi kini mengenal makro ekspor Unreal; sebelumnya build editor pasti gagal. Uji inti sekarang ikut memeriksa hal ini.

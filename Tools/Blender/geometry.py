@@ -165,6 +165,59 @@ def triangles(part: Part) -> int:
     return sum(len(face) - 2 for face in part.faces)
 
 
+def coplanar_overlaps(parts: list[Part], min_area: float = 1e-4) -> list[tuple[int, int, float]]:
+    """Pasangan bagian yang bidang luarnya berimpit dan searah, yang akan berkedip (z-fighting) saat digambar."""
+    planes: dict[tuple[int, ...], list] = {}
+    found: dict[tuple[int, int], float] = {}
+    for index, part in enumerate(parts):
+        for face in part.faces:
+            pts = [part.verts[i] for i in face]
+            n = [0.0, 0.0, 0.0]
+            for a, b in zip(pts, pts[1:] + pts[:1]):
+                n = [n[k] + c for k, c in enumerate(_cross(a, b))]
+            n = _unit(n)
+            offset = sum(n[k] * pts[0][k] for k in range(3))
+            axis = max(range(3), key=lambda k: abs(n[k]))
+            flat = [tuple(p[k] for k in range(3) if k != axis) for p in pts]
+            key = tuple(round(k * 200) for k in n)
+            # Ember tetangga ikut diperiksa supaya pembulatan tidak menyembunyikan pasangan yang berimpit.
+            slot = round(offset * 2000)
+            for near in (slot - 1, slot, slot + 1):
+                for other, other_flat, other_offset, scale in planes.get((*key, near), ()):
+                    if other != index and abs(other_offset - offset) < 0.0004:
+                        area = _overlap(flat, other_flat) / scale
+                        if area > min_area:
+                            pair = (other, index)
+                            found[pair] = found.get(pair, 0.0) + area
+            planes.setdefault((*key, slot), []).append((index, flat, offset, abs(n[axis])))
+    return [(a, b, area) for (a, b), area in found.items()]
+
+
+def _overlap(a: list[tuple[float, float]], b: list[tuple[float, float]]) -> float:
+    """Luas irisan dua poligon cembung."""
+    if _area(b) < 0:
+        b = b[::-1]
+    for p, q in zip(b, b[1:] + b[:1]):
+        def side(v):
+            return (q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0])
+        out = []
+        for u, v in zip(a, a[1:] + a[:1]):
+            su, sv = side(u), side(v)
+            if su >= 0:
+                out.append(u)
+            if su * sv < 0:
+                t = su / (su - sv)
+                out.append((u[0] + t * (v[0] - u[0]), u[1] + t * (v[1] - u[1])))
+        a = out
+        if len(a) < 3:
+            return 0.0
+    return abs(_area(a))
+
+
+def _area(p: list[tuple[float, float]]) -> float:
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1])) / 2
+
+
 def signed_volume(part: Part) -> float:
     total = 0.0
     for face in part.faces:

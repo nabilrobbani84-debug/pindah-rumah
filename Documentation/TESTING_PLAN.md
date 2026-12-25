@@ -11,7 +11,8 @@ Terakhir dijalankan 25 Desember 2026.
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
 | Playtest bot | `pr_playtest 24` | 360 dari 360 perjalanan selesai |
 | Teks | `Tools/check_strings.py` | 154 kunci lengkap dalam 2 bahasa |
-| Geometri aset | `Tools/Blender/test_assets.py` | 6 dari 6 lulus untuk 20 aset |
+| Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 20 aset |
+| Berkas FBX | `Tools/Blender/check_fbx.py` | 20 dari 20 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
 | Pemeriksaan sintaks modul Unreal | Tiruan API buatan sendiri | 23 berkas lolos di g++ dan clang |
 | Kompilasi Unreal | `Tools\Build.ps1` | **BELUM DIJALANKAN** |
 | Uji otomasi Unreal | `Tools\RunTests.ps1` | **BELUM DIJALANKAN** |

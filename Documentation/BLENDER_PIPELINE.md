@@ -5,8 +5,10 @@
 | Bagian | Status |
 |---|---|
 | Geometri 20 aset | Selesai, teruji tanpa Blender |
-| `build_assets.py` (mesh, UV, material, LOD, FBX) | Ditulis, **belum pernah dijalankan** |
+| `build_assets.py` (mesh, UV, material, LOD, FBX) | Dijalankan di Blender 5.3.1 (`bpy`) |
+| `check_fbx.py` (membaca ulang FBX) | 20 dari 20 lolos |
 | `import_to_unreal.py` | Ditulis, **belum pernah dijalankan** |
+| Dipakai di dalam gim | Belum; actor masih menggambar bentuk dasar engine |
 | Tekstur PBR | Belum ada; material hanya warna, kekasaran, dan logam |
 
 ## Menjalankan
@@ -21,11 +23,19 @@ python3 Tools/Blender/test_assets.py
 blender --background --factory-startup --python Tools/Blender/build_assets.py
 ```
 
+```bash
+blender --background --factory-startup --python Tools/Blender/check_fbx.py
+```
+
 Hasilnya ada di `Saved/Blender`: satu FBX per aset, `manifest.json`, dan `PindahRumah_Aset.blend`. Untuk sebagian aset saja, tambahkan namanya setelah `--`, misalnya `-- SM_Lemari SM_Kursi`.
 
 Di Unreal, aktifkan Python Editor Script Plugin, lalu buka Tools > Execute Python Script dan pilih `Tools/Blender/import_to_unreal.py`. Skrip itu memeriksa ukuran, LOD, dan tabrakan tiap aset terhadap manifest.
 
 ## Aset
+
+![Render Blender dari 20 aset dasar](Images/Aset_Blender.jpg)
+
+*Render Blender dari berkas FBX hasil ekspor, bukan tangkapan layar gim. Bentuk dan warnanya masih dasar, belum aset final.*
 
 | Aset | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|
@@ -47,7 +57,7 @@ Di Unreal, aktifkan Python Editor Script Plugin, lalu buka Tools > Execute Pytho
 | SM_JembatanModul | 776 | 280 | 112 |
 | SM_BatuSungai | 248 | 164 | 96 |
 | SM_Ayam | 816 | 528 | 304 |
-| SM_Bebek | 796 | 508 | 284 |
+| SM_Bebek | 824 | 504 | 280 |
 | SM_Kerbau | 776 | 512 | 280 |
 
 Angka dalam segitiga. Versi detail tinggi tersimpan di berkas `.blend` untuk dipahat lebih lanjut.

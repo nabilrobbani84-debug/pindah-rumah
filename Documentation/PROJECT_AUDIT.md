@@ -14,7 +14,7 @@ Unreal Engine, Visual Studio, dan Blender tidak ada di lingkungan ini, dan tidak
 | 2 | Unreal Engine | Tidak ada. Proyek menargetkan 5.8, versi yang dipakai kedua repositori skill C++; 5.9 seharusnya kompatibel tetapi belum diuji |
 | 3 | Visual Studio | Tidak ada. Perlu diperiksa di Windows |
 | 4 | Compiler C++ | gcc 13.3 dan clang 18.1 tersedia dan dipakai menguji simulasi inti. MSVC tidak ada |
-| 5 | Blender | Tidak ada. `bpy` 5.3.1 tersedia di PyPI (unduhan sekitar 428 MB); belum dipasang karena menunggu persetujuan |
+| 5 | Blender | Aplikasinya tidak ada. `bpy` 5.3.1 dipasang dari PyPI setelah disetujui pengguna, di lingkungan virtual terpisah di luar proyek |
 | 6 | MCP Unreal | Tidak tersambung: tidak ada konfigurasi, dan port 8000, 30010, serta 55557 tertutup |
 | 7 | MCP Blender | Tidak tersambung: tidak ada konfigurasi, dan port 9876 tertutup |
 | 8 | Claude Code | 2.1.358 |

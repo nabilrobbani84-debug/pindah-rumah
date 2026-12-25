@@ -14,7 +14,7 @@ Gim kooperatif fisika 4 sampai 8 pemain, Unreal Engine 5.8, C++. Balas pengguna 
 - Uji inti: `Tools/test_core.sh`, atau `Tools\TestCore.ps1` di Windows. Jalankan setiap kali `PRSimCore` atau teks berubah.
 - Keseimbangan: `out/core/pr_playtest 12 0.8` (jumlah seed, keterampilan bot 0 sampai 1).
 - Unreal: `Tools\Build.ps1`, `Tools\RunTests.ps1`, `Tools\RunLocalMultiplayer.ps1`, `Tools\Package.ps1`.
-- Geometri aset: `python3 Tools/Blender/test_assets.py`.
+- Geometri aset: `python3 Tools/Blender/test_assets.py`. Setelah mengubah bentuk, jalankan juga `build_assets.py` dan `check_fbx.py` di Blender.
 
 ## Aturan
 

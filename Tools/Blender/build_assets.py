@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import bpy
+import bmesh  # noqa: E402  (baru tersedia setelah bpy dimuat)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -38,6 +39,7 @@ MATERIALS = {
     "M_BatangKelapa": ((0.42, 0.35, 0.28), 0.90, 0.0),
     "M_Batu": ((0.45, 0.45, 0.43), 0.85, 0.0),
     "M_Bulu": ((0.72, 0.42, 0.18), 0.85, 0.0),
+    "M_BuluBebek": ((0.84, 0.79, 0.68), 0.85, 0.0),
     "M_Paruh": ((0.85, 0.55, 0.12), 0.55, 0.0),
     "M_KulitKerbau": ((0.20, 0.18, 0.18), 0.70, 0.0),
 }
@@ -53,7 +55,8 @@ def material(name: str) -> bpy.types.Material:
         return found
     color, roughness, metallic = MATERIALS[name]
     mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True  # selalu aktif sejak Blender 5
     shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     shader.inputs["Base Color"].default_value = (*map(linear, color), 1.0)
     shader.inputs["Roughness"].default_value = roughness
@@ -79,6 +82,7 @@ def make_object(name: str, parts, collection: bpy.types.Collection, with_materia
             mesh.materials.append(material(n))
         mesh.polygons.foreach_set("material_index", slots)
         mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
+        triangulate_ngons(mesh)
         mesh.set_sharp_from_angle(angle=math.radians(38))
         box_uv(mesh)
     mesh.update()
@@ -87,6 +91,15 @@ def make_object(name: str, parts, collection: bpy.types.Collection, with_materia
     obj = bpy.data.objects.new(name, mesh)
     collection.objects.link(obj)
     return obj
+
+
+def triangulate_ngons(mesh: bpy.types.Mesh) -> None:
+    """Pengekspor FBX menolak menulis tangent bila ada bidang bersisi lebih dari empat, misalnya tutup silinder."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(mesh)
+    bm.free()
 
 
 def box_uv(mesh: bpy.types.Mesh) -> None:

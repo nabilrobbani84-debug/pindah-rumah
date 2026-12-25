@@ -10,7 +10,7 @@ from geometry import Asset, Part, blade, box, ellipsoid, lathe, prism, segments,
 
 WOOD, WOOD_LIGHT, BAMBOO, THATCH = "M_KayuTua", "M_KayuPapan", "M_Bambu", "M_Rumbia"
 CLAY, METAL, CLOTH, LEAF, BARK, STONE = "M_TanahLiat", "M_Logam", "M_Kain", "M_Daun", "M_BatangKelapa", "M_Batu"
-FEATHER, BEAK, HIDE = "M_Bulu", "M_Paruh", "M_KulitKerbau"
+FEATHER, DOWN, BEAK, HIDE = "M_Bulu", "M_BuluBebek", "M_Paruh", "M_KulitKerbau"
 
 # Dari PRSim::CarryTuning
 HX, HY, FLOOR_Z, GRIP_Z, POST_Z = 3.0, 2.0, -0.6, -0.8, -1.75
@@ -67,16 +67,18 @@ def house_posts(detail: int) -> Asset:
 def house_body(detail: int) -> Asset:
     """SM_Rumah_Badan: lantai papan dan dinding dengan bukaan pintu serta jendela."""
     parts = planks(WOOD_LIGHT, -HX, HX, -HY, HY, FLOOR_Z - 0.035, 0.05, 20, detail)
-    low, sill, head, top = FLOOR_Z, FLOOR_Z + 0.64, FLOOR_Z + 1.55, EAVE
-    piers = [(-3.0, -2.225), (-1.325, -0.575), (0.575, 1.325), (2.225, 3.0)]
+    low, sill, head, top = FLOOR_Z - 0.05, FLOOR_Z + 0.64, FLOOR_Z + 1.55, EAVE
+    ex, ey = HX - 0.001, HY - 0.001  # ujung dinding sedikit di dalam tepi lantai, supaya bidangnya tidak berimpit
+    piers = [(-ex, -2.225), (-1.325, -0.575), (0.575, 1.325), (2.225, ex)]
     for y in (-(HY - 0.03), HY - 0.03):
-        parts += wall(-HX, HX, y, low, sill, detail) + wall(-HX, HX, y, head, top, detail)
+        parts += wall(-ex, ex, y, low, sill, detail) + wall(-ex, ex, y, head, top, detail)
         for a, b in piers:
             parts += wall(a, b, y, sill, head, detail)
-    parts += wall(-HY, HY, -(HX - 0.03), low, top, detail, along_x=False)
-    for a, b in ((-HY, -0.45), (0.45, HY)):
-        parts += wall(a, b, HX - 0.03, low, top, detail, along_x=False)
-    parts += wall(-0.45, 0.45, HX - 0.03, head + 0.1, top, detail, along_x=False)
+    short = top - 0.003
+    parts += wall(-ey, ey, -(HX - 0.03), low + 0.003, short, detail, along_x=False)
+    for a, b in ((-ey, -0.45), (0.45, ey)):
+        parts += wall(a, b, HX - 0.03, low + 0.003, short, detail, along_x=False)
+    parts += wall(-0.45, 0.45, HX - 0.03, head + 0.1, short, detail, along_x=False)
     hull = [box("UCX", (0, 0, FLOOR_Z - 0.035), (2 * HX, 2 * HY, 0.05))]
     hull += [box("UCX", (0, s * (HY - 0.03), (low + top) / 2), (2 * HX, 0.06, top - low)) for s in (-1, 1)]
     hull += [box("UCX", (-(HX - 0.03), 0, (low + top) / 2), (0.06, 2 * HY, top - low))]
@@ -99,7 +101,7 @@ def house_roof(detail: int) -> Asset:
     for s in (-1, 1):
         for tier in range(3):
             z0 = EAVE + 0.58 * tier
-            z1 = z0 + 0.54
+            z1 = z0 + 0.61  # menindih susunan di atasnya, jadi tidak ada celah tembus cahaya
             half0, half1 = ((RIDGE - z) / slope * 0.94 for z in (z0, z1))
             x = s * (ox - 0.22 + 0.06 * tier)
             parts.append(prism(WOOD_LIGHT, [(-half0, z0), (half0, z0), (half1, z1), (-half1, z1)], min(x, x - s * 0.04), max(x, x - s * 0.04)))
@@ -124,7 +126,7 @@ def door(detail: int) -> Asset:
 
 def window(detail: int) -> Asset:
     frame = [box(WOOD, (s * 0.425, 0, 0.455), (0.05, 0.06, 0.91), _bevel(detail, 0.005)) for s in (-1, 1)]
-    frame += [box(WOOD, (0, 0, z), (0.90, 0.06, 0.05), _bevel(detail, 0.005)) for z in (0.025, 0.885)]
+    frame += [box(WOOD, (0, 0, z), (0.80, 0.06, 0.05), _bevel(detail, 0.005)) for z in (0.025, 0.885)]
     count = {0: 0, 1: 3}.get(detail, 6)
     bars = [lathe(WOOD_LIGHT, [(0.014, 0.05), (0.022, 0.25), (0.014, 0.45), (0.022, 0.65), (0.014, 0.86)], segments(detail), (-0.36 + 0.72 * i / max(1, count - 1), 0, 0)) for i in range(count)]
     return Asset("SM_Jendela", frame + bars, [box("UCX", (0, 0, 0.455), (0.9, 0.06, 0.91))])
@@ -234,9 +236,10 @@ def rock(detail: int) -> Asset:
     return Asset("SM_BatuSungai", [Part(STONE, verts, base.faces)], [lathe("UCX", [(0.5, 0.0), (0.62, 0.4), (0.3, 0.85)], 8)])
 
 
-def _bird(name: str, body: str, neck: float, scale: float, detail: int) -> Asset:
+def _bird(name: str, body: str, neck: float, scale: float, detail: int, flat_bill: bool = False) -> Asset:
     parts = [ellipsoid(body, (0, 0, 0.25), (0.34, 0.20, 0.22), detail), tube(body, [(0.11, 0, 0.28), (0.17, 0, 0.32 + neck)], [0.065, 0.04], segments(detail, 5))]
-    parts += [ellipsoid(body, (0.18, 0, 0.35 + neck), (0.12, 0.09, 0.10), detail), tube(BEAK, [(0.22, 0, 0.345 + neck), (0.29, 0, 0.33 + neck)], [0.022, 0.006], 5)]
+    bill = box(BEAK, (0.265, 0, 0.332 + neck), (0.10, 0.065, 0.022), _bevel(detail, 0.007)) if flat_bill else tube(BEAK, [(0.22, 0, 0.345 + neck), (0.29, 0, 0.33 + neck)], [0.022, 0.006], 5)
+    parts += [ellipsoid(body, (0.18, 0, 0.35 + neck), (0.12, 0.09, 0.10), detail), bill]
     parts.append(blade(body, [(-0.12, 0, 0.27), (-0.22, 0, 0.36), (-0.27, 0, 0.40)], [0.06, 0.05, 0.02], 0.02))
     for s in (-1, 1):
         parts += [tube(BEAK, [(0.0, s * 0.05, 0.17), (0.0, s * 0.05, 0.015)], [0.012, 0.010], 5), box(BEAK, (0.03, s * 0.05, 0.008), (0.09, 0.05, 0.016))]
@@ -251,7 +254,7 @@ def chicken(detail: int) -> Asset:
 
 
 def duck(detail: int) -> Asset:
-    return _bird("SM_Bebek", FEATHER, 0.10, 1.05, detail)
+    return _bird("SM_Bebek", DOWN, 0.16, 1.0, detail, flat_bill=True)
 
 
 def buffalo(detail: int) -> Asset:

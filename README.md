@@ -10,7 +10,7 @@ Gim kooperatif berbasis fisika untuk 4 sampai 8 pemain, terinspirasi tradisi Bug
 |---|---|
 | Simulasi inti (rumah, interior, level, kejadian, skor, sesi, snapshot) | Selesai dan teruji tanpa Unreal |
 | Modul Unreal (jaringan, karakter, rumah, level, HUD, audio) | **BELUM SELESAI**: kode lengkap, belum pernah dikompilasi dengan Unreal |
-| Aset 3D | Placeholder dari kode; skrip Blender ditulis, belum dijalankan |
+| Aset 3D | Gim masih memakai bentuk dasar. 20 aset dasar sudah diekspor ke FBX, belum diimpor ke Unreal |
 | Build Windows | **BELUM SELESAI** |
 
 Rincian ada di [DEVELOPMENT_ROADMAP.md](Documentation/DEVELOPMENT_ROADMAP.md).
