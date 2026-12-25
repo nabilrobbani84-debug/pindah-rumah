@@ -29,6 +29,7 @@ private:
     void BuildObstacles();
     void BuildBridge();
     void BuildScenery();
+    void ClearCameraView(const FVector& Target);
     void AddPalm(const FVector& Base, double Height, FRandomStream& Random);
     void AddVillageHouse(const FVector& Base, double Yaw, UMaterialInterface* Wall, UMaterialInterface* RoofMaterial);
     static double TerrainHeight(const PRSim::Level01& Source, double X, double Y);
@@ -40,6 +41,7 @@ private:
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Trunks;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Leaves;
     UPROPERTY() TObjectPtr<USceneComponent> Cart;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Canopy; // disembunyikan saat menghalangi kamera
 
     PRSim::Level01 Level;
 };

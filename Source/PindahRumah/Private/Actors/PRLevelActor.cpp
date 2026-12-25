@@ -1,9 +1,11 @@
 #include "Actors/PRLevelActor.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "Scalability.h"
@@ -181,7 +183,9 @@ void APRLevelActor::BuildObstacles()
         case ObstacleKind::Tree:
             for (int32 I = 0; I < 5; ++I)
             {
-                PR::AddShape(Root, EShape::Sphere, Base + FVector(Random.FRandRange(-130.0f, 130.0f), Random.FRandRange(-130.0f, 130.0f), Height * Random.FRandRange(0.75f, 1.05f)), FVector(Random.FRandRange(230.0f, 340.0f)) * FVector(1.0, 1.0, 0.7), Leaf);
+                UStaticMeshComponent* Crown = PR::AddShape(Root, EShape::Sphere, Base + FVector(Random.FRandRange(-130.0f, 130.0f), Random.FRandRange(-130.0f, 130.0f), Height * Random.FRandRange(0.75f, 1.05f)), FVector(Random.FRandRange(230.0f, 340.0f)) * FVector(1.0, 1.0, 0.7), Leaf);
+                Crown->SetCastHiddenShadow(true);
+                Canopy.Add(Crown);
             }
             break;
         case ObstacleKind::Rock:
@@ -331,6 +335,18 @@ void APRLevelActor::BuildScenery()
     PR::AddShape(Root, EShape::Cube, FVector(4000.0, 200.0, -34.0), FVector(3300.0, 4300.0, 2.0), Water)->SetCastShadow(false);
 }
 
+void APRLevelActor::ClearCameraView(const FVector& Target)
+{
+    const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+    if (!Camera) { return; }
+    const FVector Eye = Camera->GetCameraLocation();
+    for (UStaticMeshComponent* Crown : Canopy)
+    {
+        const bool bClear = FMath::PointDistToSegment(Crown->GetComponentLocation(), Eye, Target) > 260.0;
+        if (Crown->IsVisible() != bClear) { Crown->SetVisibility(bClear); }
+    }
+}
+
 void APRLevelActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
@@ -350,6 +366,7 @@ void APRLevelActor::Tick(float DeltaTime)
     Planks->BatchUpdateInstancesTransforms(0, Transforms, true, true, true);
 
     const PRSim::Snapshot& View = State->GetView();
+    ClearCameraView(PR::ToCm(View.Pos));
     const bool bCart = View.CartX > 0.0;
     if (Cart->IsVisible() != bCart) { Cart->SetVisibility(bCart, true); }
     if (bCart)

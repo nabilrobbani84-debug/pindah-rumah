@@ -253,18 +253,25 @@ void HouseInteriorSystem::StepItem(int Index, double Dt, double Shake)
     }
     I.Pos += I.Vel * Dt;
 
-    const double LimX = kRoomX - D.Half.X, LimY = kRoomY - D.Half.Y;
-    const auto Wall = [&](double& P, double& V, double Lim)
+    // Barang yang rebah memanjang ke arah jatuhnya; dinding menahan ujungnya, jadi alasnya terdorong ke dalam.
+    const double Reach = 2.0 * D.Half.Z * std::sin(Clamp(I.Tip, 0.0, 0.5 * kPi));
+    const auto Wall = [&](double& P, double& V, double Lim, int Axis)
     {
-        if (std::fabs(P) <= Lim) { return; }
-        P = Clamp(P, -Lim, Lim);
+        const double Min = -Lim + (I.TipAxis == Axis + 1 ? Reach : 0.0), Max = Lim - (I.TipAxis == Axis ? Reach : 0.0);
+        if (P >= Min && P <= Max) { return; }
+        const bool bHigh = P > Max;
+        P = bHigh ? Max : Min;
         if (std::fabs(V) > 0.35) { Emit(InteriorEventType::ItemBump, Index, std::fabs(V)); }
         // Barang ringan yang meluncur kencang akan tumpah atau pecah di dinding: alasan untuk menangkapnya.
-        if (std::fabs(V) > kSpillSpeed && D.Mass < 12.0) { Topple(Index); }
+        if (std::fabs(V) > kSpillSpeed && D.Mass < 12.0 && I.State != ItemState::Fallen)
+        {
+            I.TipAxis = bHigh ? Axis + 1 : Axis; // terpental, jadi rebah menjauhi dinding
+            Topple(Index);
+        }
         V *= -0.2;
     };
-    Wall(I.Pos.X, I.Vel.X, LimX);
-    Wall(I.Pos.Y, I.Vel.Y, LimY);
+    Wall(I.Pos.X, I.Vel.X, kRoomX - D.Half.X, 0);
+    Wall(I.Pos.Y, I.Vel.Y, kRoomY - D.Half.Y, 2);
 
     if (I.State != ItemState::Fallen)
     {

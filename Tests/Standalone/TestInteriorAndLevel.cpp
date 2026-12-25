@@ -89,6 +89,34 @@ PR_TEST(Nenek_MemujiPerjalananMulus)
 {
     HouseInteriorSystem S; EXPECT_TRUE(Run(S, Tilted(1), 16, InteriorEventType::GrandmaPraise));
 }
+PR_TEST(Interior_BarangRebahTidakMenembusDinding)
+{
+    // Tiap arah miring dan tiap barang: ujung yang rebah tetap di dalam ruangan, dan tidak ada lompatan posisi.
+    for (int Dir = 0; Dir < 8; ++Dir)
+    {
+        const double A = Dir * kPi / 4.0;
+        HouseInteriorSystem S;
+        const HouseState H = Tilted(16, {std::cos(A), std::sin(A), 0});
+        double Worst = -10.0; // jarak terjauh melewati dinding 3 x 2 m
+        for (int T = 0; T < 60 * 25; ++T)
+        {
+            S.Step(1.0 / 60, H, kNoImpacts);
+            for (int I = 0; I < kItemCount; ++I)
+            {
+                const Item& It = S.GetItems()[I];
+                const Vec3 Half = GetItemDef(I).Half;
+                Vec3 Center; Quat Rot;
+                ItemPose(I, It.Pos.X, It.Pos.Y, It.Tip, It.TipAxis, 0.0, Center, Rot);
+                for (int C = 0; C < 8; ++C)
+                {
+                    const Vec3 P = Center + Rot.Rotate({C & 1 ? Half.X : -Half.X, C & 2 ? Half.Y : -Half.Y, C & 4 ? Half.Z : -Half.Z});
+                    Worst = std::max({Worst, std::fabs(P.X) - 3.0, std::fabs(P.Y) - 2.0});
+                }
+            }
+        }
+        EXPECT_TRUE(Worst < 0.0);
+    }
+}
 PR_TEST(Interior_TidakAdaNaNPadaGoncanganEkstrem)
 {
     HouseInteriorSystem S; S.EnterGuard(); Random R(7); HouseState H;

@@ -72,7 +72,7 @@ TerrainSample Level01::Sample(double X, double Y) const
     }
     case Section::Mud:
     {
-        const double M = SmoothStep(60, 64, X) * (1.0 - SmoothStep(87, 91, X));
+        const double M = SmoothStep(60, 64, X) * (1.0 - SmoothStep(87, 91, X)) * (1.0 - SmoothStep(12, 16, Side));
         S.Height += M * (0.12 * std::sin(X * 1.1) * std::sin(Y * 1.0) - 0.05);
         S.Traction = Lerp(DryTraction, Lerp(0.55, 0.42, Wetness), M);
         S.SpeedScale = Lerp(1.0, 0.7, M);
@@ -113,7 +113,8 @@ TerrainSample Level01::Sample(double X, double Y) const
         break;
     }
     case Section::Goal:
-        S.Type = Surface::Stone;
+        // Halaman baru diperkeras batu; di luarnya tetap tanah kampung.
+        if (Side < 7.0 && X > 198.0) { S.Type = Surface::Stone; }
         S.Traction = Lerp(1.0, 0.8, Wetness);
         break;
     default: break;
