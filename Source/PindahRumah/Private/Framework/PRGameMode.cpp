@@ -163,6 +163,7 @@ void APRGameMode::SetTier(const APRPlayerController* Player, int32 Tier)
 void APRGameMode::RequestStart(const APRPlayerController* Player)
 {
     Lobby.MinPlayersToStart = GetPRGameState()->bFillBots ? 1 : PRSim::kMinPlayers;
+    Lobby.TeamSize = GetPRGameState()->bFillBots ? BotTeamSize : 0; // bot menjadi penjaga bila tidak ada orang yang memintanya
     Lobby.RequestStart(SlotOf(Player));
 }
 
@@ -224,15 +225,11 @@ void APRGameMode::StartMatch()
     bool bHasGuard = false;
     int32 Team = 0;
     const auto& Members = Lobby.GetSlots();
-    bool bGuardWanted = false;
-    for (const PRSim::SessionSlot& Member : Members) { bGuardWanted |= Member.bUsed && Member.bWantsGuard; }
     // Slot yang dipakai manusia dulu, lalu bot mengisi sisanya bila host memintanya.
-    const bool bSoloCarrier = State->bFillBots && Lobby.NumUsed() == 1 && !bGuardWanted;
     for (int32 Slot = 0; Slot < PRSim::kMaxPlayers; ++Slot)
     {
         if (!Members[Slot].bUsed) { continue; }
-        // Pemain tunggal hanya menjadi penjaga bila memintanya; bot mengambil peran yang kosong.
-        const PRSim::PlayerRole TeamRole = bSoloCarrier ? PRSim::PlayerRole::Carrier : Members[Slot].Role;
+        const PRSim::PlayerRole TeamRole = Members[Slot].Role;
         Match->AddSlot(Slot, TeamRole, !Members[Slot].bConnected);
         bHasGuard |= TeamRole == PRSim::PlayerRole::Guard;
         ++Team;

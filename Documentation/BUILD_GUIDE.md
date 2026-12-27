@@ -56,7 +56,7 @@ Skrip-skrip ini ditulis tanpa akses ke Windows dan **belum pernah dijalankan**.
 
 ## Versi web
 
-Purwarupa yang bisa dimainkan di browser, satu pemain bersama bot. Simulasinya `PRSimCore` yang sama, dikompilasi ke WebAssembly; gambarnya three.js dengan aset dari `Tools/Blender/assets.py`. Ini bukan pengganti build Unreal, dan multiplayer belum ada di dalamnya.
+Purwarupa yang bisa dimainkan di browser, sendiri bersama bot atau bersama teman. Simulasinya `PRSimCore` yang sama, dikompilasi ke WebAssembly; gambarnya three.js dengan aset dari `Tools/Blender/assets.py`. Ini bukan pengganti build Unreal.
 
 Butuh Linux atau WSL dengan `clang`, `lld`, `g++`, `python3`, dan Node 22 untuk uji:
 
@@ -68,11 +68,17 @@ Web/build.sh
 node Web/test.mjs
 ```
 
+```bash
+node Web/test_party.mjs
+```
+
 Hasilnya di `out/web`. Buka lewat server web, bukan dengan klik ganda, karena browser menolak modul dari berkas lokal:
 
 ```bash
 python3 -m http.server 8080 --directory out/web
 ```
+
+Main bersama hanya aktif bila halaman dibuka sebagai artefak di claude.ai dengan kemampuan `room` dideklarasikan. Di server lokal tombolnya ada, tetapi sesi tidak bisa dibuka. Rancangannya di `MULTIPLAYER_DESIGN.md`.
 
 ## Bermain bersama
 

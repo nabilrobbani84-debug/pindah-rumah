@@ -66,6 +66,23 @@ PR_TEST(Suara_LatarMengikutiCuacaTanpaKlik)
     P.Rain = P.River = 1; for (int I = 0; I < 4; ++I) { A.Render(B.data(), kSampleRate, P); } EXPECT_GT(Rms(), Quiet * 3);
     P = {0, 0, 0, 0, 1, 1}; for (int I = 0; I < 5; ++I) { A.Render(B.data(), kSampleRate, P); } double Jump = 0; for (size_t I = 1; I < B.size(); ++I) { Jump = std::max(Jump, std::fabs(double(B[I]) - B[I - 1])); } EXPECT_LT(Jump, 0.35); EXPECT_GT(Rms(), 0.01);
 }
+PR_TEST(Tutorial_MenjelaskanUjungTerseretDanRumahBelumLurus)
+{
+    Snapshot S;
+    S.Phase = MatchPhase::Carrying; S.Balance = BalanceState::Stable; S.Where = Section::RiceField; S.Pos.X = 40.0;
+    const auto Hold = [&S](std::initializer_list<int> Grips)
+    {
+        for (NetGrip& G : S.Grips) { G.PlayerId = -1; }
+        int Id = 0;
+        for (int G : Grips) { S.Players[Id].bActive = true; S.Players[Id].Mode = PlayerMode::Carrying; S.Grips[G].PlayerId = Id++; }
+    };
+    const auto Key = [&S] { const char* K = TutorialKey(S, 0); return std::string(K ? K : ""); };
+    Hold({3, 7, 9}); EXPECT_TRUE(Key() == "Tutorial.Front");
+    Hold({0, 4, 8}); EXPECT_TRUE(Key() == "Tutorial.Rear");
+    Hold({1, 5, 9}); EXPECT_TRUE(Key().empty());
+    S.Pos.X = Level01::kGoalX; EXPECT_TRUE(Key() == "Tutorial.Lower");
+    S.Rot = Quat::FromAxisAngle({0.0, 0.0, 1.0}, DegToRad(16)); EXPECT_TRUE(Key() == "Tutorial.Turn");
+}
 PR_TEST(Tutorial_MengikutiKeadaanDanCuacaBerubah)
 {
     std::set<std::string> Seen; std::set<int> Skies;

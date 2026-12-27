@@ -144,6 +144,14 @@ void HouseInteriorSystem::PickTarget()
     }
 }
 
+double HouseInteriorSystem::GuardSpeed(TargetKind Target, int TargetItem, ItemState State, bool bInteract)
+{
+    if (!bInteract || Target == TargetKind::None) { return 1.0; }
+    if (Target != TargetKind::Item) { return 0.25; }
+    if (State == ItemState::Fallen || TargetItem < 0 || TargetItem >= kItemCount) { return 0.0; }
+    return Clamp(1.0 - kDefs[TargetItem].Mass / 90.0, 0.35, 0.9);
+}
+
 void HouseInteriorSystem::StepGuard(double Dt)
 {
     for (Item& I : Items) { I.bHeld = false; }
@@ -154,7 +162,7 @@ void HouseInteriorSystem::StepGuard(double Dt)
     if (Penjaga.Target == TargetKind::Item && (Items[Penjaga.TargetItem].Pos - Penjaga.Motion.Pos).Length2D() > kReach + 0.8) { PickTarget(); }
     if (Penjaga.Target == TargetKind::Grandma && (Nenek.Pos - Penjaga.Motion.Pos).Length2D() > kReach + 0.4) { PickTarget(); }
 
-    double Speed = 1.0;
+    const double Speed = GuardSpeed(Penjaga.Target, Penjaga.TargetItem, Penjaga.TargetItem >= 0 ? Items[Penjaga.TargetItem].State : ItemState::Upright, bInteract);
     if (Penjaga.Target == TargetKind::Item)
     {
         Item& T = Items[Penjaga.TargetItem];
@@ -165,7 +173,6 @@ void HouseInteriorSystem::StepGuard(double Dt)
             T.bHeld = true;
             if (T.State == ItemState::Fallen)
             {
-                Speed = 0.0;
                 T.Recover += Dt / (1.0 + D.Mass / 40.0);
                 if (T.Recover >= 1.0)
                 {
@@ -176,7 +183,6 @@ void HouseInteriorSystem::StepGuard(double Dt)
             }
             else
             {
-                Speed = Clamp(1.0 - D.Mass / 90.0, 0.35, 0.9);
                 const Vec3 Pull = (Penjaga.Motion.Pos + Penjaga.GrabOffset - T.Pos) * 7.0 - T.Vel;
                 T.Vel += ClampLength(Pull * 9.0, 420.0 / D.Mass) * Dt;
             }
@@ -188,7 +194,6 @@ void HouseInteriorSystem::StepGuard(double Dt)
             T.Vel += Dir * std::min(2.2, 40.0 / D.Mass);
         }
     }
-    else if (Penjaga.Target != TargetKind::None && bInteract) { Speed = 0.25; }
     Penjaga.bWasInteract = bInteract;
     Penjaga.bWasPush = Penjaga.Input.bPush;
     MoveGuard(Penjaga.Motion, Penjaga.Input.Move, Lean, Speed, Dt);

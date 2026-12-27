@@ -68,6 +68,7 @@ void UPRMatchComponent::SetBot(int32 Slot, bool bBot)
     Control.bBot = bBot;
     Control.Input = PRSim::PlayerInput();
     Control.LastInput = Clock;
+    if (bBot && Sim) { Sim->ReleaseFreePosition(Slot); }
     Control.Bot = bBot ? MakeUnique<PRSim::Bot>(Slot, 0.8, static_cast<std::uint64_t>(MatchId) + 1) : nullptr;
 }
 

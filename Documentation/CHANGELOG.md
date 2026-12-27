@@ -8,12 +8,18 @@
 - Versi web di `Web/`: simulasi inti lewat WebAssembly, level Kampung Halaman lengkap, peran pengangkat dan penjaga, tim 4 sampai 8 dengan bot, tiga tantangan, HUD, setelan, hasil, serta kendali papan ketik, tetikus, dan sentuh.
 - `Web/test.mjs` menguji jembatan WebAssembly dengan 20 pertandingan penuh, semua suara, dan teks.
 - `check_strings.py` ikut memeriksa teks yang dipakai halaman web.
+- Main bersama di versi web, sampai 8 orang lewat saluran `room` claude.ai: buka dan gabung sesi, nama, tokoh unik, peran, hitung mundur, papan nama, bot pengganti, kembali ke slot sendiri setelah muat ulang, hasil, dan main lagi. Diuji dengan saluran tiruan, belum dengan sambungan claude.ai sungguhan.
+- `Web/test_party.mjs` menguji main bersama untuk 4, 5, dan 8 orang dengan latensi, kiriman hilang, kedipan sambungan, dan data rusak.
+- Dua petunjuk baru: ujung rumah yang tidak dipegang terseret, dan rumah belum lurus di tujuan.
 
 **Diperbaiki**
 - Bot tidak lagi merebut pegangan yang sedang didekati pemain sungguhan. Berlaku di versi web dan Unreal; bagian Unreal belum dikompilasi.
+- Bot yang menggantikan pemain terputus tidak lagi berdiri diam bila pemain itu sedang berjalan.
+- Orang yang memilih pengangkat tidak lagi ditunjuk menjadi penjaga selama ada bot yang bisa menjaga. Aturannya kini di `PRSim::Session`, dipakai versi web dan Unreal.
 
 **Belum ada di versi web**
-- Bermain bersama orang lain. Teman satu tim selalu bot.
+- Pindah host. Bila host keluar, sesi berakhir untuk semua.
+- Bergabung di tengah perjalanan. Orang baru menunggu sampai kembali ke lobi.
 
 ### 25 Desember 2026
 

@@ -80,6 +80,8 @@ void MatchSim::SetFreePosition(int Id, const Vec3& Pos)
     if (Players[Id].Mode == PlayerMode::Free) { Players[Id].Pos = Pos; }
 }
 
+void MatchSim::ReleaseFreePosition(int Id) { if (FindPlayer(Id)) { Players[Id].bExternalMove = false; } }
+
 bool MatchSim::RequestGrab(int Id, int Grip)
 {
     if (!FindPlayer(Id) || Grip < 0 || Grip >= kGripCount || Phase == MatchPhase::Finished) { return false; }

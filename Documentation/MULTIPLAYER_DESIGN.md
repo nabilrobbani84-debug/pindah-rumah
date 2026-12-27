@@ -60,6 +60,32 @@ Server menolak NaN dan nilai tak hingga, membatasi arah serta besar input, memer
 
 GameState selalu relevan bagi semua pemain, dan level hanya sepanjang 210 meter, jadi tidak diperlukan pemangkasan jarak.
 
+## Versi web
+
+Aturannya sama, pembawanya berbeda. Halaman host menjalankan `MatchSim` dan `Session`; halaman tamu mengirim input dan menampilkan snapshot. Kodenya di `Web/js/party.js` dan bagian main bersama di `Web/src/bridge.cpp`.
+
+| Arah | Isi | Laju |
+|---|---|---|
+| Tamu ke host | nama, tokoh, peran, input bernomor, enam permintaan terakhir | 20 per detik, 1 di lobi |
+| Host ke semua | isi lobi, snapshot, input terakhir yang dipakai tiap tamu, kejadian 1,2 detik terakhir, skor | 20 per detik, 1 di lobi |
+
+- **Saluran:** hanya `presence` milik `room`, yaitu keadaan terakhir tiap halaman, paling besar 4 KB. Pesan bisa hilang, jadi kejadian dan permintaan diberi nomor dan diulang.
+- **Prediksi:** tamu memprediksi langkahnya sendiri dengan aturan yang sama, lalu dikoreksi ke posisi host. Rumah tidak pernah diprediksi; ia diinterpolasi 0,15 detik di belakang.
+- **Kepercayaan:** host memeriksa semua input dan `MatchSim` memeriksa jarak serta peran. Tamu memeriksa kiriman host. Nama selalu ditampilkan sebagai teks biasa.
+- **Terputus:** tanpa input 3 detik, bot menggantikan. Halaman yang dimuat ulang kembali ke slotnya selama 120 detik.
+- **Host di tab lain:** browser menghentikan gambar, jadi perjalanan ikut berhenti dan tamu diberi tahu.
+- **Kunci slot** terlihat oleh semua orang yang membuka halaman, jadi ini cukup untuk bermain dengan teman, bukan untuk pertandingan terbuka.
+
+Hasil `node Web/test_party.mjs` pada jaringan tiruan, perjalanan penuh:
+
+| Orang | Latensi | Hilang | Galat rumah terbesar | Lompatan terbesar per frame | Kiriman terbesar |
+|---|---|---|---|---|---|
+| 4 | 40 ms | 0% | 0,012 m | 0,027 m | 746 byte |
+| 8 | 60 ms | 5% | 0,029 m | 0,027 m | 931 byte |
+| 5 | 120 ms | 15% | 0,027 m | 0,062 m | 783 byte |
+
+Sambungan claude.ai sungguhan **belum diuji**.
+
 ## Pengujian dengan klien sungguhan
 
 ```powershell

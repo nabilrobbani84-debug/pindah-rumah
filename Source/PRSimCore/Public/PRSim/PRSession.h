@@ -66,6 +66,7 @@ public:
 
     static std::string SanitizeName(const std::string& Raw);
     int MinPlayersToStart = kMinPlayers;
+    int TeamSize = 0; // besar tim setelah diisi bot; 0 = tanpa bot
 
 private:
     bool Valid(int Slot) const { return Slot >= 0 && Slot < kMaxPlayers && Slots[Slot].bUsed; }
