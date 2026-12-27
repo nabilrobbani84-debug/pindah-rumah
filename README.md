@@ -12,6 +12,7 @@ Gim kooperatif berbasis fisika untuk 4 sampai 8 pemain, terinspirasi tradisi Bug
 | Modul Unreal (jaringan, karakter, rumah, level, HUD, audio) | **BELUM SELESAI**: kode lengkap, belum pernah dikompilasi dengan Unreal |
 | Aset 3D | Gim masih memakai bentuk dasar. 20 aset dasar sudah diekspor ke FBX, belum diimpor ke Unreal |
 | Build Windows | **BELUM SELESAI** |
+| Versi web (sendiri bersama bot, atau sampai 8 orang) | Bisa dimainkan sebagai artefak claude.ai. Main bersama baru diuji di jaringan tiruan; gambar dan suara masih sementara |
 
 Rincian ada di [DEVELOPMENT_ROADMAP.md](Documentation/DEVELOPMENT_ROADMAP.md).
 
@@ -30,12 +31,17 @@ Menguji simulasi inti saja, tanpa Unreal: `Tools/test_core.sh` (Linux, macOS, WS
 
 Panduan lengkap: [BUILD_GUIDE.md](Documentation/BUILD_GUIDE.md).
 
+## Versi web
+
+Di Linux atau WSL, `Web/build.sh` membangun halamannya ke `out/web`. Ujinya `node Web/test.mjs` dan `node Web/test_party.mjs`. Main bersama hanya aktif bila halaman dibuka sebagai artefak di claude.ai. Rincian di [BUILD_GUIDE.md](Documentation/BUILD_GUIDE.md#versi-web).
+
 ## Isi folder
 
 | Folder | Isi |
 |---|---|
 | `Source/PRSimCore` | Aturan permainan dan fisika dalam C++20 murni |
 | `Source/PindahRumah` | Pembungkus Unreal: jaringan, tampilan, input, UI, audio |
+| `Web` | Versi browser: jembatan WebAssembly, tampilan three.js, dan main bersama |
 | `Tests` | Uji mandiri, simulasi jaringan, dan playtest bot |
 | `Tools` | Skrip build, uji, paket, pemeriksa teks, dan pipeline Blender |
 | `Content/Strings` | Teks bahasa Indonesia dan Inggris |
