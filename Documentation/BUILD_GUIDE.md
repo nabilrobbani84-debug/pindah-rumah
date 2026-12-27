@@ -54,6 +54,26 @@ Hasil paket: `Saved\Packages\Windows\PindahRumah.exe`. Pada pemakaian pertama, s
 
 Skrip-skrip ini ditulis tanpa akses ke Windows dan **belum pernah dijalankan**.
 
+## Versi web
+
+Purwarupa yang bisa dimainkan di browser, satu pemain bersama bot. Simulasinya `PRSimCore` yang sama, dikompilasi ke WebAssembly; gambarnya three.js dengan aset dari `Tools/Blender/assets.py`. Ini bukan pengganti build Unreal, dan multiplayer belum ada di dalamnya.
+
+Butuh Linux atau WSL dengan `clang`, `lld`, `g++`, `python3`, dan Node 22 untuk uji:
+
+```bash
+Web/build.sh
+```
+
+```bash
+node Web/test.mjs
+```
+
+Hasilnya di `out/web`. Buka lewat server web, bukan dengan klik ganda, karena browser menolak modul dari berkas lokal:
+
+```bash
+python3 -m http.server 8080 --directory out/web
+```
+
 ## Bermain bersama
 
 1. Host memilih Main Bersama, lalu Buka Sesi. Port yang dipakai UDP 7777.

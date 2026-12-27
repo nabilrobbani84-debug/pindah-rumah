@@ -29,6 +29,15 @@ Verifikasi: 20 `SKILL.md` ada di tempatnya, tanpa skrip dan tanpa hook. Pemuatan
 | Schepetkov `retro`, `agent-workflow` | Mengirim perubahan ke repositori lain; hook-nya menjalankan `git pull` tiap sesi |
 | quodsoler GAS, Mover, Mass, Game Features, World Partition, dan lainnya | Sistemnya tidak dipakai proyek |
 
+## Pustaka versi web
+
+Dimuat halaman dari alamat ini saat dibuka; tidak disalin ke repositori.
+
+| Pustaka | Versi | Lisensi | Sumber |
+|---|---|---|---|
+| three.js | 0.187.0 | MIT | cdn.jsdelivr.net |
+| Bowlby One, Plus Jakarta Sans | Google Fonts | OFL 1.1 | fonts.googleapis.com |
+
 ## Memasang sisanya
 
 Keempat langkah ini mengubah komputer pengguna, jadi belum dilakukan.

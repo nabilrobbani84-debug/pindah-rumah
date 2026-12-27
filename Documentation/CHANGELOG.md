@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### 27 Desember 2026
+
+**Ditambahkan**
+- Versi web di `Web/`: simulasi inti lewat WebAssembly, level Kampung Halaman lengkap, peran pengangkat dan penjaga, tim 4 sampai 8 dengan bot, tiga tantangan, HUD, setelan, hasil, serta kendali papan ketik, tetikus, dan sentuh.
+- `Web/test.mjs` menguji jembatan WebAssembly dengan 20 pertandingan penuh, semua suara, dan teks.
+- `check_strings.py` ikut memeriksa teks yang dipakai halaman web.
+
+**Belum ada di versi web**
+- Bermain bersama orang lain. Teman satu tim selalu bot.
+
 ### 25 Desember 2026
 
 **Ditambahkan**

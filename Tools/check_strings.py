@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Memeriksa tabel teks: tiap kunci yang dipakai C++ harus ada di semua bahasa, dengan parameter {n} yang sama."""
+"""Memeriksa tabel teks: tiap kunci yang dipakai C++ dan halaman web harus ada di semua bahasa, dengan parameter {n} yang sama."""
 import csv
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PREFIXES = "Balance|Caption|Character|Error|Event|Game|Hud|Item|Lobby|Menu|Notice|Prompt|Results|Role|Section|Settings|Status|Tier|Tip|Tutorial"
-PATTERN = re.compile(rf'"((?:{PREFIXES})\.[A-Za-z0-9%]+)"')
+PREFIXES = "Balance|Caption|Character|Error|Event|Game|Hud|Item|Lobby|Menu|Notice|Prompt|Results|Role|Section|Settings|Status|Tier|Tip|Tutorial|Web"
+PATTERN = re.compile(rf'["\']((?:{PREFIXES})\.[A-Za-z0-9%]+)["\']')
 # Kunci berindeks ("Tier.%d") dengan rentang yang dipakai kode.
 RANGES = {"Character.%d": range(0, 8), "Tier.%d": range(1, 4), "Tip.%d": range(0, 4)}
 
@@ -26,6 +26,8 @@ def main() -> int:
     for path in (ROOT / "Source").rglob("*"):
         if path.suffix in {".cpp", ".h"}:
             used |= set(PATTERN.findall(path.read_text(encoding="utf-8")))
+    for path in [ROOT / "Web" / "index.html", *(ROOT / "Web" / "js").glob("*.js")]:
+        used |= set(PATTERN.findall(path.read_text(encoding="utf-8")))
     for pattern, numbers in RANGES.items():
         if pattern in used:
             used.remove(pattern)

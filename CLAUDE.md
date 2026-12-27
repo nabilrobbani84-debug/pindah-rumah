@@ -7,6 +7,7 @@ Gim kooperatif fisika 4 sampai 8 pemain, Unreal Engine 5.8, C++. Balas pengguna 
 - `Source/PRSimCore`: seluruh aturan permainan. C++20 murni, tanpa header Unreal, satuan SI (meter, kg, detik), Z ke atas. Perubahan aturan dilakukan di sini, bersama ujinya.
 - `Source/PindahRumah`: pembungkus Unreal. Membaca hasil lewat `APRGameState::GetView()`, tidak menghitung aturan sendiri.
 - Konversi satuan hanya lewat `PR::ToCm` dan kawan-kawan di `Private/PRCommon.h`.
+- `Web`: versi browser untuk satu pemain dan bot. `src/bridge.cpp` meneruskan input ke `PRSimCore`; aturan tidak ditulis ulang di JavaScript.
 - `Content/Strings/PR_id.csv` dan `PR_en.csv`: semua teks yang dilihat pemain. Tidak ada teks langsung di kode.
 
 ## Perintah
@@ -14,6 +15,7 @@ Gim kooperatif fisika 4 sampai 8 pemain, Unreal Engine 5.8, C++. Balas pengguna 
 - Uji inti: `Tools/test_core.sh`, atau `Tools\TestCore.ps1` di Windows. Jalankan setiap kali `PRSimCore` atau teks berubah.
 - Keseimbangan: `out/core/pr_playtest 12 0.8` (jumlah seed, keterampilan bot 0 sampai 1).
 - Unreal: `Tools\Build.ps1`, `Tools\RunTests.ps1`, `Tools\RunLocalMultiplayer.ps1`, `Tools\Package.ps1`.
+- Versi web: `Web/build.sh`, lalu `node Web/test.mjs`. Jalankan bila `PRSimCore`, `Web`, aset, atau teks berubah.
 - Geometri aset: `python3 Tools/Blender/test_assets.py`. Setelah mengubah bentuk, jalankan juga `build_assets.py` dan `check_fbx.py` di Blender.
 
 ## Aturan

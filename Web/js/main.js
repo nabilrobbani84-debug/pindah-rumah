@@ -1,0 +1,363 @@
+// Alur permainan: menu, pertandingan, input, kamera, HUD, dan hasil. Aturannya ada di PRSimCore.
+import texts from './strings.js';
+import { core, STEP, K, Mode, Phase, Balance, Sections, SectionStart, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
+import { sound } from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Pilihan yang disimpan di peramban ini
+const prefs = { lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, team: 5, tier: 1, unlocked: 1, best: {} };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('pindah-rumah') || '{}')); } catch { /* penyimpanan bisa diblokir */ }
+const save = () => { try { localStorage.setItem('pindah-rumah', JSON.stringify(prefs)); } catch { /* tidak wajib */ } };
+const t = (key, ...values) => (texts[prefs.lang][key] ?? key).replace(/\{(\d)\}/g, (_, i) => values[i] ?? '');
+const setText = (element, value) => { if (element.textContent !== value) element.textContent = value; };
+const time = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+function fail(key, error) { console.error(error); $('loading').hidden = false; $('loading-text').textContent = t(key); $('bar').hidden = true; }
+const progress = (part) => new Promise((done) => { $('bar').firstElementChild.style.width = `${part}%`; requestAnimationFrame(() => setTimeout(done, 0)); });
+
+// ---- Muat grafis
+let T, kit, view;
+$('loading-text').textContent = t('Menu.Loading');
+await progress(25);
+try { T = await import('three'); } catch (error) { fail('Web.LoadFailed', error); throw error; }
+await progress(50);
+const canvas = $('view');
+try {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const [textures, kitModule, world, house, figures] = await Promise.all(['./textures.js', './kit.js', './world.js', './house.js', './figures.js'].map((file) => import(file)));
+  kit = kitModule;
+  renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.localClippingEnabled = true;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.2, 900), maps = textures.makeTextures(), materials = kit.makeMaterials(maps);
+  await progress(70);
+  const built = world.buildWorld(scene, renderer, maps, materials, core.obstacles());
+  await progress(90);
+  view = { renderer, scene, camera, world: built, house: house.buildHouse(scene, materials), figures: figures.buildFigures(scene, maps), swatch: figures.swatch };
+  view.arrow = new T.Mesh(new T.ConeGeometry(0.13, 0.26, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: 0xf7bd3e, depthTest: false, transparent: true })); view.arrow.renderOrder = 21; scene.add(view.arrow);
+} catch (error) { fail('Web.NoGraphics', error); throw error; }
+
+// ---- Keadaan
+let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [];
+const keys = new Set(), touch = { on: false, stick: null, x: 0, y: 0, look: null, held: new Set() };
+const cam = { yaw: 0, pitch: -20, pivot: new T.Vector3(), distance: 12, snap: true };
+const TIERS = [0.35, 0.6, 0.85];
+const nameOf = (slot) => (stage === 'match' && slot === S?.[K.Human] ? t('Web.You') : t(`Character.${order[slot] ?? slot}`));
+const houseYaw = () => { const [w, x, y, z] = [S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]]; return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); };
+
+function begin(next) {
+  stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true;
+  const human = next === 'match';
+  order = human ? [prefs.character, ...Array.from({ length: 8 }, (_, i) => i).filter((i) => i !== prefs.character)] : [0, 1, 2, 3, 4, 5, 6, 7];
+  core.start({ seed: Math.floor(Math.random() * 1e9), team: human ? prefs.team : 6, human, guard: prefs.role === 'guard', difficulty: human ? TIERS[prefs.tier - 1] : 0.35, skill: 0.8 });
+  view.figures.setLooks(order); view.world.reset(); core.takeCues(); $('notices').replaceChildren();
+  cam.yaw = prefs.role === 'guard' && human ? 0.5 : 0.12; cam.pitch = prefs.role === 'guard' && human ? -46 : -23;
+  $('menu').hidden = human; $('hud').hidden = !human;
+  if (human) { sound.start(); sound.pause(false); canvas.focus({ preventScroll: true }); buildTouch(); } else { restStick(); if (document.pointerLockElement) document.exitPointerLock(); }
+  S = core.view(0, 0);
+}
+
+// ---- Input
+const guardRole = () => prefs.role === 'guard';
+function moveVector() {
+  let forward = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - touch.y;
+  let right = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + touch.x;
+  const length = Math.hypot(forward, right); if (length > 1) { forward /= length; right /= length; }
+  const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); // penjaga: kamera ikut berputar dengan rumah, jadi arahnya sudah dalam ruang rumah
+  return [c * forward - s * right, s * forward + c * right];
+}
+const held = (key) => keys.has(key) || touch.held.has(key);
+function sendInput() {
+  const mode = S[K.MyMode];
+  if (mode !== Mode.Carrying) lifted = false;
+  const [x, y] = moveVector();
+  core.input(x, y, held('Space') ? 1 : lifted ? 0 : -1, held('ShiftLeft') || held('ShiftRight'), held('KeyE'), held('KeyF'));
+}
+function press(code) {
+  if (stage !== 'match' || paused || !S) return;
+  if (code === 'KeyE') { if (S[K.MyMode] === Mode.Carrying) { if (S[K.Phase] !== Phase.Broken) { core.release(); sound.click(); } } else if (S[K.NearGrip] >= 0 && S[K.Phase] !== Phase.Broken && core.grab(S[K.NearGrip])) sound.click(true); }
+  else if (code === 'Space') { if (S[K.MyMode] === Mode.Carrying) lifted = true; }
+  else if (code === 'KeyC') lifted = false;
+  else if (code === 'KeyQ') core.callout();
+}
+addEventListener('keydown', (event) => {
+  if (event.target instanceof HTMLInputElement || document.querySelector('dialog[open]') || stage !== 'match') return;
+  if (event.code === 'Escape' || event.code === 'KeyP') { event.preventDefault(); openPause(); return; }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault();
+  if (!event.repeat) { keys.add(event.code); press(event.code); }
+});
+addEventListener('keyup', (event) => keys.delete(event.code));
+addEventListener('blur', () => { keys.clear(); touch.held.clear(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (stage === 'match') openPause(); sound.pause(true); } else if (!paused) sound.pause(false); });
+
+const turnCamera = (dx, dy) => { cam.yaw += dx * 0.0042 * prefs.look; cam.pitch = clamp(cam.pitch - dy * 0.24 * prefs.look, -65, 20); };
+canvas.addEventListener('pointerdown', (event) => {
+  if (stage !== 'match' || paused) return;
+  sound.start(); canvas.focus({ preventScroll: true });
+  if (event.pointerType === 'touch') {
+    if (!touch.on) { touch.on = true; buildTouch(); }
+    if (!touch.stick && event.clientX < innerWidth * 0.45 && event.clientY > innerHeight * 0.3) { touch.stick = { id: event.pointerId, x: event.clientX, y: event.clientY }; Object.assign($('stick').style, { left: `${event.clientX}px`, top: `${event.clientY}px` }); $('stick').className = ''; $('stick').hidden = false; }
+    else if (!touch.look) touch.look = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  } else {
+    touch.look = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* bingkai bisa menolak; geser tetap bekerja */ }
+  }
+  try { canvas.setPointerCapture(event.pointerId); } catch { /* kursor terkunci */ }
+});
+canvas.addEventListener('pointermove', (event) => {
+  if (document.pointerLockElement === canvas) { if (stage === 'match' && !paused) turnCamera(clamp(event.movementX, -200, 200), clamp(event.movementY, -200, 200)); return; }
+  if (touch.stick?.id === event.pointerId) {
+    let dx = (event.clientX - touch.stick.x) / 50, dy = (event.clientY - touch.stick.y) / 50; const length = Math.hypot(dx, dy); if (length > 1) { dx /= length; dy /= length; }
+    touch.x = dx; touch.y = dy; $('stick').firstElementChild.style.transform = `translate(${dx * 42}px, ${dy * 42}px)`;
+  } else if (touch.look?.id === event.pointerId) { const k = event.pointerType === 'touch' ? 1.5 : 1; turnCamera((event.clientX - touch.look.x) * k, (event.clientY - touch.look.y) * k); touch.look.x = event.clientX; touch.look.y = event.clientY; }
+});
+const lift = (event) => { if (touch.stick?.id === event.pointerId) restStick(); if (touch.look?.id === event.pointerId) touch.look = null; };
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+let wasLocked = false;
+document.addEventListener('pointerlockchange', () => { const locked = document.pointerLockElement === canvas; if (wasLocked && !locked && stage === 'match' && !paused) openPause(); wasLocked = locked; });
+
+// Tongkat gerak tampak samar di sudut kiri sampai disentuh, lalu berpindah ke bawah jempol.
+function restStick() { touch.stick = null; touch.x = touch.y = 0; $('stick').hidden = !touch.on || stage !== 'match'; $('stick').className = 'rest'; $('stick').removeAttribute('style'); $('stick').firstElementChild.style.transform = ''; }
+function buildTouch() {
+  document.body.classList.toggle('touch', touch.on); $('touch').hidden = !touch.on; restStick();
+  const buttons = guardRole() ? [['KeyE', 'Web.TouchHold', 'big'], ['KeyF', 'Web.TouchPush'], ['KeyQ', 'Web.TouchCallout']] : [['KeyC', 'Web.TouchLower'], ['KeyQ', 'Web.TouchCallout'], ['ShiftLeft', 'Web.TouchBrace'], ['KeyE', 'Web.TouchGrab'], ['Space', 'Web.TouchLift', 'big']];
+  $('touch').replaceChildren(...buttons.map(([code, key, size]) => {
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = t(key); button.dataset.code = code; if (size) button.className = size;
+    button.addEventListener('pointerdown', (event) => { event.preventDefault(); try { button.setPointerCapture(event.pointerId); } catch { /* abaikan */ } touch.held.add(code); button.classList.add('on'); press(code); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { touch.held.delete(code); button.classList.remove('on'); });
+    return button;
+  }));
+}
+// Petunjuk menyebut tombol papan ketik; di layar sentuh diganti nama tombol yang tampak.
+const touchNames = { E: () => t(guardRole() ? 'Web.TouchHold' : 'Web.TouchGrab'), Spasi: () => t('Web.TouchLift'), Space: () => t('Web.TouchLift'), C: () => t('Web.TouchLower'), Shift: () => t('Web.TouchBrace'), Q: () => t('Web.TouchCallout'), F: () => t('Web.TouchPush'), WASD: () => '◎' };
+const shown = new WeakMap();
+function setKeyed(element, value) {
+  if (shown.get(element) === value) return; shown.set(element, value);
+  element.replaceChildren(...value.split(/(\[[^\]]+\])/).filter(Boolean).map((part) => { if (part[0] !== '[') return part; const k = document.createElement('kbd'), name = part.slice(1, -1); k.textContent = touch.on ? touchNames[name]?.() ?? name : name; return k; }));
+}
+
+// ---- Kejadian
+function notice(text, kind = '') {
+  const element = document.createElement('div'); element.className = `chip notice ${kind}`; element.textContent = text;
+  $('notices').append(element); while ($('notices').children.length > 3) $('notices').firstChild.remove();
+  setTimeout(() => element.remove(), 3400);
+}
+const caption = (key) => { if (prefs.captions && stage === 'match') notice(t(key), 'caption'); };
+view.world.onAnimalCall = (duck, x, y, z) => sound.play(duck ? Sound.Duck : Sound.Chicken, x, y, z, 0.6);
+
+function onCue(q) {
+  const house = [S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]], o = PLAYERS + clamp(q.a, 0, 7) * PLAYER_SIZE, player = S[o] ? [S[o + 3], S[o + 4], S[o + 5]] : house, live = stage === 'match';
+  const say = (key, kind, ...values) => { if (live) notice(t(key, ...values), kind); }, w = view.world;
+  switch (q.type) {
+    case Cue.HouseImpact: { const hit = clamp(q.value / 2, 0.15, 1); sound.play(Sound.HouseImpact, ...q.pos, hit); sound.play(Sound.WoodCreak, ...house, hit * 0.7); w.burst('dust', ...q.pos, Math.round(6 + 14 * hit), 1.6, 0.1); if (hit > 0.4) caption('Caption.Impact'); break; }
+    case Cue.EventWarning: if (live) sound.ui(Sound.Warning, 0.55); break;
+    case Cue.PlayerSlipped: sound.play(Sound.Shout, ...player, 0.8); sound.play(Sound.StepMud, ...player, 0.9); w.burst('mud', ...player, 16, 2.6, 0.05); say('Notice.Slipped', 'bad', nameOf(q.a)); break;
+    case Cue.PlayerSwept: sound.play(Sound.Splash, ...player, 1); w.burst('water', ...player, 24, 3.4, 0.06); say('Notice.Swept', 'bad', nameOf(q.a)); break;
+    case Cue.CalloutStarted: sound.play(Sound.Shout, ...player, 1); say('Notice.Callout', '', nameOf(q.a)); break;
+    case Cue.CalloutSuccess: for (let i = 0; i < 3; i++) sound.play(Sound.Shout, house[0] + i * 1.5 - 1.5, house[1] + 2, house[2] - 1, 0.8); say('Notice.CalloutSuccess', 'good'); break;
+    case Cue.CalloutFailed: say('Notice.CalloutFailed'); break;
+    case Cue.CheckpointReset: say('Notice.Checkpoint', 'bad'); cam.snap = true; break;
+    case Cue.SnagReleased: sound.play(Sound.BambooRub, ...house, 0.8); w.burst('mud', house[0], house[1], house[2] - 1.7, 20, 2.6, 0.06); say('Notice.SnagReleased', 'good'); break;
+    case Cue.SectionReached: if (live) { sound.ui(Sound.GrandmaPraise, 0.4); notice(t(`Section.${Sections[q.a]}`), 'good'); } break;
+    case Cue.PhaseChanged:
+      if (q.a === Phase.Finished) { finishAt = core.clock + 3; if (live) { sound.ui(Sound.Fanfare, 0.8); notice(t('Hud.Arrived'), 'good'); } }
+      else if (q.a === Phase.Broken) { sound.play(Sound.HouseImpact, ...house, 1); w.burst('dust', ...house, 40, 3.2, 0.16); shake = 1; }
+      break;
+    case Cue.Interior: {
+      const hit = clamp(q.value, 0.2, 1);
+      if (q.a === Inside.ItemBump) sound.play(Sound.FurnitureThud, ...house, hit * 0.5);
+      else if (q.a === Inside.ItemFell) { sound.play(q.b >= 5 ? Sound.Clatter : Sound.FurnitureThud, ...house, 0.9); caption('Caption.Crash'); say('Notice.ItemFell', 'bad', t(`Item.${Items[q.b]}`)); }
+      else if (q.a === Inside.GrandmaFell || q.a === Inside.GrandmaFainted) { sound.play(Sound.GrandmaGasp, ...house, 1); caption('Caption.GrandmaScream'); if (q.a === Inside.GrandmaFell) say('Notice.GrandmaFell', 'bad'); }
+      else if (q.a === Inside.GrandmaMood) { if (q.value > 0) { sound.play(Sound.GrandmaGasp, ...house, 0.6); caption('Caption.GrandmaScream'); } }
+      else if (q.a === Inside.GrandmaPraise) { sound.play(Sound.GrandmaPraise, ...house, 0.7); caption('Caption.GrandmaPraise'); }
+      else if (q.a === Inside.GrandmaRescued) { sound.play(Sound.GrandmaPraise, ...house, 0.7); say('Notice.GrandmaRescued', 'good'); }
+      else if (q.a === Inside.FireStarted) { if (live) sound.ui(Sound.Warning, 0.7); say('Notice.Fire', 'bad'); }
+      else if (q.a === Inside.FireOut) say('Notice.FireOut', 'good');
+      else if (q.a === Inside.GuardStunned) sound.play(Sound.Shout, ...house, 0.6);
+      break;
+    }
+  }
+}
+
+function footsteps() {
+  for (let i = 0; i < BODY_COUNT; i++) {
+    const o = BODIES + i * BODY_SIZE; if (!S[o] || !S[o + 4]) continue;
+    const x = S[o + 8], y = S[o + 9], z = Math.min(S[o + 52], S[o + 55]), type = S[o + 5], water = S[o + 6], loud = clamp(S[o + 7] / 3, 0, 1), gain = clamp(0.25 + 0.5 * loud, 0.2, 0.75);
+    if (water > 0.08) { sound.play(Sound.StepWater, x, y, z, gain); view.world.burst('water', x, y, z + water, 5, 1.7, 0.035); }
+    else if (type === 2) { sound.play(Sound.StepMud, x, y, z, gain); view.world.burst('mud', x, y, z, 4, 1.4, 0.03); }
+    else if (type === 3) sound.play(Sound.StepWood, x, y, z, gain);
+    else { sound.play(Sound.StepDirt, x, y, z, gain); if (type === 0 && loud > 0.35) view.world.burst('dust', x, y, z, 2, 0.45, 0.05); }
+  }
+}
+
+// ---- HUD
+const meters = {};
+function buildHud() {
+  $('meters').replaceChildren(...['Hud.House', 'Hud.Grandma', ...(guardRole() ? [] : ['Hud.Stamina'])].map((key) => { const row = document.createElement('div'); row.className = 'meter'; const name = document.createElement('span'), box = document.createElement('div'), bar = document.createElement('i'); name.textContent = t(key); box.append(bar); row.append(name, box); meters[key] = bar; return row; }));
+  if (guardRole()) { delete meters['Hud.Stamina']; meters.items = document.createElement('div'); $('meters').append(meters.items); } else delete meters.items;
+  $('team').replaceChildren(...Array.from({ length: prefs.team }, (_, slot) => { const row = document.createElement('div'); row.className = 'mate'; const dot = document.createElement('i'), name = document.createElement('b'), state = document.createElement('span'); dot.style.background = view.swatch(order[slot])[0]; name.textContent = slot === 0 ? t('Web.You') : t(`Character.${order[slot]}`); row.append(dot, name, state); return row; }));
+  for (const old of $('track').querySelectorAll('b')) old.remove();
+  for (const x of SectionStart.slice(1, 7)) { const tick = document.createElement('b'); tick.style.left = `${(x / 206) * 100}%`; $('track').append(tick); }
+}
+const tone = (v) => (v > 0.6 ? 'var(--good)' : v > 0.3 ? 'var(--warn)' : 'var(--bad)');
+let tutorialKey = '', tutorialSince = 0;
+function updateHud(now) {
+  const bar = (key, v) => { const m = meters[key]; if (m) { m.style.width = `${clamp(v, 0, 1) * 100}%`; m.style.background = tone(v); } };
+  bar('Hud.House', S[K.Integrity] / 100); bar('Hud.Grandma', S[K.Composure] / 100); bar('Hud.Stamina', S[K.Stamina]);
+  let fallen = 0; for (let i = 0; i < 8; i++) fallen += S[ITEMS + i * ITEM_SIZE + 7] === 2 ? 1 : 0;
+  if (meters.items) { setText(meters.items, fallen ? t('Web.ItemsDown', fallen) : t('Web.AllUpright')); meters.items.style.color = fallen ? 'var(--bad)' : ''; }
+  setText($('objective'), S[K.Phase] === Phase.Finished ? t('Hud.Arrived') : t('Hud.Objective', t(`Section.${Sections[S[K.Where]]}`), Math.max(0, Math.round(S[K.Distance])), time(S[K.Time])));
+  const part = clamp(S[K.Pos] / 206, 0, 1) * 100; $('track').querySelector('i').style.width = `${part}%`; $('track').querySelector('svg').style.left = `${part}%`;
+
+  const tilt = S[K.Tilt], state = S[K.Balance], turn = Math.atan2(S[K.UpY], S[K.UpX]) + (guardRole() ? 0 : houseYaw()) - cam.yaw, r = Math.min(37, tilt * 2.3);
+  $('bubble').setAttribute('cx', (Math.sin(turn) * r).toFixed(1)); $('bubble').setAttribute('cy', (-Math.cos(turn) * r).toFixed(1));
+  const color = state === 3 ? 'var(--bad)' : state === 2 ? 'var(--warn)' : 'var(--good)'; $('bubble').style.fill = color; $('balance-text').style.color = color; setText($('balance-text'), t(Balance[state]));
+
+  const mates = $('team').children;
+  for (let slot = 0; slot < mates.length; slot++) {
+    const o = PLAYERS + slot * PLAYER_SIZE, mode = S[o + 2]; let text = mode === Mode.Down ? t('Status.Down') : mode === Mode.Inside ? t('Status.Inside') : t('Status.Free');
+    if (mode === Mode.Carrying) for (let g = 0; g < GRIP_COUNT; g++) { const at = GRIPS + g * GRIP_SIZE; if (S[at] === slot) text = S[at + 1] < 0.2 ? t('Status.Tired') : t('Status.Carrying', `${Math.round(S[at + 3] * 100)}%`); }
+    setText(mates[slot].lastChild, text); mates[slot].classList.toggle('down', mode === Mode.Down);
+  }
+
+  const phase = S[K.Phase], event = S[K.Event];
+  let warning = event ? t(core.warning(event)) : '';
+  if (phase === Phase.Broken) warning = `${t('Hud.Collapsed')} ${t('Hud.Repairing', `${Math.round(S[K.Repair] * 100)}%`)}`; else if (S[K.Callout] && phase !== Phase.Finished) warning = t('Hud.CalloutOpen');
+  $('warning').hidden = !warning; setText($('warning'), warning);
+
+  const grab = S[K.NearGrip] >= 0 && phase !== Phase.Broken && phase !== Phase.Finished;
+  $('prompt').hidden = !grab; if (grab) setKeyed($('prompt'), t('Prompt.Grab'));
+  const key = prefs.tutorial && phase !== Phase.Finished && !grab ? core.tutorial() : '';
+  if (key !== tutorialKey && now - tutorialSince > (tutorialKey ? 0.9 : 0.25)) { tutorialKey = key; tutorialSince = now; } else if (key === tutorialKey) tutorialSince = Math.min(tutorialSince, now);
+  $('tutorial').hidden = !tutorialKey; if (tutorialKey) setKeyed($('tutorial'), t(tutorialKey));
+  const grabButton = touch.on && !guardRole() && $('touch').querySelector('[data-code=KeyE]'); if (grabButton) setText(grabButton, t(S[K.MyMode] === Mode.Carrying ? 'Web.TouchRelease' : 'Web.TouchGrab'));
+}
+
+// ---- Kamera
+const pivot = new T.Vector3(), direction = new T.Vector3(), me = new T.Vector3(), housePos = new T.Vector3(), eye = new T.Vector3();
+function moveCamera(dt, now) {
+  const { camera } = view, wide = innerWidth > 760, aspect = innerWidth / innerHeight;
+  housePos.copy(kit.at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
+  let distance, yaw = cam.yaw, pitch = cam.pitch, fov = 55;
+  if (stage !== 'match') {
+    pivot.copy(housePos).setY(housePos.y + 0.3); distance = 14.5; yaw = 2.5 + (calm ? 0 : now * 0.045); pitch = -13;
+    if (wide) camera.setViewOffset(innerWidth, innerHeight, -Math.min(424, innerWidth * 0.46) / 2, 0, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.32, innerWidth, innerHeight);
+  } else {
+    camera.clearViewOffset();
+    const o = PLAYERS, mode = S[K.MyMode]; me.copy(kit.at(S[o + 3], S[o + 4], S[o + 5]));
+    if (guardRole()) { pivot.copy(housePos).lerp(me, 0.6); distance = 6.6; pitch = clamp(pitch, -68, -30); cam.pitch = pitch; yaw += houseYaw(); }
+    else if (mode === Mode.Carrying) { pivot.copy(housePos).lerp(me, 0.25); pivot.y += 0.6; distance = 12.5; }
+    else { pivot.copy(me); pivot.y += 1.35; distance = mode === Mode.Down ? 5 : 6.8; }
+  }
+  if (aspect < 0.8) { distance *= 1.3; fov = 62; }
+  const k = cam.snap ? 1 : 1 - Math.exp(-7 * dt); cam.pivot.lerp(pivot, k); cam.distance += (distance - cam.distance) * (cam.snap ? 1 : 1 - Math.exp(-3 * dt)); cam.snap = false;
+  const p = (pitch * Math.PI) / 180; direction.set(Math.cos(p) * Math.cos(yaw), Math.sin(p), Math.cos(p) * Math.sin(yaw));
+  eye.copy(cam.pivot).addScaledVector(direction, -cam.distance);
+  eye.y = Math.max(eye.y, core.height(eye.x, eye.z) + 0.5, -0.05 + 0.5);
+  shake = Math.max(0, shake - dt * 1.8);
+  if (prefs.shake && shake > 0) { const a = shake * shake * 0.28; eye.x += Math.sin(now * 61) * a; eye.y += Math.sin(now * 53 + 1) * a; eye.z += Math.sin(now * 47 + 2) * a; }
+  camera.position.copy(eye); camera.lookAt(cam.pivot);
+  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  view.arrow.visible = stage === 'match' && !guardRole();
+  if (view.arrow.visible) { view.figures.head(S, 0, view.arrow.position); view.arrow.position.y += 0.62 + (calm ? 0 : 0.05 * Math.sin(now * 4)); view.arrow.rotation.y = now * 1.5; }
+}
+
+// ---- Mutu gambar dan ukuran layar
+let resolution = 1, slow = 0, frames = 0;
+const QUALITY = [{ ratio: 1, density: 0.3, shadow: 0 }, { ratio: 1.5, density: 0.65, shadow: 1024 }, { ratio: 2, density: 1, shadow: 2048 }];
+function resize() { const q = QUALITY[prefs.quality]; view.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.ratio) * resolution); view.renderer.setSize(innerWidth, innerHeight, false); view.camera.aspect = innerWidth / innerHeight; view.camera.updateProjectionMatrix(); }
+function applyQuality() {
+  const q = QUALITY[prefs.quality], { sun } = view.world; view.world.setDensity(q.density); sun.castShadow = q.shadow > 0;
+  if (q.shadow && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  resolution = 1; resize();
+}
+addEventListener('resize', resize);
+// Resolusi turun sendiri bila perangkat tidak sanggup, dan naik lagi bila longgar.
+function adapt(ms) { slow += (ms - slow) * 0.05; if (++frames < 90) return; frames = 0; const before = resolution; if (slow > 25) resolution = Math.max(0.55, resolution * 0.85); else if (slow < 17.5 && resolution < 1) resolution = Math.min(1, resolution * 1.1); if (before !== resolution) resize(); }
+
+// ---- Layar menu, setelan, hasil
+function openPause() { if (paused || stage !== 'match' || $('results').open) return; paused = true; keys.clear(); touch.held.clear(); if (document.pointerLockElement) document.exitPointerLock(); sound.pause(true); $('pause').showModal(); }
+function closePause() { $('pause').close(); }
+$('pause').addEventListener('close', () => { if (stage === 'match' && paused) { paused = false; sound.pause(false); canvas.focus({ preventScroll: true }); } });
+$('gear').addEventListener('click', openPause); $('resume').addEventListener('click', closePause);
+$('leave').addEventListener('click', () => { begin('menu'); closePause(); sound.pause(false); });
+document.addEventListener('click', (event) => { const open = event.target.closest('[data-open]'), close = event.target.closest('[data-close]'); if (open) { sound.start(); sound.click(); $(open.dataset.open).showModal(); } if (close) { sound.click(); close.closest('dialog').close(); } });
+
+function showResults() {
+  const score = core.score(), best = prefs.best[prefs.tier] ?? 0; prefs.best[prefs.tier] = Math.max(best, score.total);
+  const opened = score.next && prefs.tier === prefs.unlocked && prefs.tier < 3; if (opened) prefs.unlocked++; save();
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('stars').innerHTML = Array.from({ length: 5 }, (_, i) => `<svg viewBox="0 0 24 24" class="${i < score.stars ? 'on' : ''}" aria-hidden="true"><path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6Z"/></svg>`).join('');
+  $('results-note').textContent = [t('Results.Stars', score.stars, time(score.seconds)), opened ? t('Results.Unlocked') : score.next ? '' : t('Results.TryAgain')].filter(Boolean).join('. ').replace(/ {2,}/g, ', ');
+  $('scores').replaceChildren(...[['Time', score.time], ['House', score.house], ['Furniture', score.furniture], ['Grandma', score.grandma], ['Teamwork', score.teamwork], ['Total', score.total]].map(([key, value]) => { const row = document.createElement('tr'); if (key === 'Total') row.className = 'total'; for (const text of [t(`Results.${key}`), value.toLocaleString(prefs.lang === 'id' ? 'id-ID' : 'en-GB')]) { const cell = document.createElement('td'); cell.textContent = text; row.append(cell); } return row; }));
+  $('results').showModal();
+}
+$('again').addEventListener('click', () => { $('results').close(); startMatch(); });
+$('to-menu').addEventListener('click', () => { $('results').close(); buildMenu(); begin('menu'); });
+$('results').addEventListener('cancel', (event) => event.preventDefault());
+
+function radio(name, value, face, checked, disabled = false) { const label = document.createElement('label'), input = document.createElement('input'), box = document.createElement('span'); label.className = 'option'; input.type = 'radio'; input.name = name; input.value = value; input.checked = checked; input.disabled = disabled; box.className = 'face'; box.append(...face); if (name === 'character') box.classList.add('person'); label.append(input, box); return label; }
+function buildMenu() {
+  document.documentElement.lang = prefs.lang; $('loading-text').textContent = t('Menu.Loading');
+  for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
+  for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t(element.dataset.label));
+  for (const input of document.querySelectorAll('input[name=role]')) input.checked = input.value === prefs.role;
+  $('characters').replaceChildren(...Array.from({ length: 8 }, (_, i) => { const cloth = document.createElement('span'), [shirt, sarong] = view.swatch(i); cloth.className = 'cloth'; cloth.style.background = `linear-gradient(90deg, ${shirt} 50%, ${sarong} 50%)`; return radio('character', i, [cloth, t(`Character.${i}`)], i === prefs.character); }));
+  $('tiers').replaceChildren(...[1, 2, 3].map((i) => radio('tier', i, [t(`Tier.${i}`)], i === prefs.tier, i > prefs.unlocked)));
+  $('tier-note').textContent = prefs.unlocked < 3 ? t('Results.TryAgain') : ''; $('tier-note').hidden = prefs.unlocked >= 3;
+  $('teams').replaceChildren(...[4, 5, 6, 7, 8].map((i) => radio('team', i, [String(i)], i === prefs.team))); $('team-note').textContent = t('Web.TeamNote', prefs.team - 1);
+  const rows = [['WASD', 'Web.KeyMove'], ['', 'Web.KeyLook'], ['E', 'Web.KeyGrab'], ['Space', 'Web.KeyLift'], ['C', 'Web.KeyLower'], ['Shift', 'Web.KeyBrace'], ['Q', 'Web.KeyCallout'], ['F', 'Web.KeyPush'], ['Esc', 'Web.KeyPause']];
+  $('keys').replaceChildren(...rows.flatMap(([key, text]) => { const a = document.createElement('div'), b = document.createElement('p'); if (key) { const k = document.createElement('kbd'); k.textContent = key === 'Space' && prefs.lang === 'id' ? 'Spasi' : key; a.append(k); } else a.textContent = t('Web.Mouse'); b.textContent = t(text); return [a, b]; }));
+  buildSettings();
+}
+function buildSettings() {
+  const field = (key, input) => { const row = document.createElement('label'); row.className = 'row'; const name = document.createElement('span'); name.textContent = t(key); row.append(name, input); return row; };
+  const range = (key, name, min, max) => { const input = document.createElement('input'); Object.assign(input, { type: 'range', min, max, step: 0.05, value: prefs[name] }); input.addEventListener('input', () => { prefs[name] = Number(input.value); applyPrefs(); }); return field(key, input); };
+  const check = (key, name) => { const input = document.createElement('input'); input.type = 'checkbox'; input.checked = prefs[name]; input.addEventListener('change', () => { prefs[name] = input.checked; applyPrefs(); }); return field(key, input); };
+  const quality = document.createElement('fieldset'), legend = document.createElement('legend'), options = document.createElement('div'); legend.textContent = t('Settings.Quality'); options.className = 'options three';
+  options.append(...['Low', 'Medium', 'High'].map((name, i) => radio('quality', i, [t(`Settings.${name}`)], i === prefs.quality))); options.addEventListener('change', (event) => { prefs.quality = Number(event.target.value); applyQuality(); save(); }); quality.append(legend, options);
+  const english = document.createElement('input'); english.type = 'checkbox'; english.checked = prefs.lang === 'en'; english.addEventListener('change', () => { prefs.lang = english.checked ? 'en' : 'id'; save(); buildMenu(); if (stage === 'match') { buildHud(); buildTouch(); } });
+  $('fields').replaceChildren(quality, range('Settings.Volume', 'volume', 0, 1), range('Settings.Music', 'music', 0, 1), range('Settings.Look', 'look', 0.3, 2.5), range('Settings.HudScale', 'hud', 0.85, 1.4), check('Settings.CameraMotion', 'shake'), check('Settings.ColorSafe', 'colorSafe'), check('Settings.Captions', 'captions'), check('Settings.Tutorial', 'tutorial'), field('Settings.English', english));
+}
+function applyPrefs() { document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); sound.setVolume(prefs.volume); save(); }
+$('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); sound.start(); sound.click(); save(); });
+$('menu').addEventListener('submit', (event) => { event.preventDefault(); startMatch(); });
+function startMatch() { touch.on ||= coarse; begin('match'); buildHud(); sound.click(true); }
+
+// ---- Putaran utama
+let last = performance.now();
+function frame(stamp) {
+  requestAnimationFrame(frame);
+  const real = (stamp - last) / 1000; last = stamp;
+  const dt = paused || $('results').open ? 0 : clamp(real, 0, 0.1), now = stamp / 1000;
+  if (!document.hidden) adapt(real * 1000);
+  if (dt > 0) {
+    spare += dt;
+    while (spare >= STEP) { if (stage === 'match') sendInput(); spare -= STEP; core.step(); }
+  }
+  S = core.view(spare, dt);
+  if (S[K.Integrity] < lastIntegrity - 0.4) shake = Math.min(1, shake + (lastIntegrity - S[K.Integrity]) * 0.12); lastIntegrity = S[K.Integrity];
+  for (const cue of core.takeCues()) onCue(cue);
+  if (dt > 0) footsteps();
+  moveCamera(dt, now);
+  view.house.update(S, now, stage === 'match' && guardRole()); view.figures.update(S); view.world.update(S, now, dt, view.camera, housePos);
+
+  const { cloud, rain } = view.world.state, live = stage === 'match';
+  tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0), 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);
+  sound.ambient({ wind: 0.25 + 0.4 * cloud + (S[K.Event] === Event.Gust && S[K.Started] ? 0.35 : 0), rain, river: 1 - clamp((Math.abs(S[K.Pos] - 124) - 28) / 25, 0, 1), birds: 1 - cloud, music: prefs.music, tension }); sound.update(view.camera, direction);
+  creak -= dt;
+  if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
+  if (live) updateHud(now);
+  view.renderer.render(view.scene, view.camera);
+  if (finishAt && core.clock > finishAt) { finishAt = 0; if (live) showResults(); else begin('menu'); }
+}
+
+buildMenu(); applyPrefs(); applyQuality(); begin('menu');
+await progress(100);
+view.renderer.compile(view.scene, view.camera);
+$('loading').hidden = true;
+requestAnimationFrame(frame);
