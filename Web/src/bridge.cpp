@@ -4,6 +4,7 @@
 #include "PRSim/PRBody.h"
 #include "PRSim/PRBots.h"
 #include "PRSim/PRNet.h"
+#include "PRSim/PRSession.h"
 #include "PRSim/PRSynth.h"
 
 using namespace PRSim;
@@ -24,21 +25,42 @@ struct Figure
     double Facing = 0.0, Fear = 0.0, Effort = 0.0;
 };
 
+// Gerak bebas satu pemain di luar rumah.
+struct Walker
+{
+    Vec3 Pos, Vel;
+    PlayerMode LastMode = PlayerMode::Down;
+};
+
+struct Trail { double Time = -1.0; Vec3 Pos; };
+constexpr int kTrail = 150; // 2,5 detik jejak prediksi
+
 struct Game
 {
     MatchSim Sim;
     std::vector<Bot> Bots;
-    InterpolationBuffer Buffer{0.035};
-    Snapshot View;
+    InterpolationBuffer Buffer;
+    Snapshot View, Latest;
     Level01 ViewLevel;
     Figure Figures[kBodies];
-    PlayerInput Input;
-    Vec3 WalkPos, WalkVel;
-    PlayerMode LastMode = PlayerMode::Down;
-    int Human = -1;
+    PlayerInput Inputs[kMaxPlayers];
+    Walker Walkers[kMaxPlayers];
+    std::uint32_t Humans = 0; // bit per slot yang dipegang orang; sisanya bot
+    int Human = -1;           // slot milik halaman ini
     int Autopilot = 0;
 
-    explicit Game(const MatchConfig& C) : Sim(C) {}
+    // Tamu tidak menjalankan simulasi: ia menampilkan snapshot tuan rumah dan hanya memprediksi langkahnya sendiri.
+    bool bGuest = false;
+    int GuardItem = -1;
+    GuardMotion OwnGuard;
+    PlayerMode Predicted = PlayerMode::Down;
+    Trail Trails[kTrail];
+    int NextTrail = 0;
+    Vec3 Shown, Offset; // posisi sendiri yang terakhir digambar, dan sisa selisih yang diluruhkan supaya tidak melompat
+    PlayerMode ShownMode = PlayerMode::Down;
+    bool bShown = false;
+
+    Game(const MatchConfig& C, double Delay) : Sim(C), Buffer(Delay) {}
 };
 
 Game* G = nullptr;
@@ -48,6 +70,9 @@ int NumCues = 0;
 double SampleData[8];
 std::vector<float> Sound;
 AmbientSynth Ambient;
+Session Party;
+char Text[1024]; // penyangga teks dan snapshot dari JavaScript
+std::vector<std::uint8_t> Packet;
 float AmbientBuffer[16384];
 
 void Put(double*& Out, const Vec3& V) { *Out++ = V.X; *Out++ = V.Y; *Out++ = V.Z; }
@@ -55,30 +80,119 @@ void Put(double*& Out, const Vec3& V) { *Out++ = V.X; *Out++ = V.Y; *Out++ = V.Z
 double Toward(double From, double To, double Dt, double Speed) { return From + (To - From) * Clamp(Dt * Speed, 0.0, 1.0); }
 
 // Pemain yang berjalan bebas: percepatan halus dan tidak menembus rintangan, seperti CharacterMovement di Unreal.
-void WalkHuman()
+void StepWalker(Walker& W, const PlayerInput& In, const Level01& L)
 {
-    const MatchPlayer* P = G->Sim.FindPlayer(G->Human);
-    if (!P) { return; }
-    if (P->Mode == PlayerMode::Free)
+    const double Speed = 4.2 * L.Sample(W.Pos.X, W.Pos.Y).SpeedScale * (In.bBrace ? 0.45 : 1.0);
+    W.Vel += (In.Move * Speed - W.Vel) * Clamp(kStep * 11.0, 0.0, 1.0);
+    W.Pos += W.Vel * kStep;
+    for (const Obstacle& O : L.GetObstacles())
     {
-        if (G->LastMode != PlayerMode::Free || !P->bExternalMove) { G->WalkPos = P->Pos; G->WalkVel = Vec3(); }
-        const double Speed = 4.2 * G->Sim.GetLevel().Sample(G->WalkPos.X, G->WalkPos.Y).SpeedScale * (G->Input.bBrace ? 0.45 : 1.0);
-        G->WalkVel += (G->Input.Move * Speed - G->WalkVel) * Clamp(kStep * 11.0, 0.0, 1.0);
-        G->WalkPos += G->WalkVel * kStep;
-        for (const Obstacle& O : G->Sim.GetLevel().GetObstacles())
-        {
-            if (O.Height <= 0.0) { continue; }
-            Vec3 Away = G->WalkPos - O.Base;
-            Away.Z = 0.0;
-            const double Gap = O.Radius + 0.30, Dist = Away.Length2D();
-            if (Dist < Gap && Dist > 1e-6) { G->WalkPos += Away * ((Gap - Dist) / Dist); }
-        }
-        G->WalkPos.X = Clamp(G->WalkPos.X, -18.0, 226.0);
-        const double Mid = Level01::PathY(G->WalkPos.X);
-        G->WalkPos.Y = Clamp(G->WalkPos.Y, Mid - 17.0, Mid + 17.0);
-        G->Sim.SetFreePosition(G->Human, G->WalkPos);
+        if (O.Height <= 0.0) { continue; }
+        Vec3 Away = W.Pos - O.Base;
+        Away.Z = 0.0;
+        const double Gap = O.Radius + 0.30, Dist = Away.Length2D();
+        if (Dist < Gap && Dist > 1e-6) { W.Pos += Away * ((Gap - Dist) / Dist); }
     }
-    G->LastMode = P->Mode;
+    W.Pos.X = Clamp(W.Pos.X, -18.0, 226.0);
+    const double Mid = Level01::PathY(W.Pos.X);
+    W.Pos.Y = Clamp(W.Pos.Y, Mid - 17.0, Mid + 17.0);
+}
+
+void WalkHumans()
+{
+    for (int I = 0; I < kMaxPlayers; ++I)
+    {
+        const MatchPlayer* P = G->Sim.FindPlayer(I);
+        if (!P || !((G->Humans >> I) & 1u)) { continue; }
+        Walker& W = G->Walkers[I];
+        if (P->Mode == PlayerMode::Free)
+        {
+            if (W.LastMode != PlayerMode::Free || !P->bExternalMove) { W.Pos = P->Pos; W.Vel = Vec3(); }
+            StepWalker(W, G->Inputs[I], G->Sim.GetLevel());
+            G->Sim.SetFreePosition(I, W.Pos);
+        }
+        W.LastMode = P->Mode;
+    }
+}
+
+// ---- Prediksi tamu: aturan geraknya sama dengan di tuan rumah, lalu dikoreksi perlahan ke jawaban tuan rumah.
+Vec3& PredictedPos() { return G->Predicted == PlayerMode::Inside ? G->OwnGuard.Pos : G->Walkers[G->Human].Pos; }
+Vec3 HostPos()
+{
+    const NetPlayer& Me = G->Latest.Players[G->Human];
+    return Me.Mode == PlayerMode::Inside ? Vec3(G->Latest.GuardPos.X, G->Latest.GuardPos.Y, 0.0) : Me.Pos;
+}
+bool IsPredicting() { return G->Predicted == PlayerMode::Free || G->Predicted == PlayerMode::Inside; }
+
+void Predict(double Now)
+{
+    if (!IsPredicting()) { return; }
+    const PlayerInput& In = G->Inputs[G->Human];
+    if (G->Predicted == PlayerMode::Inside)
+    {
+        const Snapshot& V = G->Latest;
+        const ItemState Held = G->GuardItem >= 0 ? V.Items[G->GuardItem].State : ItemState::Upright;
+        const double Speed = HouseInteriorSystem::GuardSpeed(V.GuardTarget, G->GuardItem, Held, In.bInteract);
+        HouseInteriorSystem::MoveGuard(G->OwnGuard, In.Move, HouseInteriorSystem::ComputeLean(V.Rot, Vec3()), Speed, kStep);
+    }
+    else { StepWalker(G->Walkers[G->Human], In, G->ViewLevel); }
+    G->Trails[G->NextTrail] = {Now, PredictedPos()};
+    G->NextTrail = (G->NextTrail + 1) % kTrail;
+}
+
+// At = saat halaman ini mengirim input yang sedang dipakai tuan rumah, ditambah lama pemakaiannya. Negatif bila belum diketahui.
+void Reconcile(double At)
+{
+    const NetPlayer& Me = G->Latest.Players[G->Human];
+    if (!Me.bActive) { return; }
+    const Vec3 Host = HostPos();
+    if (Me.Mode != G->Predicted)
+    {
+        G->Predicted = Me.Mode;
+        for (Trail& T : G->Trails) { T = Trail(); }
+        if (!IsPredicting()) { return; } // langkah terakhir tetap ditampilkan sampai tampilan yang tertunda menyusul
+        G->Walkers[G->Human] = Walker();
+        G->OwnGuard = GuardMotion();
+        PredictedPos() = Host;
+        return;
+    }
+    if (!IsPredicting()) { return; }
+    G->OwnGuard.Stun = G->Latest.GuardStun;
+    const Trail* Then = nullptr;
+    for (const Trail& T : G->Trails) { if (T.Time >= 0.0 && At >= 0.0 && (!Then || std::fabs(T.Time - At) < std::fabs(Then->Time - At))) { Then = &T; } }
+    if (!Then) { return; }
+    Vec3 Error = Host - Then->Pos;
+    Error.Z = 0.0;
+    const Vec3 Shift = Error.Length2D() > 2.0 ? Error : Error * 0.2;
+    PredictedPos() += Shift;
+    G->Offset -= Shift;
+    for (Trail& T : G->Trails) { T.Pos += Shift; }
+}
+
+// Tubuh sendiri digambar dari prediksi, bukan dari snapshot yang tertunda. Setiap perpindahan sumber dan koreksi diluruhkan,
+// jadi tubuh meluncur ke tempat barunya, misalnya saat memegang rumah.
+void ShowOwn(Snapshot& V, double Dt)
+{
+    NetPlayer& Own = V.Players[G->Human];
+    if (!Own.bActive) { return; }
+    const bool bInside = Own.Mode == PlayerMode::Inside;
+    Vec3 Pos = bInside ? Vec3(V.GuardPos.X, V.GuardPos.Y, 0.0) : Own.Pos;
+    if (bInside && G->Predicted == PlayerMode::Inside) { Pos = G->OwnGuard.Pos; }
+    else if (Own.Mode == PlayerMode::Free && G->Predicted != PlayerMode::Inside && G->Walkers[G->Human].Pos.Length2D() > 0.0) { Pos = G->Walkers[G->Human].Pos; }
+    if (Own.Mode != G->ShownMode)
+    {
+        const bool bSameSpace = G->bShown && !bInside && G->ShownMode != PlayerMode::Inside;
+        G->Offset = bSameSpace ? G->Shown - Pos : Vec3();
+        G->ShownMode = Own.Mode;
+    }
+    G->Offset *= std::exp(-10.0 * std::max(0.0, Dt));
+    G->Offset.Z = 0.0;
+    if (!(G->Offset.Length2D() < 2.0)) { G->Offset = Vec3(); }
+    Pos += G->Offset;
+    G->Shown = Pos;
+    G->bShown = true;
+    if (bInside) { V.GuardPos = Pos; Own.Pos = V.Pos + V.Rot.Rotate({Pos.X, Pos.Y, CarryTuning().FloorZ}); }
+    else { Own.Pos.X = Pos.X; Own.Pos.Y = Pos.Y; }
 }
 
 // Salinan logika tampilan APRCharacter::AnimateBody.
@@ -217,6 +331,31 @@ void WriteFigure(int Index, bool bVisible, double* Out)
     for (const Vec3* V : {&P.Pelvis, &P.Chest, &P.Neck, &P.Head}) { Put(At, *V); }
     for (const Vec3(*V)[2] : {&P.Shoulder, &P.Elbow, &P.Hand, &P.Hip, &P.Knee, &P.Foot}) { Put(At, (*V)[0]); Put(At, (*V)[1]); }
 }
+
+void NewGame(double Seed, double Difficulty, double Skill, double Delay)
+{
+    delete G;
+    MatchConfig C;
+    C.Seed = static_cast<std::uint64_t>(Seed);
+    C.Difficulty = Clamp(Difficulty, 0.0, 1.0);
+    G = new Game(C, Delay);
+    for (int I = 0; I < kMaxPlayers; ++I) { G->Bots.emplace_back(I, Skill, C.Seed); }
+    NumCues = 0;
+}
+
+// Input dari halaman lain tidak dipercaya: nilai tak hingga ditolak dan besarnya dibatasi.
+void SetHumanInput(int Slot, double X, double Y, double Lift, bool bBrace, bool bInteract, bool bPush)
+{
+    if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Lift)) { return; }
+    PlayerInput& In = G->Inputs[Slot];
+    In.Move = ClampLength({Clamp(X, -1.0, 1.0), Clamp(Y, -1.0, 1.0), 0.0}, 1.0);
+    In.Lift = Clamp(Lift, -1.0, 1.0);
+    In.bBrace = bBrace;
+    In.bInteract = bInteract;
+    In.bPush = bPush;
+}
+bool IsPerson(int Slot) { return G && Slot >= 0 && Slot < kMaxPlayers && ((G->Humans >> Slot) & 1u); }
+bool ValidSlot(int Slot) { return Slot >= 0 && Slot < kMaxPlayers; }
 } // namespace
 
 extern "C"
@@ -226,58 +365,168 @@ void __wasm_call_ctors();
 
 void PR_EXPORT(pr_boot)() { __wasm_call_ctors(); }
 
-// Human = -1 menjalankan semua peran dengan bot (dipakai latar menu dan uji).
+// Tanpa manusia, semua peran dijalankan bot (dipakai latar menu dan uji).
 void PR_EXPORT(pr_start)(double Seed, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
 {
-    delete G;
-    MatchConfig C;
-    C.Seed = static_cast<std::uint64_t>(Seed);
-    C.Difficulty = Clamp(Difficulty, 0.0, 1.0);
-    G = new Game(C);
-    Team = std::max(kMaxPlayers / 2, std::min(kMaxPlayers, Team));
+    NewGame(Seed, Difficulty, Skill, 0.035);
+    Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
     const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
     for (int I = 0; I < Team; ++I)
     {
         G->Sim.AddPlayer(I, I == GuardSlot ? PlayerRole::Guard : PlayerRole::Carrier);
-        if (I == 0 && bHuman) { G->Human = 0; }
-        G->Bots.emplace_back(I, Skill, C.Seed);
     }
-    NumCues = 0;
+    if (bHuman) { G->Human = 0; G->Humans = 1u; }
     G->Buffer.Push(CaptureSnapshot(G->Sim), 0.0);
 }
 
 void PR_EXPORT(pr_input)(double X, double Y, double Lift, int bBrace, int bInteract, int bPush)
 {
-    if (!G) { return; }
-    G->Input.Move = ClampLength({X, Y, 0.0}, 1.0);
-    G->Input.Lift = Lift;
-    G->Input.bBrace = bBrace != 0;
-    G->Input.bInteract = bInteract != 0;
-    G->Input.bPush = bPush != 0;
+    if (G && G->Human >= 0) { SetHumanInput(G->Human, X, Y, Lift, bBrace != 0, bInteract != 0, bPush != 0); }
 }
 
 // Bot memegang kendali slot manusia. Dipakai uji otomatis untuk melewati jalur input yang sama dengan pemain.
-void PR_EXPORT(pr_autopilot)(int bOn) { if (G) { G->Autopilot = bOn; } }
+void PR_EXPORT(pr_autopilot)(int bOn) { if (G && G->Human >= 0) { G->Autopilot = bOn; } }
 
-int PR_EXPORT(pr_grab)(int Grip) { return G && G->Human >= 0 && G->Sim.RequestGrab(G->Human, Grip); }
-void PR_EXPORT(pr_release)() { if (G && G->Human >= 0) { G->Sim.RequestRelease(G->Human); } }
-int PR_EXPORT(pr_callout)() { return G && G->Human >= 0 && G->Sim.RequestCallout(G->Human); }
+int PR_EXPORT(pr_grab)(int Grip) { return G && !G->bGuest && G->Human >= 0 && G->Sim.RequestGrab(G->Human, Grip); }
+void PR_EXPORT(pr_release)() { if (G && !G->bGuest && G->Human >= 0) { G->Sim.RequestRelease(G->Human); } }
+int PR_EXPORT(pr_callout)() { return G && !G->bGuest && G->Human >= 0 && G->Sim.RequestCallout(G->Human); }
+
+// ---- Main bersama, sisi tuan rumah: PRSim::Session memegang aturan lobi, sama seperti GameMode di Unreal.
+char* PR_EXPORT(pr_text)() { return Text; }
+void PR_EXPORT(pr_party_open)() { Party = Session(); Party.MinPlayersToStart = 1; } // bot mengisi tempat kosong
+// Text berisi nama lalu token, masing-masing diakhiri nol. Hasil: slot, atau -1 - JoinError.
+int PR_EXPORT(pr_party_join)()
+{
+    Text[sizeof(Text) - 1] = 0;
+    const std::string Name(Text);
+    const char* Token = Text + std::min(Name.size() + 1, sizeof(Text) - 1);
+    const JoinResult R = Party.Join(Name, Token);
+    return R.Error == JoinError::None ? R.Slot : -1 - static_cast<int>(R.Error);
+}
+void PR_EXPORT(pr_party_drop)(int Slot) { Party.Disconnect(Slot); }
+void PR_EXPORT(pr_party_leave)(int Slot) { Party.Leave(Slot); }
+int PR_EXPORT(pr_party_character)(int Slot, int Character) { return Party.SelectCharacter(Slot, Character); }
+void PR_EXPORT(pr_party_guard)(int Slot, int bWants) { Party.SetWantsGuard(Slot, bWants != 0); }
+// Tuan rumah yang memulai; hitung mundurnya memberi waktu bersiap, jadi tidak ada tombol siap per orang.
+int PR_EXPORT(pr_party_go)(int Slot)
+{
+    for (int I = 0; I < kMaxPlayers; ++I) { Party.SetReady(I, true); }
+    const bool bGo = Party.RequestStart(Slot);
+    if (!bGo) { for (int I = 0; I < kMaxPlayers; ++I) { Party.SetReady(I, false); } }
+    return bGo;
+}
+int PR_EXPORT(pr_party_step)(double Dt)
+{
+    // Hitung mundur yang batal menyisakan tanda siap, padahal tanda itu mengunci pilihan tokoh.
+    if (Party.GetPhase() == SessionPhase::Lobby) { for (int I = 0; I < kMaxPlayers; ++I) { Party.SetReady(I, false); } }
+    return Party.Step(Dt);
+}
+int PR_EXPORT(pr_party_phase)() { return static_cast<int>(Party.GetPhase()); }
+double PR_EXPORT(pr_party_countdown)() { return Party.GetCountdown(); }
+void PR_EXPORT(pr_party_finish)() { Party.FinishMatch(); }
+void PR_EXPORT(pr_party_lobby)() { Party.ReturnToLobby(); }
+int PR_EXPORT(pr_party_slot)(int Slot, int Field)
+{
+    if (!ValidSlot(Slot)) { return 0; }
+    const SessionSlot& P = Party.GetSlots()[static_cast<size_t>(Slot)];
+    const int Values[] = {P.bUsed, P.bConnected, P.Character, P.bWantsGuard, P.Role == PlayerRole::Guard};
+    return Field >= 0 && Field < 5 ? Values[Field] : 0;
+}
+const char* PR_EXPORT(pr_party_name)(int Slot) { return ValidSlot(Slot) ? Party.GetSlots()[static_cast<size_t>(Slot)].Name.c_str() : ""; }
+
+// Mulai pertandingan dari isi lobi. Bot mengisi sampai Team orang; urutannya sama dengan APRGameMode::StartMatch.
+void PR_EXPORT(pr_party_begin)(double Seed, int Team, double Difficulty, double Skill, int Self)
+{
+    NewGame(Seed, Difficulty, Skill, 0.035);
+    const auto& Members = Party.GetSlots();
+    bool bGuard = false, bWanted = false;
+    int Count = 0;
+    for (const SessionSlot& P : Members) { bWanted |= P.bUsed && P.bWantsGuard; }
+    const bool bSolo = Party.NumUsed() == 1 && !bWanted;
+    for (int I = 0; I < kMaxPlayers; ++I)
+    {
+        const SessionSlot& P = Members[static_cast<size_t>(I)];
+        if (!P.bUsed) { continue; }
+        const PlayerRole Role = bSolo ? PlayerRole::Carrier : P.Role;
+        G->Sim.AddPlayer(I, Role);
+        if (P.bConnected) { G->Humans |= 1u << I; }
+        bGuard |= Role == PlayerRole::Guard;
+        ++Count;
+    }
+    Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
+    for (int I = 0; I < kMaxPlayers && Count < Team; ++I)
+    {
+        if (Members[static_cast<size_t>(I)].bUsed) { continue; }
+        G->Sim.AddPlayer(I, bGuard ? PlayerRole::Carrier : PlayerRole::Guard);
+        bGuard = true;
+        ++Count;
+    }
+    G->Human = Self;
+    G->Buffer.Push(CaptureSnapshot(G->Sim), 0.0);
+}
+// Orang pergi atau kembali: bot menggantikan selama ia tidak ada.
+void PR_EXPORT(pr_person)(int Slot, int bOn)
+{
+    if (!G || G->bGuest || !G->Sim.FindPlayer(Slot)) { return; }
+    G->Inputs[Slot] = PlayerInput();
+    if (bOn) { G->Humans |= 1u << Slot; return; }
+    G->Humans &= ~(1u << Slot);
+    G->Sim.ReleaseFreePosition(Slot);
+}
+void PR_EXPORT(pr_remote)(int Slot, double X, double Y, double Lift, int Flags)
+{
+    if (IsPerson(Slot) && !G->bGuest) { SetHumanInput(Slot, X, Y, Lift, (Flags & 1) != 0, (Flags & 2) != 0, (Flags & 4) != 0); }
+}
+// Permintaan sesaat dari pemain lain: 1 pegang, 2 lepas, 3 aba-aba. MatchSim memeriksa jarak dan perannya.
+int PR_EXPORT(pr_remote_do)(int Slot, int Kind, int Value)
+{
+    if (!IsPerson(Slot) || G->bGuest) { return 0; }
+    if (Kind == 1) { return G->Sim.RequestGrab(Slot, Value); }
+    if (Kind == 2) { G->Sim.RequestRelease(Slot); return 1; }
+    return Kind == 3 && G->Sim.RequestCallout(Slot);
+}
+const std::uint8_t* PR_EXPORT(pr_snapshot)() { Packet = G ? EncodeSnapshot(CaptureSnapshot(G->Sim)) : std::vector<std::uint8_t>(); return Packet.data(); }
+int PR_EXPORT(pr_snapshot_len)() { return static_cast<int>(Packet.size()); }
+
+// ---- Main bersama, sisi tamu
+void PR_EXPORT(pr_guest)(int Slot)
+{
+    NewGame(1.0, 0.5, 0.8, 0.15);
+    G->bGuest = true;
+    G->Human = ValidSlot(Slot) ? Slot : 0;
+}
+// Snapshot sepanjang Length byte ada di Text. 0 bila rusak.
+int PR_EXPORT(pr_receive)(int Length, double Now, double At, int GuardItem)
+{
+    if (!G || !G->bGuest || Length <= 0 || Length > static_cast<int>(sizeof(Text))) { return 0; }
+    const std::vector<std::uint8_t> Bytes(reinterpret_cast<const std::uint8_t*>(Text), reinterpret_cast<const std::uint8_t*>(Text) + Length);
+    Snapshot In;
+    if (!DecodeSnapshot(Bytes, In)) { return 0; }
+    G->Buffer.Push(In, Now);
+    if (G->Buffer.Size() > 1 && In.Tick < G->Latest.Tick) { return 1; } // terlambat: cukup untuk interpolasi
+    G->Latest = In;
+    G->GuardItem = GuardItem >= 0 && GuardItem < kItemCount ? GuardItem : -1;
+    Reconcile(At);
+    return 1;
+}
 
 // Satu langkah tetap 1/60 detik. Now adalah jam tampilan, dipakai interpolasi.
 void PR_EXPORT(pr_step)(double Now)
 {
     if (!G) { return; }
+    if (G->bGuest) { Predict(Now); return; }
     for (int I = 0; I < kMaxPlayers; ++I)
     {
         if (!G->Sim.FindPlayer(I)) { continue; }
-        if (I == G->Human && !G->Autopilot) { G->Sim.SetInput(I, G->Input); continue; }
-        const BotCommand K = G->Bots[static_cast<size_t>(I)].Think(kStep, G->Sim, G->Human >= 0 && !G->Autopilot ? 1u << G->Human : 0u);
+        const std::uint32_t People = G->Autopilot ? G->Humans & ~(1u << G->Human) : G->Humans;
+        if ((People >> I) & 1u) { G->Sim.SetInput(I, G->Inputs[I]); continue; }
+        const BotCommand K = G->Bots[static_cast<size_t>(I)].Think(kStep, G->Sim, People);
         G->Sim.SetInput(I, K.Input);
-        if (I == G->Human) { G->Input = K.Input; }
+        G->Inputs[I] = K.Input;
         if (K.Grab >= 0) { G->Sim.RequestGrab(I, K.Grab); }
         if (K.bCallout) { G->Sim.RequestCallout(I); }
     }
-    WalkHuman();
+    WalkHumans();
     G->Sim.Step(kStep);
     for (const Cue& Q : G->Sim.GetCues())
     {
@@ -297,10 +546,11 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
 {
     if (!G) { return; }
     G->Buffer.Sample(Now, G->View);
-    const Snapshot& V = G->View;
+    Snapshot& V = G->View;
     G->ViewLevel.SetWetness(V.Wetness);
     G->ViewLevel.SetBridgeRoll(V.BridgeRoll);
     const CarryTuning T;
+    if (G->bGuest) { ShowOwn(V, Dt); }
     const NetPlayer* Me = G->Human >= 0 ? &V.Players[G->Human] : nullptr;
     int NearGrip = -1, MyGrip = -1;
     if (Me)
@@ -320,8 +570,8 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
         static_cast<double>(V.bEventStarted), V.EventSide, static_cast<double>(V.Sky), V.Time, V.Integrity,
         V.Stability, V.Wetness, V.BridgeRoll, V.Repair, V.Fire,
         static_cast<double>(V.bCallout), static_cast<double>(V.bBoost), static_cast<double>(V.SnaggedPost), V.GrandmaComposure, static_cast<double>(V.GrandmaPoseState),
-        V.GuardStun, static_cast<double>(V.GuardTarget), static_cast<double>(G->Sim.GetInterior().GetGuard().TargetItem), V.CartX, V.CartSide,
-        G->Sim.DistanceToGoal(), RadToDeg(V.Rot.Tilt()), V.Pos.X, V.Pos.Y, V.Pos.Z,
+        V.GuardStun, static_cast<double>(V.GuardTarget), static_cast<double>(G->bGuest ? G->GuardItem : G->Sim.GetInterior().GetGuard().TargetItem), V.CartX, V.CartSide,
+        (V.Pos - Level01::GoalPosition()).Length2D(), RadToDeg(V.Rot.Tilt()), V.Pos.X, V.Pos.Y, V.Pos.Z,
         V.Rot.W, V.Rot.X, V.Rot.Y, V.Rot.Z, V.Vel.X, V.Vel.Y, V.Vel.Z,
         Me ? static_cast<double>(Me->Mode) : -1.0, static_cast<double>(NearGrip), static_cast<double>(MyGrip),
         MyGrip >= 0 ? V.Grips[MyGrip].Stamina : 1.0, MyGrip >= 0 ? V.Grips[MyGrip].Slip : 0.0, MyGrip >= 0 ? V.Grips[MyGrip].Load : 0.0,

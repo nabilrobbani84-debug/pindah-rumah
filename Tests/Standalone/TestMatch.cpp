@@ -76,6 +76,16 @@ PR_TEST(Match_BotTidakMerebutPeganganYangDidekatiPemain)
         EXPECT_TRUE(M.RequestGrab(0, Grip));
     }
 }
+PR_TEST(Match_BotPenggantiMelanjutkanPemainYangTerputusSaatBerjalan)
+{
+    Playthrough P(5, 3, 0.8);
+    MatchSim& M = P.Sim;
+    const Vec3 Start = M.FindPlayer(0)->Pos;
+    for (int I = 0; I < 60; ++I) { M.SetFreePosition(0, {Start.X, Start.Y - 2.0, Start.Z}); M.Step(1.0 / 60); } // pemain sungguhan berjalan
+    M.ReleaseFreePosition(0); // terputus; bot mengambil alih
+    for (int I = 0; I < 60 * 12 && M.GetHouse().GripOf(0) < 0; ++I) { P.Tick(); }
+    EXPECT_TRUE(M.GetHouse().GripOf(0) >= 0);
+}
 PR_TEST(Match_PeranPenjagaHanyaSatuDanSlotUnik)
 {
     MatchSim M; EXPECT_TRUE(M.AddPlayer(0, PlayerRole::Guard)); EXPECT_TRUE(!M.AddPlayer(1, PlayerRole::Guard));

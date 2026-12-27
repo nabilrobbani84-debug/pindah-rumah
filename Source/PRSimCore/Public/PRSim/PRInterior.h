@@ -114,6 +114,8 @@ public:
 
     // Gravitasi semu dibagi gravitasi normal pada sumbu lokal rumah (dipakai juga untuk prediksi klien).
     static Vec3 ComputeLean(const Quat& Rot, const Vec3& Accel);
+    // Laju penjaga saat menahan sasaran (dipakai juga untuk prediksi klien).
+    static double GuardSpeed(TargetKind Target, int TargetItem, ItemState State, bool bInteract);
     static void MoveGuard(GuardMotion& G, const Vec3& Move, const Vec3& Lean, double SpeedScale, double Dt);
 
     std::vector<CargoLoad> BuildCargo(double FloorZ) const;

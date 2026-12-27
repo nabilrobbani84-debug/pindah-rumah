@@ -35,12 +35,57 @@ const text = (at) => {
   const all = new Uint8Array(wasm.memory.buffer);
   let end = at;
   while (all[end]) end++;
-  return String.fromCharCode(...all.subarray(at, end));
+  return new TextDecoder().decode(all.slice(at, end));
+};
+// Tulis beberapa teks berurutan, masing-masing diakhiri nol, ke penyangga di sisi wasm.
+const putTexts = (...parts) => {
+  const room = new Uint8Array(wasm.memory.buffer, wasm.pr_text(), 1024).fill(0);
+  let at = 0;
+  for (const part of parts) at += new TextEncoder().encodeInto(part, room.subarray(at, at + 400)).written + 1;
+};
+
+// Lobi bersama: aturannya di PRSim::Session.
+export const SessionPhase = { Lobby: 0, Countdown: 1, InMatch: 2, Results: 3 };
+export const JoinErrors = ['', 'Error.Full', 'Error.InvalidName', 'Error.InvalidToken', 'Error.MatchRunning'];
+export const lobby = {
+  open: () => wasm.pr_party_open(),
+  join(name, token) { putTexts(name, token); return wasm.pr_party_join(); }, // slot, atau -1 - indeks JoinErrors
+  drop: (slot) => wasm.pr_party_drop(slot),
+  leave: (slot) => wasm.pr_party_leave(slot),
+  character: (slot, value) => wasm.pr_party_character(slot, value),
+  guard: (slot, wants) => wasm.pr_party_guard(slot, wants ? 1 : 0),
+  go: (slot) => !!wasm.pr_party_go(slot),
+  step: (dt) => !!wasm.pr_party_step(dt),
+  phase: () => wasm.pr_party_phase(),
+  countdown: () => wasm.pr_party_countdown(),
+  finish: () => wasm.pr_party_finish(),
+  reopen: () => wasm.pr_party_lobby(),
+  slots() {
+    const out = [];
+    for (let slot = 0; slot < MAX_PLAYERS; slot++) {
+      const [used, connected, character, wantsGuard, isGuard] = Array.from({ length: 5 }, (_, i) => wasm.pr_party_slot(slot, i));
+      if (used) out.push({ slot, connected: !!connected, character, wantsGuard: !!wantsGuard, isGuard: !!isGuard, name: text(wasm.pr_party_name(slot)) });
+    }
+    return out;
+  },
 };
 
 export const core = {
   clock: 0, // detik simulasi sejak pertandingan mulai
   start({ seed, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
+  startParty({ seed, team, difficulty, skill = 0.8, slot }) { core.clock = 0; wasm.pr_party_begin(seed, team, difficulty, skill, slot); },
+  startGuest(slot) { core.clock = 0; wasm.pr_guest(slot); },
+  person: (slot, on) => wasm.pr_person(slot, on ? 1 : 0),
+  remote: (slot, x, y, lift, flags) => wasm.pr_remote(slot, x, y, lift, flags),
+  remoteDo: (slot, kind, value) => wasm.pr_remote_do(slot, kind, value),
+  snapshot() { const at = wasm.pr_snapshot(); return btoa(String.fromCharCode(...new Uint8Array(wasm.memory.buffer, at, wasm.pr_snapshot_len()))); },
+  // at = waktu halaman ini ketika input yang sedang dipakai tuan rumah berlaku, atau -1.
+  receive(code, at, guardItem) {
+    let raw; try { raw = atob(code); } catch { return false; }
+    if (raw.length > 1024) return false;
+    const room = new Uint8Array(wasm.memory.buffer, wasm.pr_text(), 1024); for (let i = 0; i < raw.length; i++) room[i] = raw.charCodeAt(i);
+    return !!wasm.pr_receive(raw.length, core.clock, at, guardItem);
+  },
   autopilot: (on) => wasm.pr_autopilot(on ? 1 : 0),
   input: (x, y, lift, brace, interact, push) => wasm.pr_input(x, y, lift, brace, interact, push),
   grab: (grip) => wasm.pr_grab(grip),

@@ -76,6 +76,7 @@ public:
     void RemovePlayer(int Id);
     void SetInput(int Id, const PlayerInput& Input);
     void SetFreePosition(int Id, const Vec3& Pos); // hanya berlaku dalam mode Free
+    void ReleaseFreePosition(int Id); // pemain diganti bot: simulasi kembali menggerakkannya sendiri
     bool RequestGrab(int Id, int Grip);
     void RequestRelease(int Id);
     bool RequestCallout(int Id);

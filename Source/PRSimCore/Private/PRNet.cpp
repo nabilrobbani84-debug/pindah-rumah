@@ -305,9 +305,14 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     if (S.Phase == MatchPhase::Broken) { return "Tutorial.Repair"; }
     if (P.Mode == PlayerMode::Free) { return "Tutorial.Grab"; }
     if (S.SnaggedPost >= 0) { return "Tutorial.Snag"; }
-    if (std::fabs(S.Pos.X - Level01::kGoalX) < 2.5) { return "Tutorial.Lower"; }
+    if (std::fabs(S.Pos.X - Level01::kGoalX) < 2.5) { return std::fabs(WrapAngle(S.Rot.Yaw())) < DegToRad(10) ? "Tutorial.Lower" : "Tutorial.Turn"; }
     if (S.Balance == BalanceState::Resting) { return "Tutorial.Lift"; }
     for (const NetGrip& G : S.Grips) { if (G.PlayerId == Slot && G.Slip > 0.45) { return "Tutorial.Slip"; } }
+    // Bila satu ujung tidak dipegang, tiangnya terseret dan rumah hanya seperempat laju biasanya, padahal tampak stabil.
+    int Front = 0, Rear = 0;
+    for (int G = 0; G < kGripCount; ++G) { if (S.Grips[G].PlayerId >= 0) { ++(HouseCarryingSystem::GripLocal(G, CarryTuning()).X > 0.0 ? Front : Rear); } }
+    if (Front + Rear >= 3 && Front == 0) { return "Tutorial.Front"; }
+    if (Front + Rear >= 3 && Rear == 0) { return "Tutorial.Rear"; }
     if (S.Balance == BalanceState::Unsteady || S.Balance == BalanceState::Critical) { return "Tutorial.Balance"; }
     if (S.Where == Section::Bridge) { return "Tutorial.Bridge"; }
     if (S.Where == Section::River) { return "Tutorial.Callout"; }
