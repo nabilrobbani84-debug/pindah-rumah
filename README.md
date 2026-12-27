@@ -1,8 +1,47 @@
-# Daftar Repo GitHub untuk Produksi Drama Sinematik AI
+# Studio Produksi Drama Sinematik AI
 
-Kumpulan repo untuk menjalankan pipeline drama AI, dari konsep, naskah, karakter, storyboard, video, suara, musik, editing, sampai quality control.
+Kumpulan 29 skill Claude untuk membuat drama AI, dari naskah, karakter, storyboard, prompt video, suara, musik, sampai editing.
 
-Keberadaan repo dan lisensinya dicek pada 26 Desember 2026. Kode di dalamnya belum dijalankan atau diaudit.
+## Isi repo
+
+| Lokasi | Isi |
+|---|---|
+| `CLAUDE.md` | Master Instruction dan aturan pemakaian skill |
+| `.claude/skills/` | 29 skill beserta skripnya |
+| `LICENSES/` | Lisensi tiap sumber skill |
+
+## Cara pakai
+
+```bash
+git clone https://github.com/nabilrobbani84-debug/pindah-rumah.git
+cd pindah-rumah
+claude
+```
+
+Lalu tulis, misalnya:
+
+> Gunakan skill short-drama untuk membuat proyek drama baru berjudul "Pindah Rumah", format 16:9, dialog bahasa Indonesia.
+
+Kebutuhan: Claude Code, Python 3.9+, Node.js, dan ffmpeg.
+
+Skill menulis naskah, storyboard, dan prompt. Untuk menghasilkan gambar, video, suara, atau musik, Anda perlu API key dari penyedia layanan, dan biasanya berbayar. Simpan key di environment, jangan di repo.
+
+## Sumber skill
+
+Skill disalin tanpa perubahan pada 28 Desember 2026.
+
+| Skill | Sumber | Commit | Lisensi |
+|---|---|---|---|
+| `short-drama` dan `short-drama-*` (12) | [zenstory-ai/drama-skills](https://github.com/zenstory-ai/drama-skills) | `5907550` | MIT |
+| `novel-*` dan `character-refs` (7) | [eternityspring/shuohao-skills](https://github.com/eternityspring/shuohao-skills) | `3a95d5f` | Apache-2.0 |
+| `camera-*`, `direct-*`, `script-*` (7) | [DenisHumen/cinema-skills](https://github.com/DenisHumen/cinema-skills) | `9058a3a` | MIT |
+| `text-to-speech`, `sound-effects`, `music` (3) | [elevenlabs/skills](https://github.com/elevenlabs/skills) | `0b96c47` | MIT |
+
+Sintaks skrip sudah dicek, tetapi skripnya belum dijalankan. Skill `short-drama*` ditulis dalam bahasa Mandarin.
+
+# Daftar repo terkait
+
+Keberadaan repo dan lisensinya dicek pada 26 Desember 2026. Kode di repo-repo ini belum dijalankan atau diaudit.
 
 ## Pipeline utama
 
