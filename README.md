@@ -1,3 +1,21 @@
+# Pindah Rumah
+
+Gim kooperatif 3D tentang memindahkan rumah panggung Bugis secara gotong royong, dimainkan langsung di browser.
+
+**Main di sini: https://nabilrobbani84-debug.github.io/pindah-rumah/**
+
+Kode gim ada di `docs/`. Untuk mencobanya di komputer sendiri:
+
+```bash
+python3 -m http.server 8000 -d docs
+```
+
+Lalu buka http://localhost:8000. Versi ini dimainkan bersama bot. Mode main bersama teman hanya bekerja di claude.ai.
+
+Gim memakai [three.js](https://github.com/mrdoob/three.js) 0.187.0 (MIT), disertakan di `docs/vendor/`.
+
+---
+
 # Studio Produksi Drama Sinematik AI
 
 Kumpulan 29 skill Claude untuk membuat drama AI, dari naskah, karakter, storyboard, prompt video, suara, musik, sampai editing.

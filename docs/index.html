@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pindah Rumah</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>🏠</text></svg>">
+<meta name="claude:search" content="Gim kooperatif fisika tentang memindahkan rumah panggung Bugis secara gotong royong, bisa dimainkan di browser. Pemain mengangkat dan mengarahkan rumah, atau menjaga nenek dan perabot di dalamnya, bersama teman yang membuka halaman yang sama atau bersama tim bot. Satu level: Kampung Halaman, dari sawah, lumpur, jembatan, sungai, sampai halaman baru. Gambar 3D cerah bergaya pedesaan, dengan kendali papan ketik, tetikus, atau layar sentuh; mirip gim pesta fisika seperti Moving Out atau Human Fall Flat.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<style>
+:root {
+  --ink: #0d211d; --panel: #12302a; --raised: #1c443b; --line: #346358; --text: #f1f6ee; --soft: #b4cbc0;
+  --magenta: #d6246e; --gold: #f7bd3e; --good: #57c98f; --warn: #f7bd3e; --bad: #ff6b57;
+  --plaid: repeating-linear-gradient(90deg, rgba(247,189,62,.95) 0 2px, transparent 2px 24px), repeating-linear-gradient(0deg, rgba(247,189,62,.75) 0 2px, transparent 2px 24px),
+    repeating-linear-gradient(90deg, rgba(10,60,48,.62) 0 9px, transparent 9px 24px), repeating-linear-gradient(0deg, rgba(10,60,48,.5) 0 9px, transparent 9px 24px), linear-gradient(#d6246e, #d6246e);
+  --hud: 1; color-scheme: dark;
+}
+.color-safe { --good: #6cb4ff; --warn: #ffd34d; --bad: #ff8f1f; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #9fb9bd; }
+body { font: 500 15px/1.45 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--text); -webkit-user-select: none; user-select: none; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; } button:disabled { cursor: not-allowed; opacity: .55; }
+input[type=text] { -webkit-user-select: text; user-select: text; min-height: 44px; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-size: 16px; }
+button { cursor: pointer; border: 0; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+h1, h2 { font-family: 'Bowlby One', 'Plus Jakarta Sans', sans-serif; font-weight: 400; letter-spacing: .005em; }
+
+/* Menu */
+#menu { position: fixed; inset: 0 auto 0 0; width: min(410px, 46vw); min-width: 340px; background: var(--panel); display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(4,18,14,.45); }
+.viewer { display: flex; gap: 8px; --claude-color: var(--text); --claude-height: 44px; --claude-radius: 10px; } .viewer:not(:has(> :defined)) { display: none; }
+#menu::after { content: ''; position: absolute; inset: 0 -14px 0 auto; width: 14px; background: var(--plaid); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 26px 14px; padding-left: max(26px, env(safe-area-inset-left)); display: grid; gap: 13px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+h1 { font-size: 42px; line-height: .98; color: var(--gold); text-shadow: 3px 3px 0 var(--magenta), 6px 6px 0 rgba(0,0,0,.35); }
+.tagline { color: var(--soft); margin-top: 11px; font-size: 14px; }
+fieldset { border: 0; padding: 0; min-width: 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font-weight: 500; font-size: 13px; color: var(--soft); margin-left: 8px; }
+.options { display: grid; gap: 7px; }
+.options.two { grid-template-columns: 1fr 1fr; } .options.three { grid-template-columns: repeat(3, 1fr); } .options.four { grid-template-columns: repeat(4, 1fr); } .options.five { grid-template-columns: repeat(5, 1fr); }
+.option { position: relative; display: block; }
+.option input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+.option span.face { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 44px; padding: 8px 10px; background: var(--raised); border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; line-height: 1.25; }
+.options.three .face, .options.five .face, .options.four .face { text-align: center; align-items: center; }
+.option small { font-size: 13px; font-weight: 500; color: var(--soft); }
+.option input:hover + .face { background: #245347; }
+.option input:checked + .face { background: var(--text); color: var(--ink); box-shadow: none; }
+.option input:checked + .face small { color: #3c574d; }
+.option input:focus-visible + .face { outline: 3px solid var(--gold); outline-offset: 2px; }
+.option input:disabled { cursor: not-allowed; } .option input:disabled + .face { opacity: .45; }
+.option .face.person { padding: 7px 4px 6px; font-size: 13px; gap: 5px; }
+.cloth { width: 30px; height: 15px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+.note { font-size: 13px; color: var(--soft); margin-top: 5px; }
+.actions { padding: 12px 26px max(16px, env(safe-area-inset-bottom)); padding-left: max(26px, env(safe-area-inset-left)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px solid var(--line); background: var(--panel); }
+.button { min-height: 44px; padding: 9px 16px; border-radius: 9px; background: var(--raised); font-weight: 700; box-shadow: inset 0 0 0 1px var(--line); }
+.button:hover:enabled { background: #245347; }
+.button.main { min-height: 54px; font-size: 18px; font-weight: 800; background: var(--gold); color: #2a1a02; box-shadow: 0 4px 0 #a8720b; }
+.button.main:hover:enabled { background: #ffcc5c; } .button.main:active { transform: translateY(3px); box-shadow: 0 1px 0 #a8720b; }
+
+/* Main bersama */
+#party { background: var(--ink); border-radius: 10px; padding: 12px 14px; } #party h2 { font-size: 19px; line-height: 1.15; color: var(--gold); overflow-wrap: anywhere; }
+#members, #sessions { list-style: none; padding: 0; display: grid; gap: 8px; } #members { margin-top: 9px; }
+#members li { display: grid; grid-template-columns: 12px auto 1fr; gap: 9px; align-items: baseline; } #members i { width: 12px; height: 12px; border-radius: 3px; } #members b, #sessions b { overflow-wrap: anywhere; } #members span, #sessions span { color: var(--soft); font-size: 13px; }
+#members span { text-align: right; } #sessions li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: var(--ink); border-radius: 10px; padding: 9px 10px 9px 14px; } #sessions div { display: grid; }
+#tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } #tags div { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 7px; background: rgba(11,32,27,.78); border-bottom: 3px solid; font-weight: 700; font-size: calc(13px * var(--hud)); white-space: nowrap; }
+
+/* Memuat dan galat */
+#loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px; background: var(--panel); z-index: 9; }
+#loading h1 { font-size: clamp(42px, 11vw, 72px); }
+#bar { width: min(280px, 70vw); height: 14px; border-radius: 4px; background: var(--raised); overflow: hidden; } #bar i { display: block; height: 100%; width: 8%; background: var(--plaid); transition: width .3s; }
+
+/* HUD */
+#hud { position: fixed; inset: 0; pointer-events: none; font-size: calc(15px * var(--hud)); }
+.chip { background: rgba(11,32,27,.8); border-radius: 10px; }
+#journey { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 150px)); padding: 10px 16px 9px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; } #objective { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+#track { position: relative; height: 6px; border-radius: 3px; background: var(--line); margin: 7px 4px 8px; }
+#track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--gold); }
+#track b { position: absolute; top: -2px; width: 2px; height: 10px; margin-left: -1px; background: var(--ink); }
+#track svg { position: absolute; top: -12px; width: 26px; height: 24px; margin-left: -13px; }
+#gear { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 10px; background: rgba(11,32,27,.8); pointer-events: auto; display: grid; place-items: center; }
+#gear:hover { background: var(--raised); }
+#team { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 54px); right: max(12px, env(safe-area-inset-right)); padding: 9px 12px; width: calc(196px * var(--hud)); display: grid; gap: 6px; font-size: calc(13px * var(--hud)); }
+.mate { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; } .mate i { width: 12px; height: 12px; border-radius: 3px; } .mate span { color: var(--soft); font-variant-numeric: tabular-nums; } .mate.down span { color: var(--bad); font-weight: 700; }
+#meters { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); padding: 11px 14px; width: calc(214px * var(--hud)); display: grid; gap: 8px; }
+.meter { display: grid; grid-template-columns: 4.2em 1fr; gap: 10px; align-items: center; font-weight: 700; } .meter div { height: 9px; border-radius: 3px; background: var(--line); overflow: hidden; } .meter i { display: block; height: 100%; width: 100%; background: var(--good); }
+#balance { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 8px; border-radius: 48px; font-weight: 800; }
+#balance span { min-width: 5.2em; } #level { width: calc(74px * var(--hud)); height: calc(74px * var(--hud)); display: block; }
+#center { position: absolute; left: 50%; transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; width: min(560px, calc(100vw - 28px)); text-align: center; }
+#center.top { top: calc(max(12px, env(safe-area-inset-top)) + 76px); } 
+#hints { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 104px * var(--hud)); transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; width: min(520px, calc(100vw - 28px)); text-align: center; }
+#warning { font-weight: 800; font-size: calc(17px * var(--hud)); padding: 10px 18px 10px 32px; background: var(--ink); position: relative; overflow: hidden; border-radius: 10px; } #warning::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 16px; background: var(--plaid); }
+.notice { padding: 6px 14px; font-weight: 700; } .notice.good { color: var(--good); } .notice.bad { color: var(--bad); } .notice.caption { font-weight: 500; color: var(--soft); }
+#tutorial { padding: 9px 16px; } #prompt { padding: 8px 16px; font-weight: 800; background: var(--gold); color: #2a1a02; border-radius: 10px; }
+kbd { font: 800 .9em 'Plus Jakarta Sans', sans-serif; display: inline-block; min-width: 1.75em; text-align: center; padding: 1px 6px; border-radius: 5px; background: var(--text); color: var(--ink); } #prompt kbd { background: #2a1a02; color: var(--gold); }
+
+/* Sentuh */
+#touch { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, 78px); gap: 9px; pointer-events: none; }
+#touch button { pointer-events: auto; height: 60px; border-radius: 14px; background: rgba(11,32,27,.82); font-weight: 800; font-size: 14px; touch-action: none; box-shadow: inset 0 0 0 1px var(--line); } #touch button.on, #touch button:active { background: var(--text); color: var(--ink); } #touch .big { grid-column: 1 / -1; background: var(--gold); color: #2a1a02; font-size: 16px; } #touch .big.on, #touch .big:active { background: #fff1c9; }
+#stick { position: fixed; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; background: rgba(11,32,27,.45); box-shadow: inset 0 0 0 2px rgba(241,246,238,.5); pointer-events: none; } #stick.rest { left: calc(max(12px, env(safe-area-inset-left)) + 70px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 82px); margin: 0 0 0 -58px; opacity: .55; } #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgba(241,246,238,.85); }
+
+/* Dialog */
+dialog { margin: auto; border: 0; padding: 0; background: var(--panel); color: var(--text); border-radius: 14px; width: min(440px, calc(100vw - 24px)); max-height: calc(100% - 24px); box-shadow: 0 18px 70px rgba(3,16,12,.6); overflow: hidden; } dialog::backdrop { background: rgba(7,26,21,.55); }
+dialog[open] { display: flex; flex-direction: column; } dialog::before { content: ''; height: 12px; flex: none; background: var(--plaid); }
+.inner { padding: 20px 22px 22px; display: grid; gap: 14px; overflow-y: auto; } dialog h2 { font-size: 25px; line-height: 1.1; color: var(--gold); }
+.stack { display: grid; gap: 8px; } .row { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; min-height: 40px; } .row input[type=range] { width: 150px; accent-color: var(--gold); height: 28px; } .row input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--gold); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; } .keys div { min-width: 5.4em; }
+#stars { display: flex; gap: 6px; } #stars svg { width: 42px; height: 42px; fill: var(--raised); stroke: var(--line); stroke-width: 1.2; } #stars svg.on { fill: var(--gold); stroke: #a8720b; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } td { padding: 6px 0; border-top: 1px solid var(--line); } td:last-child { text-align: right; font-weight: 700; } tr.total td { font-weight: 800; font-size: 18px; border-top: 2px solid var(--gold); } tr:first-child td { border-top: 0; }
+
+@media (max-height: 800px) { h1 { font-size: 40px; } h1 br { display: none; } }
+@media (max-width: 760px) {
+  #menu { inset: auto 0 0 0; width: auto; min-width: 0; height: min(74%, 640px); } #menu::after { inset: -12px 0 auto 0; width: auto; height: 12px; }
+  .scroll { padding: 18px 18px 14px; gap: 15px; } .actions { padding: 11px 18px max(12px, env(safe-area-inset-bottom)); } h1 { font-size: 32px; } h1 br { display: none; } .tagline { max-width: none; margin-top: 8px; }
+  #team { display: none; } #journey { width: auto; left: max(10px, env(safe-area-inset-left)); right: 66px; transform: none; padding: 8px 12px 7px; font-size: calc(13px * var(--hud)); } #center.top { top: calc(max(12px, env(safe-area-inset-top)) + 80px); }
+  #meters { padding: 8px 10px; width: 150px; gap: 5px; font-size: 13px; top: calc(max(12px, env(safe-area-inset-top)) + 72px); bottom: auto; left: max(10px, env(safe-area-inset-left)); } .meter { grid-template-columns: 3.6em 1fr; gap: 7px; } .meter div { height: 7px; }
+  .touch #center.top { top: calc(max(12px, env(safe-area-inset-top)) + 158px); }
+}
+.touch #balance { left: max(12px, env(safe-area-inset-left)); transform: none; padding: 5px 14px 5px 5px; font-size: 13px; } .touch #level { width: 56px; height: 56px; } .touch #balance span { min-width: 4.2em; }
+.touch #hints { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 226px); font-size: 14px; }
+@media (max-height: 520px) { .touch #hints { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); width: min(420px, calc(100vw - 400px)); } .touch #meters { bottom: auto; top: 66px; width: 150px; font-size: 13px; padding: 8px 10px; } #center.top { top: 66px; } #journey { padding: 6px 14px 5px; } .touch #team { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="Pindah Rumah"></canvas>
+
+<div id="loading" role="status"><h1>Pindah Rumah</h1><p id="loading-text">Menyiapkan kampung...</p><div id="bar"><i></i></div></div>
+
+<form id="menu" hidden>
+  <div class="scroll">
+    <header><h1>Pindah<br> Rumah</h1><p class="tagline" data-t="Game.Tagline"></p></header>
+    <section id="party" hidden aria-live="polite"><h2 id="party-title"></h2><ul id="members"></ul><p class="note" id="party-note"></p></section>
+    <fieldset><legend data-t="Web.Role"></legend><div class="options two">
+      <label class="option"><input type="radio" name="role" value="carrier"><span class="face"><span data-t="Role.Carrier"></span><small data-t="Web.CarrierNote"></small></span></label>
+      <label class="option"><input type="radio" name="role" value="guard"><span class="face"><span data-t="Role.Guard"></span><small data-t="Web.GuardNote"></small></span></label>
+    </div></fieldset>
+    <fieldset><legend data-t="Lobby.Character"></legend><div class="options four" id="characters"></div></fieldset>
+    <fieldset><legend data-t="Lobby.Tier"></legend><div class="options three" id="tiers"></div><p class="note" id="tier-note"></p></fieldset>
+    <fieldset id="teams-box"><legend><span data-t="Web.Team"></span><small id="team-note"></small></legend><div class="options five" id="teams"></div></fieldset>
+    <p class="note" data-t="Web.Prototype"></p>
+    <!-- Tombol bagikan dan komentar milik claude.ai; tidak tampil bila halaman dibuka di tempat lain. -->
+    <div class="viewer"><claude-share></claude-share><claude-comment></claude-comment></div>
+  </div>
+  <div class="actions"><button class="button main" type="submit" id="play" data-t="Web.Play"></button><button class="button" type="button" id="friends-open" data-t="Menu.Multiplayer"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button></div>
+</form>
+
+<div id="hud" hidden>
+  <div id="tags"></div>
+  <div id="journey" class="chip"><div id="objective"></div><div id="track"><i></i><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 25 11H1Z" fill="#f7bd3e" stroke="#0d211d" stroke-width="1.5"/><path d="M4 11h18v7H4Z" fill="#f1f6ee" stroke="#0d211d" stroke-width="1.5"/><path d="M6 18v5M13 18v5M20 18v5" stroke="#0d211d" stroke-width="2.4"/></svg></div></div>
+  <button id="gear" type="button" data-label="Menu.Pause"><svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M2 1h5v18H2zM11 1h5v18h-5z" fill="currentColor"/></svg></button>
+  <div id="team" class="chip"></div>
+  <div id="center" class="top"><div id="warning" role="alert" hidden></div><div id="notices" class="stack" style="justify-items:center" aria-live="polite"></div></div>
+  <div id="hints"><div id="prompt" hidden></div><div id="tutorial" class="chip" hidden></div></div>
+  <div id="meters" class="chip"></div>
+  <div id="balance" class="chip"><svg id="level" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="47" fill="#0d211d" stroke="#346358" stroke-width="2"/><circle id="ring-out" r="23" fill="none" stroke="#5d8f80" stroke-width="1.5" stroke-dasharray="4 4"/><circle r="12" fill="none" stroke="#b4cbc0" stroke-width="2"/><circle id="bubble" r="9"/></svg><span id="balance-text"></span></div>
+  <div id="touch" hidden></div>
+</div>
+<div id="stick" hidden><i></i></div>
+
+<dialog id="pause"><div class="inner"><h2 data-t="Menu.Pause"></h2><p id="pause-note" data-t="Web.Paused"></p><div class="stack"><button class="button main" type="button" id="resume" data-t="Menu.Resume"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button><button class="button" type="button" id="leave" data-t="Web.ToMenu"></button></div></div></dialog>
+<dialog id="friends"><div class="inner"><h2 data-t="Menu.Multiplayer"></h2><p id="friends-note"></p><label class="stack"><b data-t="Menu.PlayerName"></b><input type="text" id="nickname" maxlength="16" autocomplete="off" spellcheck="false"></label><p id="friends-status" role="status"></p><ul id="sessions"></ul><div class="stack"><button class="button main" type="button" id="host-open" data-t="Menu.Host"></button><button class="button" type="button" data-close data-t="Web.Close"></button></div><div class="viewer"><claude-share></claude-share></div></div></dialog>
+<dialog id="howto"><div class="inner"><h2 data-t="Web.HowTo"></h2><div class="keys" id="keys"></div><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
+<dialog id="settings"><div class="inner"><h2 data-t="Menu.Settings"></h2><div id="fields"></div><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
+<dialog id="results"><div class="inner"><h2 data-t="Results.Title"></h2><div id="stars"></div><p id="results-note"></p><table id="scores"></table><div class="stack"><button class="button main" type="button" id="again" data-t="Web.Again"></button><button class="button" type="button" id="to-menu" data-t="Web.ToMenu"></button></div></div></dialog>
+
+<script>
+// Bila berkas permainan gagal dimuat, layar awal menjelaskannya alih-alih diam.
+addEventListener('error', () => { if (!document.getElementById('loading').hidden) document.getElementById('loading-text').textContent = 'Permainan gagal dimuat. Muat ulang halaman, atau coba Chrome, Edge, Firefox, atau Safari terbaru.'; }, true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

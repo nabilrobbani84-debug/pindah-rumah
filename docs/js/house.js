@@ -1,0 +1,84 @@
+// Rumah yang dipindahkan: badan, atap, perabot, penanda pegangan, api, dan tampilan potongan untuk penjaga.
+import * as T from 'three';
+import { core, K, ITEMS, ITEM_SIZE, GRIPS, GRIP_SIZE, GRIP_COUNT, Mode } from './core.js';
+import { at, setTurn, yawTurn, assetObject, linear, between } from './kit.js';
+
+const FLOOR = -0.6, EAVE = 1.25, ITEM_ASSETS = ['SM_Lemari', 'SM_Kompor', 'SM_Meja', 'SM_Kursi', 'SM_Kursi', 'SM_AlatDapur', 'SM_Tempayan', 'SM_FotoKeluarga'];
+
+export function buildHouse(scene, materials) {
+  const root = new T.Group(), roof = new T.Group();
+  scene.add(root); root.add(roof);
+  // Material tersendiri: warnanya menggelap saat rumah rusak, dan bagian atasnya bisa dipotong.
+  const cut = new T.Plane(), wall = { ...materials };
+  for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) wall[name] = materials[name].clone();
+  const wallClean = wall.M_KayuPapan.color.clone(), wallBroken = linear(0.1, 0.075, 0.06);
+  root.add(assetObject('SM_Rumah_Tiang', wall), assetObject('SM_Rumah_Badan', wall));
+  roof.add(assetObject('SM_Rumah_Atap', { ...materials }));
+
+  const add = (parent, name, x, y, z, turn = 0, scale = null, set = wall) => { const o = assetObject(name, set); o.position.copy(at(x, y, z)); o.quaternion.copy(yawTurn(turn)); if (scale) o.scale.set(...scale); parent.add(o); return o; };
+  for (const side of [-1, 1]) {
+    for (const x of [-1.775, 1.775]) add(roof, 'SM_Jendela', x, side * 1.97, 0.04);
+    add(roof, 'SM_Jendela', 0, side * 1.97, 0.04, 0, [1.278, 1, 1]);
+  }
+  add(roof, 'SM_Pintu', 2.48, 0.52, FLOOR, Math.PI / 2);
+  // Tangga dilepas dan diikat mendatar di bawah lantai selama rumah berpindah.
+  const stairs = add(root, 'SM_Tangga', -0.9, 0, 0);
+  stairs.position.y = -1.42; stairs.rotation.set(0, 0, -Math.atan(0.78)); stairs.position.x = -0.9 - 0.45;
+  const mat = new T.Mesh(new T.BoxGeometry(1.15, 0.025, 1.15), new T.MeshStandardMaterial({ color: 0x9c2f4a, roughness: 0.95, map: materials.M_Rumbia.map }));
+  mat.position.copy(at(-1.6, -0.9, FLOOR + 0.005)); mat.receiveShadow = true; root.add(mat);
+
+  const items = ITEM_ASSETS.map((name) => { const o = assetObject(name, materials); root.add(o); return o; });
+  const lamp = new T.PointLight(0xff8a30, 0, 7, 1.6), flames = [0, 1, 2].map((i) => {
+    const m = new T.Mesh(new T.ConeGeometry(0.16 - i * 0.04, 0.6 - i * 0.12, 9, 1, true), new T.MeshBasicMaterial({ color: [0xff5a12, 0xffa21f, 0xffe28a][i], transparent: true, opacity: 0.88, depthWrite: false, side: T.DoubleSide }));
+    m.visible = false; items[1].add(m); return m;
+  });
+  lamp.position.y = 1.1; items[1].add(lamp);
+
+  // Penanda: pegangan kosong, dan cincin di bawah sasaran penjaga.
+  const glow = (color) => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false });
+  const marks = Array.from({ length: GRIP_COUNT }, (_, i) => { const g = core.grip(i), m = new T.Mesh(new T.SphereGeometry(1, 16, 12), glow(0xffc22e)); m.position.copy(at(...g)); m.renderOrder = 20; root.add(m); return m; });
+  const target = new T.Mesh(new T.TorusGeometry(0.5, 0.035, 8, 36).rotateX(Math.PI / 2), glow(0xffc22e)); target.renderOrder = 20; target.visible = false; root.add(target);
+
+  // Akar yang menjerat tiang.
+  const snag = new T.Group(), rootMaterial = new T.MeshStandardMaterial({ color: 0x4d3a22, roughness: 0.95 }), limb = new T.CylinderGeometry(1, 1.3, 1, 7);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.7, b = a + 1.5, p = new T.Vector3(Math.cos(a) * 0.55, -0.05, Math.sin(a) * 0.55), q = new T.Vector3(Math.cos(b) * 0.16, 0.18 + 0.05 * i, Math.sin(b) * 0.16), m = new T.Mesh(limb, rootMaterial);
+    m.matrixAutoUpdate = false; between(m.matrix, p, q, 0.04); m.castShadow = true; snag.add(m);
+  }
+  snag.visible = false; root.add(snag);
+
+  const up = new T.Vector3(), spot = new T.Vector3(), turn = new T.Quaternion();
+  let cutting = null;
+  return {
+    root,
+    update(S, time, inside) {
+      root.position.copy(at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
+      setTurn(root.quaternion, S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]);
+      roof.visible = !inside;
+      if (inside !== cutting) { cutting = inside; for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) { wall[name].clippingPlanes = inside ? [cut] : null; wall[name].needsUpdate = true; } }
+      if (inside) { up.set(0, -1, 0).applyQuaternion(root.quaternion); cut.setFromNormalAndCoplanarPoint(up, spot.set(0, FLOOR + 0.66, 0).applyQuaternion(root.quaternion).add(root.position)); }
+      wall.M_KayuPapan.color.copy(wallBroken).lerp(wallClean, 0.25 + 0.75 * S[K.Integrity] / 100);
+
+      for (let i = 0; i < items.length; i++) {
+        const o = ITEMS + i * ITEM_SIZE, half = S[o + 9];
+        setTurn(items[i].quaternion, S[o + 3], S[o + 4], S[o + 5], S[o + 6]);
+        items[i].position.copy(at(S[o], S[o + 1], S[o + 2])).add(spot.set(0, -half, 0).applyQuaternion(items[i].quaternion));
+      }
+      const fire = S[K.Fire];
+      lamp.intensity = fire > 0.01 ? (8 + 14 * fire) * (0.8 + 0.25 * Math.sin(time * 23)) : 0;
+      flames.forEach((m, i) => { m.visible = fire > 0.01; const s = 0.6 + 1.5 * fire, f = 0.85 + 0.25 * Math.sin(time * (19 + i * 5) + i); m.scale.set(s, s * f, s); m.position.y = 0.66 + 0.28 * s * f; m.rotation.y = time * 3 + i; });
+
+      const free = S[K.Human] >= 0 && S[K.MyMode] === Mode.Free;
+      marks.forEach((m, i) => { m.visible = free && S[GRIPS + i * GRIP_SIZE] < 0; m.scale.setScalar(S[K.NearGrip] === i ? 0.17 + 0.03 * Math.sin(time * 8) : 0.09); });
+      const kind = S[K.GuardTarget];
+      target.visible = inside && kind > 0;
+      if (target.visible) {
+        const index = kind === 3 ? 1 : S[K.GuardItem], o = ITEMS + index * ITEM_SIZE; // 3 = api di kompor
+        if (kind === 2 || index < 0) target.position.copy(at(-1.45, -0.9, FLOOR + 0.05)); else target.position.copy(at(S[o], S[o + 1], FLOOR + 0.05));
+        target.scale.setScalar(1 + 0.08 * Math.sin(time * 7));
+      }
+      snag.visible = S[K.Snag] >= 0;
+      if (snag.visible) snag.position.copy(at(...core.post(S[K.Snag])));
+    },
+  };
+}
