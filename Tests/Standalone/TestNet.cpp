@@ -115,6 +115,27 @@ PR_TEST(Sesi_AlurLobbyLengkap)
     EXPECT_TRUE(bStart && S.GetPhase() == SessionPhase::InMatch); int Guards = 0; for (const SessionSlot& T : S.GetSlots()) { Guards += T.bUsed && T.Role == PlayerRole::Guard; }
     EXPECT_TRUE(Guards == 1 && S.GetSlots()[2].Role == PlayerRole::Guard); EXPECT_TRUE(S.Join("Baru", "t9").Error == JoinError::MatchRunning);
 }
+PR_TEST(Sesi_BotMenjadiPenjagaBilaTidakAdaYangMemintanya)
+{
+    const auto Guards = [](int TeamSize, bool bWants)
+    {
+        Session S;
+        S.MinPlayersToStart = 1;
+        S.TeamSize = TeamSize;
+        for (int I = 0; I < 3; ++I) { S.Join("Pemain", "t" + std::to_string(I)); }
+        S.SetWantsGuard(1, bWants);
+        for (int I = 0; I < 3; ++I) { S.SetReady(I, true); }
+        EXPECT_TRUE(S.RequestStart(0));
+        while (!S.Step(0.1)) {}
+        int Count = 0;
+        for (const SessionSlot& P : S.GetSlots()) { Count += P.bUsed && P.Role == PlayerRole::Guard; }
+        return Count;
+    };
+    EXPECT_TRUE(Guards(5, false) == 0); // masih ada tempat untuk bot
+    EXPECT_TRUE(Guards(3, false) == 1); // tim penuh orang: salah satu harus menjaga
+    EXPECT_TRUE(Guards(0, false) == 1); // tanpa bot
+    EXPECT_TRUE(Guards(5, true) == 1);
+}
 PR_TEST(Sesi_BatasDelapanDanKarakterUnik)
 {
     Session S; for (int I = 0; I < 8; ++I) { EXPECT_TRUE(S.Join("P", "t" + std::to_string(I)).Error == JoinError::None); } EXPECT_TRUE(S.Join("P", "t8").Error == JoinError::Full);

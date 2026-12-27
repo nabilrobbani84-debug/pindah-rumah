@@ -156,10 +156,21 @@ for (const [count, net] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, n
   const back = new Player(net, 3, 'Pemain 3', { peer: 'peer3-baru', key: 'kunci3' }); back.party.join('peer0', back.profile); run(net, [...rest, back], 4);
   assert.equal(back.slot, slot, 'kembali ke slot semula'); assert.equal(got(host, 'back'), 1); assert(Math.abs(back.S[K.Pos] - host.S[K.Pos]) < 1);
   const late = new Player(net, 4, 'Terlambat'); late.party.join('peer0', late.profile); run(net, [...rest, back, late], 2); assert.equal(late.party.joined, false); assert.equal(late.party.error, 'Error.MatchRunning');
+  // Sambungan host berkedip: orang lain sempat hilang lalu muncul dengan presence kosong. Tidak ada yang kehilangan tempat.
+  const kept = host.page.others; run(net, [...rest, back], 1, () => { host.page.others = new Map(); }); run(net, [...rest, back], 1, () => { host.page.others = new Map([...kept].map(([k, e]) => [k, { ...e, presence: {} }])); }); host.page.others = kept;
+  run(net, [...rest, back], 1); assert.equal(got(host, 'left'), 1, 'kedipan bukan keluar'); assert.equal(host.party.roster().filter((p) => p.connected).length, 4);
+  // Kedipan di sisi tamu tidak menutup sesi, dan tanda terputus baru muncul setelah dua detik.
+  rest[1].page.up = false; run(net, [...rest, back], 1); assert.equal(rest[1].party.waiting, ''); run(net, [...rest, back], 1.5); assert.equal(rest[1].party.waiting, 'offline'); rest[1].page.up = true; rest[1].page.dirty = true; run(net, [...rest, back], 1.5); assert.equal(rest[1].party.waiting, ''); assert.equal(rest[1].stage, 'match');
   // Tab tamu disembunyikan: bot menggantikan lalu mengembalikan kendali.
   const others = [...rest, late]; run(net, others, 4.5); assert.equal(got(host, 'left'), 2); run(net, [...others, back], 1); assert.equal(got(host, 'back'), 2);
   // Host menyembunyikan tab, lalu pergi.
-  host.party.setHidden(true); run(net, [rest[1]], 0.5); assert.equal(rest[1].party.waiting, 'hidden'); net.drop(host.page); run(net, [rest[1], rest[2]], 7); assert.equal(got(rest[1], 'closed'), 1); assert.equal(rest[1].party.state, 'off');
+  host.party.setHidden(true); run(net, [rest[1]], 0.5); assert.equal(rest[1].party.waiting, 'hidden'); net.drop(host.page); run(net, [rest[1], rest[2]], 9); assert.equal(got(rest[1], 'closed'), 1); assert.equal(rest[1].party.state, 'off');
+}
+
+// ---- Pilihan peran dihormati: bot yang menjadi penjaga bila semua orang memilih pengangkat
+{
+  const net = new Net(), players = gather(net, 3, { team: 5, guard: false }); players[0].party.go(); run(net, players, 7); const { K, Mode, PLAYERS, PLAYER_SIZE } = players[0].m;
+  assert(players.every((p) => p.S[K.MyMode] !== Mode.Inside), 'tidak ada orang yang dipaksa menjadi penjaga'); assert.equal(Array.from({ length: 8 }, (_, i) => players[0].S[PLAYERS + i * PLAYER_SIZE + 2] === Mode.Inside && players[0].S[PLAYERS + i * PLAYER_SIZE]).filter(Boolean).length, 1);
 }
 
 // ---- Lobi: batas delapan orang, tokoh unik, keluar, dan data jahat

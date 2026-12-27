@@ -145,7 +145,9 @@ void Session::AssignRoles()
 {
     int Guard = -1;
     for (int I = 0; I < kMaxPlayers && Guard < 0; ++I) { if (Slots[I].bUsed && Slots[I].bWantsGuard) { Guard = I; } }
-    for (int I = kMaxPlayers - 1; I >= 0 && Guard < 0; --I) { if (Slots[I].bUsed) { Guard = I; } }
+    // Orang hanya ditunjuk menjadi penjaga bila tidak ada bot yang bisa mengisinya.
+    const bool bBotGuard = Guard < 0 && NumUsed() < TeamSize;
+    for (int I = kMaxPlayers - 1; I >= 0 && Guard < 0 && !bBotGuard; --I) { if (Slots[I].bUsed) { Guard = I; } }
     for (int I = 0; I < kMaxPlayers; ++I) { Slots[I].Role = I == Guard ? PlayerRole::Guard : PlayerRole::Carrier; }
 }
 

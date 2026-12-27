@@ -6,9 +6,10 @@ Terakhir dijalankan 25 Desember 2026.
 
 | Jenis | Alat | Hasil |
 |---|---|---|
-| Unit dan fungsional | `Tools/test_core.sh` | 62 dari 62 tes lulus |
+| Unit dan fungsional | `Tools/test_core.sh` | 66 dari 66 tes lulus |
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
+| Main bersama versi web | `Web/test_party.mjs` | 4, 5, dan 8 orang selesai pada jaringan tiruan; claude.ai sungguhan **BELUM DIUJI** |
 | Playtest bot | `pr_playtest 24` | 360 dari 360 perjalanan selesai |
 | Teks | `Tools/check_strings.py` | 154 kunci lengkap dalam 2 bahasa |
 | Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 20 aset |

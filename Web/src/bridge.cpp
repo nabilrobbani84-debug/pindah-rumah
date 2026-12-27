@@ -49,7 +49,7 @@ struct Game
     int Human = -1;           // slot milik halaman ini
     int Autopilot = 0;
 
-    // Tamu tidak menjalankan simulasi: ia menampilkan snapshot tuan rumah dan hanya memprediksi langkahnya sendiri.
+    // Tamu tidak menjalankan simulasi: ia menampilkan snapshot host dan hanya memprediksi langkahnya sendiri.
     bool bGuest = false;
     int GuardItem = -1;
     GuardMotion OwnGuard;
@@ -115,7 +115,7 @@ void WalkHumans()
     }
 }
 
-// ---- Prediksi tamu: aturan geraknya sama dengan di tuan rumah, lalu dikoreksi perlahan ke jawaban tuan rumah.
+// ---- Prediksi tamu: aturan geraknya sama dengan di host, lalu dikoreksi perlahan ke jawaban host.
 Vec3& PredictedPos() { return G->Predicted == PlayerMode::Inside ? G->OwnGuard.Pos : G->Walkers[G->Human].Pos; }
 Vec3 HostPos()
 {
@@ -140,7 +140,7 @@ void Predict(double Now)
     G->NextTrail = (G->NextTrail + 1) % kTrail;
 }
 
-// At = saat halaman ini mengirim input yang sedang dipakai tuan rumah, ditambah lama pemakaiannya. Negatif bila belum diketahui.
+// At = saat halaman ini mengirim input yang sedang dipakai host, ditambah lama pemakaiannya. Negatif bila belum diketahui.
 void Reconcile(double At)
 {
     const NetPlayer& Me = G->Latest.Players[G->Human];
@@ -391,7 +391,7 @@ int PR_EXPORT(pr_grab)(int Grip) { return G && !G->bGuest && G->Human >= 0 && G-
 void PR_EXPORT(pr_release)() { if (G && !G->bGuest && G->Human >= 0) { G->Sim.RequestRelease(G->Human); } }
 int PR_EXPORT(pr_callout)() { return G && !G->bGuest && G->Human >= 0 && G->Sim.RequestCallout(G->Human); }
 
-// ---- Main bersama, sisi tuan rumah: PRSim::Session memegang aturan lobi, sama seperti GameMode di Unreal.
+// ---- Main bersama, sisi host: PRSim::Session memegang aturan lobi, sama seperti GameMode di Unreal.
 char* PR_EXPORT(pr_text)() { return Text; }
 void PR_EXPORT(pr_party_open)() { Party = Session(); Party.MinPlayersToStart = 1; } // bot mengisi tempat kosong
 // Text berisi nama lalu token, masing-masing diakhiri nol. Hasil: slot, atau -1 - JoinError.
@@ -407,9 +407,10 @@ void PR_EXPORT(pr_party_drop)(int Slot) { Party.Disconnect(Slot); }
 void PR_EXPORT(pr_party_leave)(int Slot) { Party.Leave(Slot); }
 int PR_EXPORT(pr_party_character)(int Slot, int Character) { return Party.SelectCharacter(Slot, Character); }
 void PR_EXPORT(pr_party_guard)(int Slot, int bWants) { Party.SetWantsGuard(Slot, bWants != 0); }
-// Tuan rumah yang memulai; hitung mundurnya memberi waktu bersiap, jadi tidak ada tombol siap per orang.
-int PR_EXPORT(pr_party_go)(int Slot)
+// Host yang memulai; hitung mundurnya memberi waktu bersiap, jadi tidak ada tombol siap per orang.
+int PR_EXPORT(pr_party_go)(int Slot, int Team)
 {
+    Party.TeamSize = Team;
     for (int I = 0; I < kMaxPlayers; ++I) { Party.SetReady(I, true); }
     const bool bGo = Party.RequestStart(Slot);
     if (!bGo) { for (int I = 0; I < kMaxPlayers; ++I) { Party.SetReady(I, false); } }
@@ -439,18 +440,15 @@ void PR_EXPORT(pr_party_begin)(double Seed, int Team, double Difficulty, double 
 {
     NewGame(Seed, Difficulty, Skill, 0.035);
     const auto& Members = Party.GetSlots();
-    bool bGuard = false, bWanted = false;
+    bool bGuard = false;
     int Count = 0;
-    for (const SessionSlot& P : Members) { bWanted |= P.bUsed && P.bWantsGuard; }
-    const bool bSolo = Party.NumUsed() == 1 && !bWanted;
     for (int I = 0; I < kMaxPlayers; ++I)
     {
         const SessionSlot& P = Members[static_cast<size_t>(I)];
         if (!P.bUsed) { continue; }
-        const PlayerRole Role = bSolo ? PlayerRole::Carrier : P.Role;
-        G->Sim.AddPlayer(I, Role);
+        G->Sim.AddPlayer(I, P.Role);
         if (P.bConnected) { G->Humans |= 1u << I; }
-        bGuard |= Role == PlayerRole::Guard;
+        bGuard |= P.Role == PlayerRole::Guard;
         ++Count;
     }
     Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));

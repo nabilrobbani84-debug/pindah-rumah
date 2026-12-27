@@ -54,7 +54,7 @@ export const lobby = {
   leave: (slot) => wasm.pr_party_leave(slot),
   character: (slot, value) => wasm.pr_party_character(slot, value),
   guard: (slot, wants) => wasm.pr_party_guard(slot, wants ? 1 : 0),
-  go: (slot) => !!wasm.pr_party_go(slot),
+  go: (slot, team) => !!wasm.pr_party_go(slot, team),
   step: (dt) => !!wasm.pr_party_step(dt),
   phase: () => wasm.pr_party_phase(),
   countdown: () => wasm.pr_party_countdown(),
@@ -79,7 +79,7 @@ export const core = {
   remote: (slot, x, y, lift, flags) => wasm.pr_remote(slot, x, y, lift, flags),
   remoteDo: (slot, kind, value) => wasm.pr_remote_do(slot, kind, value),
   snapshot() { const at = wasm.pr_snapshot(); return btoa(String.fromCharCode(...new Uint8Array(wasm.memory.buffer, at, wasm.pr_snapshot_len()))); },
-  // at = waktu halaman ini ketika input yang sedang dipakai tuan rumah berlaku, atau -1.
+  // at = waktu halaman ini ketika input yang sedang dipakai host berlaku, atau -1.
   receive(code, at, guardItem) {
     let raw; try { raw = atob(code); } catch { return false; }
     if (raw.length > 1024) return false;

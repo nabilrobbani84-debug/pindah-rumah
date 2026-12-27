@@ -4,7 +4,7 @@
 // diberi nomor urut dan diulang sampai diterima. Isi dari halaman lain tidak dipercaya dan selalu diperiksa.
 import { core, lobby, SessionPhase, JoinErrors, K, MAX_PLAYERS } from './core.js';
 
-const VERSION = 1, SEND_EVERY = 0.05, IDLE_EVERY = 1, AWAY_AFTER = 3, GONE_AFTER = 1.5, HOST_LOST_AFTER = 6;
+const VERSION = 1, SEND_EVERY = 0.05, IDLE_EVERY = 1, AWAY_AFTER = 3, GONE_AFTER = 3, HOST_LOST_AFTER = 8, OFFLINE_AFTER = 2;
 const list = (value, max) => (Array.isArray(value) ? value.slice(0, max) : []);
 const number = (value, low, high, other = low) => (Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : other);
 const whole = (value, low, high, other = low) => Math.trunc(number(value, low, high, other));
@@ -14,7 +14,7 @@ const short = (value) => Math.round(value * 100) / 100;
 export function makeParty(room, key) {
   let state = 'off'; // off, host, guest
   let profile = { name: '', character: 0, guard: false }, setup = { tier: 1, team: 5 };
-  let now = 0, sinceSend = 0, dirty = true, hidden = false, match = 0, score = null, events = [];
+  let now = 0, offline = 0, sinceSend = 0, dirty = true, hidden = false, match = 0, score = null, events = [];
   // Host
   const members = new Map(), refused = new Map();
   let cues = [], cueId = 0;
@@ -25,6 +25,8 @@ export function makeParty(room, key) {
 
   const self = () => room.peers().find((peer) => peer.sameTab)?.peer ?? '';
   const publish = (patch) => { room.presence(patch).catch((error) => console.warn('room', error?.code)); };
+  // Setelah sambungan berkedip, orang bisa muncul lagi dengan presence kosong sampai kabarnya tiba. Itu bukan tanda keluar.
+  const spoke = (peer) => peer?.kind === 'viewer' && peer.presence?.v === VERSION;
   const connected = () => { try { return room.connected(); } catch { return false; } };
 
   // ---- Host
@@ -66,12 +68,12 @@ export function makeParty(room, key) {
     for (const peer of refused.keys()) if (!here.has(peer)) { refused.delete(peer); dirty = true; }
     for (const member of [...members.values()]) {
       // Halaman yang masih ada tetapi memilih keluar langsung dilepas; yang hilang diberi jeda karena sambungan bisa berkedip.
-      const stillOpen = room.peers().some((peer) => peer.peer === member.peer);
+      const stillOpen = room.peers().some((peer) => peer.peer === member.peer && spoke(peer));
       if (!here.has(member.peer) && connected()) member.missing += dt;
       if (member.missing > 0 && (stillOpen || member.missing > GONE_AFTER)) {
         members.delete(member.peer); dirty = true;
         if (stillOpen) lobby.leave(member.slot); else lobby.drop(member.slot);
-        if (running) { core.person(member.slot, false); events.push({ type: 'left', name: member.name }); }
+        if (running && !member.away) { core.person(member.slot, false); events.push({ type: 'left', name: member.name }); }
       } else if (running && !member.away && now - member.heard > AWAY_AFTER) {
         member.away = true; core.person(member.slot, false); events.push({ type: 'left', name: member.name }); dirty = true;
       }
@@ -113,9 +115,9 @@ export function makeParty(room, key) {
   function guestTick(dt) {
     const peer = room.peers().find((other) => other.peer === hostPeer), host = peer?.presence?.host;
     if (!host || typeof host !== 'object') {
-      lost += dt;
+      if (connected()) lost += dt; else lost += dt / 3; // sambungan sendiri yang putus ditunggu lebih lama
       // Host yang masih membuka halaman tetapi menutup sesinya langsung diketahui; sambungan yang putus ditunggu dulu.
-      if ((peer && seen && connected()) || lost > HOST_LOST_AFTER) { leave(); events.push({ type: 'closed' }); }
+      if ((seen && spoke(peer) && connected()) || lost > HOST_LOST_AFTER) { leave(); events.push({ type: 'closed' }); }
       return;
     }
     lost = 0; seen = true; info = readHost(host);
@@ -163,11 +165,11 @@ export function makeParty(room, key) {
     get error() { return state === 'guest' && joined < 0 ? info?.error ?? '' : ''; },
     get hostPeer() { return hostPeer; },
     // Alasan tamu sedang menunggu di tengah pertandingan.
-    get waiting() { return state !== 'guest' || !playing || info?.phase !== SessionPhase.InMatch ? '' : !connected() ? 'offline' : info.hidden ? 'hidden' : now - heard > 2 ? 'slow' : ''; },
+    get waiting() { return state !== 'guest' || !playing || info?.phase !== SessionPhase.InMatch ? '' : offline > OFFLINE_AFTER ? 'offline' : info.hidden ? 'hidden' : now - heard > 2 ? 'slow' : ''; },
     roster,
     // Sesi yang sedang dibuka orang lain.
     sessions() {
-      return room.peers().filter((peer) => !peer.sameTab && peer.presence?.v === VERSION && peer.presence.host && typeof peer.presence.host === 'object')
+      return room.peers().filter((peer) => !peer.sameTab && spoke(peer) && peer.presence.host && typeof peer.presence.host === 'object')
         .map((peer) => { const host = readHost(peer.presence.host); return { peer: peer.peer, name: host.slots.find((p) => p.peer === peer.peer)?.name ?? '', count: host.slots.length, playing: host.phase === SessionPhase.InMatch }; });
     },
     open(next, options) {
@@ -182,7 +184,7 @@ export function makeParty(room, key) {
     leave,
     setProfile(next) { profile = { ...profile, ...next }; dirty = true; if (state === 'host') { lobby.character(0, profile.character); lobby.guard(0, profile.guard); } },
     setSetup(next) { setup = { ...setup, ...next }; dirty = true; },
-    go() { dirty = true; return state === 'host' && lobby.go(0); },
+    go() { dirty = true; return state === 'host' && lobby.go(0, setup.team); },
     finish(result) { if (state !== 'host') return; score = [result.time, result.house, result.furniture, result.grandma, result.teamwork, result.total, result.stars, result.next ? 1 : 0, short(result.seconds)]; lobby.finish(); dirty = true; },
     reopen() { if (state !== 'host') return; lobby.reopen(); match = 0; score = null; dirty = true; },
     setHidden(value) { hidden = value; input = [0, 0, input[2], 0]; dirty = true; this.send(0); },
@@ -191,7 +193,7 @@ export function makeParty(room, key) {
     cue(q) { if (state === 'host' && match) cues.push({ at: now, row: [++cueId, q.type, q.a, q.b, short(q.value), ...q.pos.map(short)] }); },
     // Panggil di awal frame. Mengembalikan kejadian yang perlu ditampilkan.
     tick(dt) {
-      now += dt; events = [];
+      now += dt; events = []; offline = connected() ? 0 : offline + dt;
       if (state === 'host') hostTick(dt); else if (state === 'guest') guestTick(dt);
       return events;
     },
