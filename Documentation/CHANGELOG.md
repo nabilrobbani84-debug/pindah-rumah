@@ -9,6 +9,9 @@
 - `Web/test.mjs` menguji jembatan WebAssembly dengan 20 pertandingan penuh, semua suara, dan teks.
 - `check_strings.py` ikut memeriksa teks yang dipakai halaman web.
 
+**Diperbaiki**
+- Bot tidak lagi merebut pegangan yang sedang didekati pemain sungguhan. Berlaku di versi web dan Unreal; bagian Unreal belum dikompilasi.
+
 **Belum ada di versi web**
 - Bermain bersama orang lain. Teman satu tim selalu bot.
 

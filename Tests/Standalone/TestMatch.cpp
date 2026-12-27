@@ -49,6 +49,33 @@ PR_TEST(Match_TimKurangTerampilTetapBisaSelesaiDenganSkorLebihRendah)
     }
     EXPECT_GT(Good, Bad);
 }
+PR_TEST(Match_BotTidakMerebutPeganganYangDidekatiPemain)
+{
+    for (int Grip = 0; Grip < kGripCount; ++Grip)
+    {
+        Playthrough P(6, 1 + Grip, 0.8);
+        MatchSim& M = P.Sim;
+        const Vec3 At = M.GetHouse().WorldPoint(HouseCarryingSystem::GripLocal(Grip, M.GetHouse().GetTuning()));
+        // Pemain 0 berdiri di depan pegangan tanpa menekan apa pun selama enam detik.
+        for (int I = 0; I < 360; ++I)
+        {
+            M.SetFreePosition(0, {At.X, At.Y, M.FindPlayer(0)->Pos.Z});
+            for (int B = 1; B < 6; ++B)
+            {
+                const BotCommand C = P.Bots[size_t(B)].Think(1.0 / 60, M, 1u);
+                M.SetInput(B, {}); // rumah tetap di tempat; hanya perebutan pegangan yang diuji
+                if (M.FindPlayer(B)->Mode == PlayerMode::Free) { M.SetInput(B, C.Input); }
+                if (C.Grab >= 0) { M.RequestGrab(B, C.Grab); }
+            }
+            M.Step(1.0 / 60);
+        }
+        int Held = 0;
+        for (int B = 1; B < 5; ++B) { Held += M.GetHouse().GripOf(B) >= 0; }
+        EXPECT_TRUE(!M.GetHouse().GetCarriers()[Grip].IsActive());
+        EXPECT_TRUE(Held == 4); // bot lain tetap mendapat pegangan
+        EXPECT_TRUE(M.RequestGrab(0, Grip));
+    }
+}
 PR_TEST(Match_PeranPenjagaHanyaSatuDanSlotUnik)
 {
     MatchSim M; EXPECT_TRUE(M.AddPlayer(0, PlayerRole::Guard)); EXPECT_TRUE(!M.AddPlayer(1, PlayerRole::Guard));

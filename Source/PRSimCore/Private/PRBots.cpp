@@ -7,9 +7,10 @@ namespace
 // Tiga pengangkat: segitiga beban rata. Empat ke atas: sudut dulu, lalu ujung, lalu sisi.
 constexpr int kGripOrder[kGripCount] = {0, 4, 3, 7, 9, 8, 1, 5, 2, 6};
 constexpr int kGripOrderThree[3] = {1, 5, 9};
+constexpr double kYieldRange = 3.0; // meter
 }
 
-BotCommand Bot::Think(double Dt, const MatchSim& M)
+BotCommand Bot::Think(double Dt, const MatchSim& M, std::uint32_t Humans)
 {
     const MatchPlayer* P = M.FindPlayer(Id);
     if (!P) { return {}; }
@@ -24,14 +25,14 @@ BotCommand Bot::Think(double Dt, const MatchSim& M)
     switch (P->Mode)
     {
     case PlayerMode::Carrying: Last = ThinkCarrier(M); break;
-    case PlayerMode::Free: Last = ThinkFree(M); break;
+    case PlayerMode::Free: Last = ThinkFree(M, Humans); break;
     case PlayerMode::Inside: Last = ThinkGuard(M); break;
     default: Last = {}; break;
     }
     return Last;
 }
 
-BotCommand Bot::ThinkFree(const MatchSim& M) const
+BotCommand Bot::ThinkFree(const MatchSim& M, std::uint32_t Humans) const
 {
     BotCommand Out;
     const MatchPlayer* P = M.FindPlayer(Id);
@@ -45,11 +46,27 @@ BotCommand Bot::ThinkFree(const MatchSim& M) const
     const HouseCarryingSystem& H = M.GetHouse();
     int Grip = Total <= 3 ? kGripOrderThree[Rank % 3] : kGripOrder[Rank % kGripCount];
     // Pegangan yang menggantung di atas air dalam tidak bisa dipakai.
-    const auto Usable = [&](int G)
+    const auto Open = [&](int G)
     {
         const Vec3 W = H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning()));
         return !H.GetCarriers()[G].IsActive() && M.GetLevel().Sample(W.X, W.Y).WaterDepth < 0.9;
     };
+    // Pegangan kosong yang terdekat dari pemain sungguhan disisakan untuk pemain itu.
+    std::uint32_t Reserved = 0;
+    for (const MatchPlayer& O : M.GetPlayers())
+    {
+        if (!O.IsActive() || O.Id == Id || O.Role != PlayerRole::Carrier || O.Mode != PlayerMode::Free || !((Humans >> O.Id) & 1u)) { continue; }
+        double Best = kYieldRange;
+        int Nearest = -1;
+        for (int G = 0; G < kGripCount; ++G)
+        {
+            if (!Open(G)) { continue; }
+            const double Dist = (H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())) - O.Pos).Length2D();
+            if (Dist < Best) { Best = Dist; Nearest = G; }
+        }
+        if (Nearest >= 0) { Reserved |= 1u << Nearest; }
+    }
+    const auto Usable = [&](int G) { return !((Reserved >> G) & 1u) && Open(G); };
     for (int I = 0; I < kGripCount && !Usable(Grip); ++I) { Grip = kGripOrder[I]; }
     if (!Usable(Grip)) { return Out; }
 

@@ -271,7 +271,7 @@ void PR_EXPORT(pr_step)(double Now)
     {
         if (!G->Sim.FindPlayer(I)) { continue; }
         if (I == G->Human && !G->Autopilot) { G->Sim.SetInput(I, G->Input); continue; }
-        const BotCommand K = G->Bots[static_cast<size_t>(I)].Think(kStep, G->Sim);
+        const BotCommand K = G->Bots[static_cast<size_t>(I)].Think(kStep, G->Sim, G->Human >= 0 && !G->Autopilot ? 1u << G->Human : 0u);
         G->Sim.SetInput(I, K.Input);
         if (I == G->Human) { G->Input = K.Input; }
         if (K.Grab >= 0) { G->Sim.RequestGrab(I, K.Grab); }

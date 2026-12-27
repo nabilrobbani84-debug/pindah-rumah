@@ -29,6 +29,7 @@ h1, h2 { font-family: 'Bowlby One', 'Plus Jakarta Sans', sans-serif; font-weight
 
 /* Menu */
 #menu { position: fixed; inset: 0 auto 0 0; width: min(410px, 46vw); min-width: 340px; background: var(--panel); display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(4,18,14,.45); }
+.viewer { display: flex; gap: 8px; --claude-color: var(--text); --claude-height: 44px; --claude-radius: 10px; } .viewer:not(:has(> :defined)) { display: none; }
 #menu::after { content: ''; position: absolute; inset: 0 -14px 0 auto; width: 14px; background: var(--plaid); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 26px 14px; padding-left: max(26px, env(safe-area-inset-left)); display: grid; gap: 13px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 h1 { font-size: 42px; line-height: .98; color: var(--gold); text-shadow: 3px 3px 0 var(--magenta), 6px 6px 0 rgba(0,0,0,.35); }
@@ -130,6 +131,8 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
     <fieldset><legend data-t="Lobby.Tier"></legend><div class="options three" id="tiers"></div><p class="note" id="tier-note"></p></fieldset>
     <fieldset><legend><span data-t="Web.Team"></span><small id="team-note"></small></legend><div class="options five" id="teams"></div></fieldset>
     <p class="note" data-t="Web.Prototype"></p>
+    <!-- Tombol bagikan dan komentar milik claude.ai; tidak tampil bila halaman dibuka di tempat lain. -->
+    <div class="viewer"><claude-share></claude-share><claude-comment></claude-comment></div>
   </div>
   <div class="actions"><button class="button main" type="submit" data-t="Web.Play"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button></div>
 </form>

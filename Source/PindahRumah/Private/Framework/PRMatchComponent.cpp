@@ -120,12 +120,17 @@ void UPRMatchComponent::SyncPawnsFromSim()
 
 void UPRMatchComponent::StepOnce()
 {
+    std::uint32_t Humans = 0;
+    for (int32 Slot = 0; Slot < Controls.Num(); ++Slot)
+    {
+        if (!Controls[Slot].bBot) { Humans |= 1u << Slot; }
+    }
     for (int32 Slot = 0; Slot < Controls.Num(); ++Slot)
     {
         FControl& Control = Controls[Slot];
         if (Control.bBot && Control.Bot)
         {
-            const PRSim::BotCommand Command = Control.Bot->Think(StepSeconds, *Sim);
+            const PRSim::BotCommand Command = Control.Bot->Think(StepSeconds, *Sim, Humans);
             Sim->SetInput(Slot, Command.Input);
             if (Command.Grab >= 0) { Sim->RequestGrab(Slot, Command.Grab); }
             if (Command.bCallout) { Sim->RequestCallout(Slot); }

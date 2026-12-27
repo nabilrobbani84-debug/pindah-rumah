@@ -17,11 +17,12 @@ class PRSIMCORE_API Bot
 public:
     // Skill 0..1: makin rendah makin lambat bereaksi dan makin tidak kompak.
     explicit Bot(int InId = 0, double InSkill = 0.8, std::uint64_t Seed = 1) : Id(InId), Skill(InSkill), Rng(Seed * 977 + InId) {}
-    BotCommand Think(double Dt, const MatchSim& M);
+    // Humans: bit per slot yang dipegang pemain sungguhan. Bot tidak merebut pegangan yang sedang mereka dekati.
+    BotCommand Think(double Dt, const MatchSim& M, std::uint32_t Humans = 0);
 
 private:
     BotCommand ThinkCarrier(const MatchSim& M);
-    BotCommand ThinkFree(const MatchSim& M) const;
+    BotCommand ThinkFree(const MatchSim& M, std::uint32_t Humans) const;
     BotCommand ThinkGuard(const MatchSim& M);
 
     int Id;
