@@ -16,7 +16,8 @@ enum class DailyGoal : unsigned char { Stars, GrandmaSafe, ItemsKept, Callouts, 
 enum class Badge : unsigned char
 {
     FirstTrip, GrandmaSafe, NothingFell, Spotless, Phoenix, OneVoice, MudGym, RiverBath,
-    FiveStars, GoldMedal, GuardPerfect, Together, Buffalo, SevenDays, AllLevels, WellDressed, Count
+    FiveStars, GoldMedal, GuardPerfect, Together, Buffalo, SevenDays, AllLevels, WellDressed,
+    StormRider, SteadyHands, Count
 };
 constexpr int kBadgeCount = static_cast<int>(Badge::Count);
 
@@ -38,7 +39,7 @@ struct TripReport
     int Mode = 0, Level = 0, Tier = 1, Day = 0; // Day lebih dari 0: tantangan harian tanggal itu
     int Stars = 0, Medal = 0, Score = 0, Seconds = 0;
     int ItemsUp = 0, ItemFalls = 0, GrandmaFalls = 0, Collapses = 0, Callouts = 0, Integrity = 0, Herd = 0;
-    int Guard = 0, Slips = 0, Swept = 0, People = 1;
+    int Guard = 0, Slips = 0, Swept = 0, People = 1, Storm = 0; // Storm: detik membawa rumah di tengah badai petir
 };
 PRSIMCORE_API TripReport MakeReport(const MatchSim& Match, int Slot, int Tier, int People, int Day = 0);
 PRSIMCORE_API bool MeetsGoal(const DailyChallenge& Daily, const TripReport& Trip);

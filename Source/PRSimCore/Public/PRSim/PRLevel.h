@@ -4,14 +4,19 @@
 #include <vector>
 
 #include "PRSim/PRTerrain.h"
+#include "PRSim/PRWeather.h"
 
 namespace PRSim
 {
-enum class LevelId : unsigned char { Kampung, Lumpur, Count };
+enum class LevelId : unsigned char { Kampung, Lumpur, Sungai, Gunung, Pesisir, Count };
 constexpr int kLevelCount = static_cast<int>(LevelId::Count);
 
 // Jenis bagian menentukan bentuk medan dan kejadian yang boleh muncul. Urutannya di tiap level ada di LevelDef.
-enum class Section : unsigned char { Start, RiceField, Mud, Bridge, River, Village, Goal, Wallow, Slope, Roots, Pasture, Count };
+enum class Section : unsigned char
+{
+    Start, RiceField, Mud, Bridge, River, Village, Goal, Wallow, Slope, Roots, Pasture,
+    Grove, Narrow, Raft, Climb, Terrace, Ridge, Descent, Beach, Tide, Cape, Dunes, Count
+};
 constexpr int kSectionCount = static_cast<int>(Section::Count);
 constexpr int kMaxStages = 8;
 constexpr int kMaxHerd = 3;
@@ -20,6 +25,7 @@ struct Stage { double From; Section Kind; };
 struct Bend { double From, To, Shift; }; // antara From dan To, jalur bergeser Shift meter ke samping
 struct Prop { double X, Offset, Radius, Height; ObstacleKind Kind; }; // Offset diukur dari jalur
 struct Puddle { double X, Offset, HalfX, HalfY; }; // kubangan lonjong di badan jalan
+struct Rise { double From, To, Height; }; // tanjakan, atau turunan bila Height negatif
 struct Beast { double X, Offset, Aside; }; // kerbau rebah di Offset dan menyingkir ke Aside bila diteriaki
 
 struct LevelDef
@@ -32,18 +38,23 @@ struct LevelDef
     std::vector<Stage> Stages; // yang pertama selalu mulai dari 0, yang terakhir selalu Goal
     std::vector<Bend> Bends;
     std::vector<Prop> Props;
+    Climate Sky;
     double BaseWetness = 0.0; // tanah tidak pernah lebih kering dari ini
-    bool bOvercast = false;
     std::vector<Puddle> Puddles;
     std::vector<double> Roots; // akar melintang jalan
     std::vector<Beast> Herd;
+    std::vector<Rise> Rises;
+    std::vector<double> Steps; // tepi undakan, naik kStepHeight ke depan
+    double Current = 1.0;      // pengali arus sungai
+    double Chasm = 1.3;        // m, dalamnya air atau jurang di samping jembatan
 };
 PRSIMCORE_API const LevelDef& GetLevelDef(LevelId Id);
 
 class PRSIMCORE_API LevelMap final : public ITerrain
 {
 public:
-    static constexpr double kBridgeHalfWidth = 3.4;
+    static constexpr double kBridgeHalfWidth = 3.4, kNarrowHalfWidth = 2.95, kRaftHalfWidth = 3.2, kRidgeHalfWidth = 3.5;
+    static constexpr double kStepHeight = 0.24, kPontoon = 6.0, kWavePeriod = 11.0;
 
     explicit LevelMap(LevelId InId = LevelId::Kampung);
 
@@ -61,7 +72,13 @@ public:
     double SectionStart(Section S) const; // awal bagian pertama dari jenis ini; Length bila tidak ada
     double GoalX() const { return Data->GoalX; }
     double Length() const { return Data->Length; }
-    Vec3 GoalPosition() const { return {GoalX(), PathY(GoalX()), 0.0}; }
+    Vec3 GoalPosition() const { return {GoalX(), PathY(GoalX()), Elevation(GoalX())}; }
+    double Elevation(double X) const; // tinggi jalan karena tanjakan dan undakan, tanpa gelombang tanahnya
+    double Grade(double X) const { return (Elevation(X + 0.25) - Elevation(X - 0.25)) * 2.0; }
+    // Titian yang tepinya jurang atau air dalam: setengah lebarnya, atau 0 di jalan biasa. Mid ikut bergeser bersama rakit.
+    double DeckHalf(double X) const;
+    double DeckMid(double X) const;
+    double WindAt(double X) const; // N, angin khas bagian ini, di luar cuaca
     static double WaterLevel() { return -0.05; }
     static const char* SectionKey(Section S);
 
@@ -69,6 +86,9 @@ public:
     double GetWetness() const { return Wetness; }
     void SetBridgeRoll(double Radians) { BridgeRoll = Radians; }
     double GetBridgeRoll() const { return BridgeRoll; }
+    // Rakit dan ombak bergerak menurut jam pertandingan, jadi server dan tampilan melihat hal yang sama.
+    void SetClock(double Seconds) { Clock = Seconds; }
+    double Wash() const; // 0 surut, 1 ombak pasang sampai ke jalan
     // Akar terdekat dari X dalam jarak Reach, atau -1.
     int RootNear(double X, double Reach) const;
     // Kerbau tersimpan di belakang rintangan tetap. Away 0 rebah di jalan, 1 sudah menyingkir.
@@ -86,6 +106,7 @@ private:
     std::vector<Obstacle> Obstacles;
     double Wetness = 0.0;
     double BridgeRoll = 0.0;
+    double Clock = 0.0;
     double HerdAway[kMaxHerd] = {};
 };
 } // namespace PRSim

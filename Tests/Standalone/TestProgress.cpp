@@ -93,8 +93,11 @@ PR_TEST(Kemajuan_PencapaianSesuaiSyaratDanSekali)
     Progress P;
     EXPECT_TRUE(Collect(P, Story(5, 9500), kToday).NewBadges == (Bit(Badge::FirstTrip) | Bit(Badge::FiveStars)));
     EXPECT_TRUE(Collect(P, Story(5, 9500), kToday).NewBadges == 0);
-    T = Story(3, 7000); T.Level = 1;
+    for (int L = 1; L < kLevelCount - 1; ++L) { T = Story(3, 7000); T.Level = L; T.Collapses = 1; EXPECT_TRUE(Collect(P, T, kToday).NewBadges == 0); }
+    T.Level = kLevelCount - 1;
     EXPECT_TRUE(Collect(P, T, kToday).NewBadges == Bit(Badge::AllLevels));
+    T.Storm = 30; EXPECT_TRUE(Collect(P, T, kToday).NewBadges == Bit(Badge::StormRider));
+    T.Collapses = 0; EXPECT_TRUE(Collect(P, T, kToday).NewBadges == Bit(Badge::SteadyHands));
 }
 PR_TEST(Kemajuan_SimpananRusakDirapikan)
 {
@@ -122,7 +125,7 @@ PR_TEST(Harian_TanggalYangSamaMemberiTantanganYangSama)
         ++Levels[static_cast<int>(A.Level)]; ++Goals[static_cast<int>(A.Goal)]; Seeds.insert(A.Seed);
     }
     EXPECT_TRUE(Seeds.size() == 600);
-    for (const int N : Levels) { EXPECT_GT(N, 240); }
+    for (const int N : Levels) { EXPECT_GT(N, 480 / kLevelCount); }
     for (const int N : Goals) { EXPECT_GT(N, 90); EXPECT_LT(N, 110); }
 }
 PR_TEST(Harian_DibayarSekaliPerTanggal)

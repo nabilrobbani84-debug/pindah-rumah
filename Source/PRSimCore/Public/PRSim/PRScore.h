@@ -16,6 +16,7 @@ struct MatchStats
     int Collapses = 0;
     int CheckpointResets = 0;
     int HerdMoved = 0; // kerbau yang bangun dan memberi jalan
+    double StormTime = 0.0; // s membawa rumah di tengah badai petir
     std::array<int, kMaxPlayers> Slips{}, Swept{}; // per slot pemain
 };
 

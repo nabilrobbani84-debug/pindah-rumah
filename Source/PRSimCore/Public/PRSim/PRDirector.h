@@ -6,7 +6,7 @@
 
 namespace PRSim
 {
-enum class EventType : unsigned char { None, Chicken, Ducks, SuddenRain, BridgeSway, PostSnag, RoadBlock, Gust, Count };
+enum class EventType : unsigned char { None, Chicken, Ducks, Boulder, BridgeSway, PostSnag, RoadBlock, Gust, Coconut, Count };
 constexpr int kEventCount = static_cast<int>(EventType::Count);
 
 struct ActiveEvent

@@ -109,6 +109,7 @@ public:
     void EnterGuard();
     void LeaveGuard();
     void SetGuardInput(const GuardInput& Input);
+    void Startle(double Amount) { Nenek.Composure = std::max(0.0, Nenek.Composure - Amount); } // petir di dekat rumah
 
     void Step(double Dt, const HouseState& House, const std::vector<ImpactEvent>& Impacts);
 

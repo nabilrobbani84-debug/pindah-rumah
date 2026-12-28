@@ -166,6 +166,9 @@ public:
     void SnagPost(int Post, double Release = 0.34);
     void ReleaseSnag() { SnagIndex = -1; }
     int SnaggedPost() const { return SnagIndex; }
+    // Terik melelahkan, teduh menyegarkan.
+    void SetEffort(double Drain, double Regen) { DrainScale = Drain; RegenScale = Regen; }
+    double BracedShare() const; // bagian pengangkat yang memasang kuda-kuda
     void AddSway(double Amount) { State.Sway = Clamp(State.Sway + Amount, 0.0, 1.0); }
     // Robohkan rumah ke sisi yang sedang rendah. SetRuin menegakkannya kembali sedikit demi sedikit, dari 1 ke 0.
     void Collapse();
@@ -202,6 +205,7 @@ private:
     double StructureMass = 640.0;
     double LiftBoost = 1.0;
     double SwayPhase = 0.0;
+    double DrainScale = 1.0, RegenScale = 1.0;
     Vec3 ExternalForce;
     int SnagIndex = -1;
     double SnagRelease = 0.34; // m

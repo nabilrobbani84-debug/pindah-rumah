@@ -37,16 +37,16 @@ Vec3 WalkAround(const MatchSim& M, const Vec3& From, const Vec3& Goal)
     const HouseState& S = H.GetState();
     const Vec3 Here = S.Rot.Unrotate(From - S.Pos);
     if (!CrossesHouse(Here, Goal)) { return H.WorldPoint(Goal); }
-    // Sudut berurutan mengelilingi rumah. Di jembatan, sudutnya ditarik masuk ke lantai jembatan.
+    // Sudut berurutan mengelilingi rumah. Di titian, sudutnya ditarik masuk ke lantainya.
     constexpr int kCorners = 4;
     Vec3 World[kCorners], Local[kCorners];
     double Left[kCorners];
     for (int I = 0; I < kCorners; ++I)
     {
         World[I] = H.WorldPoint({I == 0 || I == 3 ? 4.4 : -4.4, I < 2 ? 3.0 : -3.0, 0.0});
-        if (M.GetLevel().SectionAt(From.X) == Section::Bridge)
+        if (const double Half = M.GetLevel().DeckHalf(World[I].X); Half > 0.0)
         {
-            const double Mid = M.GetLevel().PathY(World[I].X), Edge = LevelMap::kBridgeHalfWidth - 0.35;
+            const double Mid = M.GetLevel().DeckMid(World[I].X), Edge = Half - 0.35;
             World[I].Y = Clamp(World[I].Y, Mid - Edge, Mid + Edge);
         }
         Local[I] = S.Rot.Unrotate(World[I] - S.Pos);
@@ -72,12 +72,21 @@ Vec3 WalkAround(const MatchSim& M, const Vec3& From, const Vec3& Goal)
     return World[Next >= 0 ? Next : Nearest];
 }
 
-// Pegangan yang menggantung di atas air dalam tidak bisa dipakai.
+// Pegangan yang menggantung di atas air dalam atau di bibir titian tidak bisa dipakai.
 bool IsReachable(const MatchSim& M, int Grip)
 {
     const HouseCarryingSystem& H = M.GetHouse();
     const Vec3 W = H.WorldPoint(HouseCarryingSystem::GripLocal(Grip, H.GetTuning()));
+    const double Half = M.GetLevel().DeckHalf(W.X);
+    if (Half > 0.0 && std::fabs(W.Y - M.GetLevel().DeckMid(W.X)) > Half - 0.12) { return false; }
     return M.GetLevel().Sample(W.X, W.Y).WaterDepth < 0.9;
+}
+
+// Tanda petir sudah menyala di dekat titik ini.
+bool BoltNear(const MatchSim& M, const Vec3& At)
+{
+    const Hazard& F = M.GetHazard();
+    return F.IsActive() && F.Kind == HazardKind::Lightning && F.Left < 1.4 && (At - F.Pos).Length2D() < MatchSim::kBoltRadius + 1.0;
 }
 
 struct Holders { std::uint32_t All = 0, Human = 0; int Carriers = 0; };
@@ -195,6 +204,7 @@ BotCommand Bot::Think(double Dt, const MatchSim& M, std::uint32_t Humans)
     const double Amp = Lerp(0.45, 0.06, Skill);
     Noise = Noise * 0.8 + Vec3{Rng.Range(-Amp, Amp), Rng.Range(-Amp, Amp), 0.0} * 0.6;
 
+    LostTime = std::max(0.0, LostTime + (P->Mode == PlayerMode::Carrying ? -0.5 : 1.0) * NextThink);
     const Lead L = ReadLead(M, Humans);
     switch (P->Mode)
     {
@@ -258,12 +268,29 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
     }
     const auto Usable = [&](int G) { return !((Reserved >> G) & 1u) && Open(G); };
     for (int I = 0; I < kGripCount && !Usable(Grip); ++I) { Grip = kGripOrder[I]; }
+    // Pegangan yang sama tidak kunjung tercapai, misalnya karena sisinya terlalu dekat ke tepi titian: ambil yang terdekat saja.
+    if (LostTime > 25.0)
+    {
+        double Least = 1e9;
+        for (int G = 0; G < kGripCount; ++G)
+        {
+            const double Dist = (H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())) - P->Pos).Length2D();
+            if (Usable(G) && Dist < Least) { Least = Dist; Grip = G; }
+        }
+    }
     if (!Usable(Grip)) { return Out; }
 
     const Vec3 L = HouseCarryingSystem::GripLocal(Grip, H.GetTuning());
     const Vec3 Target = H.WorldPoint(L);
     const Vec3 Way = WalkAround(M, P->Pos, L);
-    const Vec3 D{Way.X - P->Pos.X, Way.Y - P->Pos.Y, 0.0};
+    Vec3 D = ClampLength({Way.X - P->Pos.X, Way.Y - P->Pos.Y, 0.0}, 1.0);
+    // Di titian, langkahnya ditarik masuk supaya tidak menginjak tepi saat menyusuri rumah yang letaknya miring.
+    const LevelMap& Map = M.GetLevel();
+    if (const double Half = Map.DeckHalf(P->Pos.X + 0.5 * D.X); Half > 0.0)
+    {
+        const double Mid = Map.DeckMid(P->Pos.X + 0.5 * D.X), Edge = Half - 0.3;
+        D.Y = (Clamp(P->Pos.Y + 0.5 * D.Y, Mid - Edge, Mid + Edge) - P->Pos.Y) * 2.0;
+    }
     Out.Input.Move = ClampLength(D, 1.0);
     if ((Target - P->Pos).Length2D() < 1.4) { Out.Grab = Grip; }
     Out.Input.bInteract = M.GetPhase() == MatchPhase::Broken;
@@ -318,9 +345,9 @@ BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
         const double Into = -Dot(Go, Away);
         if (Into > 0.0) { Go += Away * (Into * Clamp(1.1 - Gap, 0.0, 1.0)); }
     }
-    if (M.GetSection() == Section::Bridge)
+    if (const double Half = M.GetLevel().DeckHalf(S.Pos.X); Half > 0.0)
     {
-        const double Off = S.Pos.Y - M.GetLevel().PathY(S.Pos.X), Over = std::fabs(Off) - 0.45, Out1 = Off > 0.0 ? 1.0 : -1.0;
+        const double Off = S.Pos.Y - M.GetLevel().DeckMid(S.Pos.X), Over = std::fabs(Off) - (0.5 * Half - 1.25), Out1 = Off > 0.0 ? 1.0 : -1.0;
         if (Over > 0.0) { Go.Y = Out1 * std::min(Go.Y * Out1, 0.0) - Out1 * std::min(0.35, Over * 0.8); }
     }
 
@@ -343,7 +370,7 @@ BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
     }
 
     const Carrier& Self = H.GetCarriers()[static_cast<size_t>(Grip)];
-    Out.Input.bBrace = L.Want.bBrace || S.Balance == BalanceState::Critical || Self.SlipMeter > Lerp(0.95, 0.45, Skill);
+    Out.Input.bBrace = L.Want.bBrace || S.Balance == BalanceState::Critical || Self.SlipMeter > Lerp(0.95, 0.45, Skill) || BoltNear(M, M.FindPlayer(Id)->Pos);
     Out.Input.Move = ClampLength(Go + Noise * std::min(1.0, Pace + 0.2), 1.0);
     Out.Input.Turn = Clamp(Spin / T.TurnRate, -1.0, 1.0);
 
@@ -394,7 +421,7 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     // Kecepatan rumah yang diinginkan, lalu ubah ke gerakan titik pegangan bot ini.
     const double Ahead = Clamp(ToGoal, -2.0, 3.5);
     const double TX = S.Pos.X + Ahead;
-    Vec3 Dir{Ahead, (ToGoal > 3.5 ? M.GetLevel().PathY(TX) : Goal.Y) - S.Pos.Y, 0.0};
+    Vec3 Dir{Ahead, (ToGoal > 3.5 ? M.GetLevel().DeckMid(TX) : Goal.Y) - S.Pos.Y, 0.0};
     double Pace = ToGoal > 3.5 ? 1.0 : Clamp(Dir.Length2D() / 1.5, 0.15, 1.0);
 
     // Hindari rintangan sementara (gerobak) dengan bergeser ke sisi berlawanan.
@@ -411,14 +438,20 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
         if (DX > -4.5 && DX < 8.0) { Dir.Y += W.Offset > 0 ? -1.4 : 1.4; }
     }
     const TerrainSample Here = M.GetLevel().Sample(S.Pos.X, S.Pos.Y);
-    if (Here.Type == Surface::Mud) { Dir.Y -= 0.6 * Here.Current.Y; } // lawan lumpur yang meluncur
+    Dir.Y -= 0.6 * Here.Current.Y; // lawan lumpur, arus, dan ombak
+    // Menepi dari jalur batu begitu diperingatkan, dan dari tanda jatuhnya kelapa.
+    const ActiveEvent& Now = M.GetDirector().Current();
+    const Obstacle* Stone = M.GetCart();
+    if (Now.Type == EventType::Boulder && (!Now.bStarted || (Stone && std::fabs(Stone->Base.X - S.Pos.X) < 30.0))) { Dir.Y -= 1.5 * Now.Side; Pace = std::min(Pace, 0.8); }
+    const Hazard& F = M.GetHazard();
+    if (F.IsActive() && F.Kind == HazardKind::Coconut && std::fabs(F.Pos.X - S.Pos.X) < 5.0) { Dir.Y += F.Pos.Y > S.Pos.Y ? -2.5 : 2.5; }
     for (int I = 0; I < M.GetLevel().NumHerd(); ++I)
     {
         const double DX = M.GetLevel().HerdAt(I).Base.X - S.Pos.X;
         if (M.GetLevel().GetHerdAway(I) <= 0.0 && DX > 0.0 && DX < MatchSim::kShooRange) { Out.bCallout = Rng.Unit() < 0.04; }
     }
     Dir *= 1.0 / std::max(0.05, Dir.Length2D());
-    if (M.GetSection() == Section::Bridge) { Pace = std::min(Pace, 0.72); }
+    if (M.GetLevel().DeckHalf(S.Pos.X) > 0.0) { Pace = std::min(Pace, 0.72); }
     if (S.Balance == BalanceState::Critical) { Pace *= 0.2; Out.Input.bBrace = true; }
     else if (S.Balance == BalanceState::Unsteady) { Pace *= 0.6; }
     // Rumah yang mulai oleng ditenangkan dulu dengan melambat.
@@ -428,7 +461,8 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     const Carrier& Self = H.GetCarriers()[H.GripOf(Id)];
     if (Self.SlipMeter > Lerp(0.95, 0.45, Skill)) { Out.Input.bBrace = true; Pace *= 0.6; }
     const EventType E = M.GetDirector().Current().Type;
-    if (E == EventType::Chicken || E == EventType::Ducks || E == EventType::Gust) { Out.Input.bBrace = true; }
+    if (E == EventType::Chicken || E == EventType::Ducks || E == EventType::Gust || BoltNear(M, M.FindPlayer(Id)->Pos)) { Out.Input.bBrace = true; }
+    if (std::fabs(M.GetWind()) > 420.0) { Out.Input.bBrace = true; } // tahan embusan yang paling kencang
 
     const double YawGoal = ToGoal > 3.5 ? M.GetLevel().PathYaw(S.Pos.X + 1.0) : 0.0;
     const double Spin = Clamp(WrapAngle(YawGoal - S.Rot.Yaw()) * 0.8, -0.35, 0.35);

@@ -233,8 +233,8 @@ void APRAmbience::Tick(float DeltaTime)
 void APRAmbience::UpdateLight(const APRGameState& State, float DeltaTime)
 {
     const PRSim::Weather Weather = State.GetView().Sky;
-    const float WantCloud = Weather == PRSim::Weather::Clear ? 0.0f : Weather == PRSim::Weather::Cloudy ? 0.55f : Weather == PRSim::Weather::LightRain ? 0.75f : 1.0f;
-    const float WantRain = Weather == PRSim::Weather::LightRain ? 0.45f : Weather == PRSim::Weather::HeavyRain ? 1.0f : 0.0f;
+    const PRSim::WeatherDef& Look = PRSim::GetWeatherDef(Weather);
+    const float WantCloud = static_cast<float>(Look.Cloud), WantRain = static_cast<float>(Look.Rain);
     Cloud = FMath::FInterpTo(Cloud, WantCloud, DeltaTime, 0.6f);
     RainAmount = FMath::FInterpTo(RainAmount, WantRain, DeltaTime, 0.8f);
     Sun->SetIntensity(FMath::Lerp(9.0f, 1.6f, Cloud));

@@ -4,6 +4,9 @@ namespace PRSim
 {
 namespace
 {
+constexpr double kFallSpeed = 9.0; // m/s, supaya yang terperosok ke jurang terlihat jatuh
+constexpr double kBoulderRadius = 0.65, kBoulderSpeed = 5.0, kLane = 2.7;
+
 CarryTuning TuneFor(const MatchConfig& C)
 {
     CarryTuning T = C.Carry;
@@ -12,7 +15,12 @@ CarryTuning TuneFor(const MatchConfig& C)
 }
 }
 
-MatchSim::MatchSim(const MatchConfig& InConfig) : Config(InConfig), Level(InConfig.Level), House(TuneFor(InConfig)), Director(InConfig.Seed)
+// Balap Waktu selalu memakai cuaca khas levelnya, supaya semua rekor dibandingkan dengan adil.
+MatchSim::MatchSim(const MatchConfig& InConfig)
+    : Config(InConfig), Level(InConfig.Level), House(TuneFor(InConfig)), Director(InConfig.Seed),
+      Skies(InConfig.Seed, Level.Def().Sky, InConfig.Difficulty, InConfig.Mode == MatchMode::TimeAttack ? -1 : InConfig.Sky,
+            InConfig.bEvents && InConfig.Mode != MatchMode::TimeAttack),
+      Luck(InConfig.Seed * 53 + 11)
 {
     Level.SetWetness(Level.Def().BaseWetness);
     House.Reset(Config.StartX, Level.PathY(Config.StartX), Level.PathYaw(Config.StartX), Level);
@@ -31,12 +39,7 @@ const Obstacle* MatchSim::GetCart() const
 {
     return RoadBlockIndex >= 0 && Level.GetObstacles()[RoadBlockIndex].Height > 0.0 ? &Level.GetObstacles()[RoadBlockIndex] : nullptr;
 }
-Weather MatchSim::GetWeather() const
-{
-    if (RainTime > 0.0) { return bHeavyRain ? Weather::HeavyRain : Weather::LightRain; }
-    // Mendung selalu mendahului dan mengikuti hujan, jadi langit ikut memberi peringatan.
-    return (Director.Current().Type == EventType::SuddenRain || Level.GetWetness() > Level.Def().BaseWetness + 0.05 || Level.Def().bOvercast) ? Weather::Cloudy : Weather::Clear;
-}
+double MatchSim::GetWind() const { return Clamp(Skies.WindForce() + Level.WindAt(House.GetState().Pos.X), -650.0, 650.0); }
 double MatchSim::DistanceToGoal() const { return (House.GetState().Pos - Level.GoalPosition()).Length2D(); }
 
 void MatchSim::RefreshMass()
@@ -134,13 +137,13 @@ void MatchSim::SetPhase(MatchPhase P)
     Push(CueType::PhaseChanged, static_cast<int>(P));
 }
 
-void MatchSim::KnockDown(MatchPlayer& P, double Seconds, CueType Why)
+void MatchSim::KnockDown(MatchPlayer& P, double Seconds, CueType Why, StruckBy By)
 {
     House.Detach(P.Id);
     P.Mode = PlayerMode::Down;
     P.DownTime = Seconds;
-    ++(Why == CueType::PlayerSwept ? Stats.Swept : Stats.Slips)[static_cast<size_t>(P.Id)];
-    Push(Why, P.Id, 0, Seconds, P.Pos);
+    if (Why != CueType::PlayerStruck) { ++(Why == CueType::PlayerSwept ? Stats.Swept : Stats.Slips)[static_cast<size_t>(P.Id)]; }
+    Push(Why, P.Id, static_cast<int>(By), Seconds, P.Pos);
 }
 
 void MatchSim::StepPlayers(double Dt)
@@ -164,12 +167,13 @@ void MatchSim::StepPlayers(double Dt)
                 P.Pos += P.Input.Move * (4.2 * G.SpeedScale * Dt);
             }
             const TerrainSample G = Level.Sample(P.Pos.X, P.Pos.Y);
-            P.Pos.Z = G.Height;
+            P.Pos.Z = std::max(G.Height, P.Pos.Z - kFallSpeed * Dt);
             if (G.WaterDepth > 1.0) { KnockDown(P, 2.6, CueType::PlayerSwept); }
         }
         else if (P.Mode == PlayerMode::Down)
         {
             P.DownTime -= Dt;
+            P.Pos.Z = std::max(Level.Sample(P.Pos.X, P.Pos.Y).Height, P.Pos.Z - kFallSpeed * Dt);
             if (P.DownTime > 0.0) { continue; }
             P.Mode = PlayerMode::Free;
             // Pemain yang hanyut muncul lagi di jalur tepat di belakang rumah.
@@ -245,18 +249,100 @@ void MatchSim::StepEvents(double Dt)
 
     Push(CueType::EventStarted, Type, 0, E.Side);
     const HouseState& H = House.GetState();
-    if (E.Type == EventType::SuddenRain) { RainTime = E.Remaining; bHeavyRain = E.Side > 0.0; }
-    else if (E.Type == EventType::PostSnag) { House.SnagPost(E.Side < 0 ? 0 : 3); }
-    else if (E.Type == EventType::RoadBlock)
+    if (E.Type == EventType::PostSnag) { House.SnagPost(E.Side < 0 ? 0 : 3); }
+    else if (E.Type == EventType::RoadBlock || E.Type == EventType::Boulder)
     {
-        // Gerobak menepi di salah satu sisi jauh di depan; masih menyisakan jalur selebar rumah.
-        const double X = std::min(H.Pos.X + 11.0, Level.SectionStart(Section::Goal) - 1.0);
-        const double Y = Level.PathY(X) + E.Side * 2.6;
-        const Obstacle O{{X, Y, Level.Sample(X, Y).Height}, 0.6, 1.4, ObstacleKind::Cart};
+        // Gerobak menepi di salah satu sisi jauh di depan; masih menyisakan jalur selebar rumah. Batu datang dari sisi atas lereng.
+        const bool bStone = E.Type == EventType::Boulder;
+        const double X = bStone ? H.Pos.X + (Level.Grade(H.Pos.X) >= 0.0 ? 27.0 : -20.0) : std::min(H.Pos.X + 11.0, Level.SectionStart(Section::Goal) - 1.0);
+        const double Y = Level.PathY(X) + E.Side * (bStone ? kLane : 2.6);
+        const Obstacle O{{X, Y, Level.Sample(X, Y).Height}, bStone ? kBoulderRadius : 0.6, 1.4, bStone ? ObstacleKind::Rock : ObstacleKind::Cart};
         if (RoadBlockIndex < 0) { RoadBlockIndex = static_cast<int>(Level.GetObstacles().size()); Level.GetObstaclesMutable().push_back(O); }
         else { Level.GetObstaclesMutable()[RoadBlockIndex] = O; }
     }
+    else if (E.Type == EventType::Coconut) { NextHazard = 0.0; }
     else if (E.Type == EventType::BridgeSway) { SwayAmp = std::max(SwayAmp, DegToRad(4.0)); }
+}
+
+void MatchSim::StepWeather(double Dt)
+{
+    const Weather Before = Skies.Coming();
+    if (Skies.Step(Dt, Phase == MatchPhase::Carrying)) { Push(CueType::WeatherTurned, static_cast<int>(Skies.Now())); }
+    if (Skies.Coming() != Before) { Push(CueType::WeatherComing, static_cast<int>(Skies.Coming()), 0, WeatherSystem::kForecast); }
+
+    const WeatherDef& W = GetWeatherDef(Skies.Now());
+    const double Base = Level.Def().BaseWetness * (W.Drying > 2.0 ? 0.7 : 1.0), Wet = Level.GetWetness();
+    const bool bSoaking = Skies.Rain() > 0.1 && Wet < std::max(W.MaxWetness, Base);
+    Level.SetWetness(std::max(Base, Wet + (bSoaking ? 0.14 * Skies.Rain() : -0.015 * W.Drying) * Dt));
+    House.SetEffort(W.Drain, W.Regen);
+    if (W.bLightning && Phase == MatchPhase::Carrying) { Stats.StormTime += Dt; }
+}
+
+void MatchSim::Aim(HazardKind Kind, double Warning, double Ahead, double Spread)
+{
+    const HouseState& H = House.GetState();
+    const double X = Clamp(H.Pos.X + Ahead, 0.0, Level.GoalX() - 6.0), Y = Level.PathY(X) + (Luck.Unit() < 0.5 ? -1.0 : 1.0) * Spread;
+    Falling = {Kind, {X, Y, Level.Sample(X, Y).Height}, Warning};
+    Push(CueType::HazardAimed, static_cast<int>(Kind), 0, Warning, Falling.Pos);
+}
+
+// Petir selama badai, dan kelapa selama kejadiannya. Yang memasang kuda-kuda atau menjauh dari tandanya tidak apa-apa.
+void MatchSim::StepHazard(double Dt)
+{
+    const bool bCoconuts = Director.Current().Type == EventType::Coconut && Director.Current().bStarted;
+    if (!Falling.IsActive())
+    {
+        if (Phase != MatchPhase::Carrying || Grace > 0.0 || (!bCoconuts && !GetWeatherDef(Skies.Now()).bLightning)) { return; }
+        NextHazard -= Dt;
+        if (NextHazard > 0.0) { return; }
+        const double Pace = std::max(0.0, House.GetState().Vel.X);
+        if (bCoconuts) { NextHazard = 0.5; Aim(HazardKind::Coconut, kCoconutWarning, Pace * kCoconutWarning + Luck.Range(-3.5, 5.5), Luck.Range(1.7, 3.6)); }
+        else { NextHazard = Lerp(15.0, 7.0, Config.Difficulty) + Luck.Range(0.0, 4.0); Aim(HazardKind::Lightning, kBoltWarning, Pace * kBoltWarning + Luck.Range(-1.0, 6.0), Luck.Range(3.0, 6.0)); }
+        return;
+    }
+    Falling.Left -= Dt;
+    if (Falling.Left > 0.0) { return; }
+    Falling.Left = 0.0;
+    const bool bBolt = Falling.Kind == HazardKind::Lightning;
+    const double Radius = bBolt ? kBoltRadius : kCoconutRadius;
+    int Hit = 0;
+    for (MatchPlayer& P : Players)
+    {
+        if (!P.IsActive() || P.Mode == PlayerMode::Down || P.Mode == PlayerMode::Inside || (P.Pos - Falling.Pos).Length2D() > Radius) { continue; }
+        if (P.Input.bBrace && bBolt) { continue; }
+        ++Hit;
+        KnockDown(P, bBolt ? 1.6 : 1.2, CueType::PlayerStruck, bBolt ? StruckBy::Lightning : StruckBy::Coconut);
+    }
+    const double Near = (House.GetState().Pos - Falling.Pos).Length2D();
+    if (Near < Radius + 3.0 && House.GetState().Balance != BalanceState::Resting) { House.AddSway((bBolt ? 0.30 : 0.12) * (1.0 - 0.7 * House.BracedShare())); }
+    if (bBolt) { Interior.Startle(Near < 9.0 ? 12.0 : 5.0); }
+    Push(CueType::HazardLanded, static_cast<int>(Falling.Kind), Hit, 1.0, Falling.Pos);
+}
+
+// Batu menggelinding lurus di satu sisi jalan. Rumah yang sudah menepi ke sisi lain dilewatinya.
+void MatchSim::StepBoulder(double Dt)
+{
+    const ActiveEvent& E = Director.Current();
+    if (E.Type != EventType::Boulder || !E.bStarted || RoadBlockIndex < 0) { return; }
+    Obstacle& O = Level.GetObstaclesMutable()[static_cast<size_t>(RoadBlockIndex)];
+    if (O.Height <= 0.0) { return; }
+    const HouseState& H = House.GetState();
+    O.Base.X += (Level.Grade(H.Pos.X) >= 0.0 ? -kBoulderSpeed : kBoulderSpeed) * Dt;
+    O.Base.Y = Level.PathY(O.Base.X) + E.Side * kLane;
+    O.Base.Z = Level.Sample(O.Base.X, O.Base.Y).Height;
+    for (MatchPlayer& P : Players)
+    {
+        if (P.IsActive() && (P.Mode == PlayerMode::Free || P.Mode == PlayerMode::Carrying) && (P.Pos - O.Base).Length2D() < O.Radius + 0.25) { KnockDown(P, 1.6, CueType::PlayerStruck, StruckBy::Boulder); }
+    }
+    const Vec3 Half = House.GetTuning().HalfExtents, Rel = Quat::FromYaw(H.Rot.Yaw()).Unrotate({O.Base.X - H.Pos.X, O.Base.Y - H.Pos.Y, 0.0});
+    const Vec3 Gap{std::max(0.0, std::fabs(Rel.X) - Half.X), std::max(0.0, std::fabs(Rel.Y) - Half.Y), 0.0};
+    if (Gap.Length2D() < O.Radius + 0.05)
+    {
+        House.AddSway(0.55);
+        if (H.Ruin <= 0.0) { House.Repair(-8.0); }
+        Push(CueType::BoulderHit, 0, 0, 1.0, O.Base);
+        O.Height = -100.0; // pecah
+    }
 }
 
 void MatchSim::StepWorld(double Dt)
@@ -264,15 +350,14 @@ void MatchSim::StepWorld(double Dt)
     const HouseState& H = House.GetState();
     const ActiveEvent& E = Director.Current();
 
-    RainTime = std::max(0.0, RainTime - Dt);
-    const double Wet = Level.GetWetness();
-    Level.SetWetness(std::max(Level.Def().BaseWetness, Wet + (RainTime > 0.0 ? (bHeavyRain ? 0.14 : 0.07) : -0.015) * Dt));
+    // Rakit dan ombak mengikuti Tick, jadi klien bisa menghitungnya sendiri dari snapshot.
+    Level.SetClock(Tick / 60.0);
 
-    // Jembatan berayun karena kejadian, atau karena tim berjalan terlalu cepat di atasnya.
-    if (GetSection() == Section::Bridge)
+    // Jembatan berayun karena kejadian, angin, atau karena tim berjalan terlalu cepat di atasnya.
+    if (GetSection() == Section::Bridge || GetSection() == Section::Narrow)
     {
-        const double Rush = std::max(0.0, H.Vel.Length2D() - 1.15);
-        SwayAmp = Clamp(SwayAmp + (Rush * 0.05 - 0.012) * Dt, 0.0, DegToRad(5.0));
+        const double Rush = std::max(0.0, H.Vel.Length2D() - 1.15), Gale = std::fabs(Skies.WindForce()) / 460.0;
+        SwayAmp = Clamp(SwayAmp + (Rush * 0.05 + 0.016 * Gale - 0.012) * Dt, 0.0, DegToRad(5.0));
     }
     else { SwayAmp = std::max(0.0, SwayAmp - 0.05 * Dt); }
     if (E.Type == EventType::BridgeSway && E.bStarted) { SwayAmp = std::max(SwayAmp, DegToRad(3.5)); }
@@ -284,10 +369,17 @@ void MatchSim::StepWorld(double Dt)
     {
         if (!C.IsActive()) { continue; }
         const TerrainSample G = Level.Sample(C.Foot.X, C.Foot.Y);
-        // Kuda-kuda menahan lumpur yang meluncur, tetapi tidak menahan arus air.
-        Force += G.Current * (G.Type == Surface::Mud && C.Input.bBrace ? 0.3 * 110.0 : 110.0);
+        // Kuda-kuda menahan lumpur yang meluncur dan tarikan lereng, tetapi tidak menahan arus sungai.
+        Force += G.Current * (110.0 * (C.Input.bBrace ? 1.0 - G.Hold : 1.0));
     }
     if (E.Type == EventType::Gust && E.bStarted) { Force.Y += E.Side * 520.0 * std::sin(kPi * Clamp(E.Remaining / 4.0, 0.0, 1.0)); }
+    // Angin menahan dinding rumah: mendorong ke samping dan membuatnya oleng, kecuali tim memasang kuda-kuda.
+    if (H.Balance != BalanceState::Resting)
+    {
+        const double Wind = GetWind() * (1.0 - 0.6 * House.BracedShare());
+        Force.Y += Wind;
+        House.AddSway(0.045 * std::max(0.0, std::fabs(Wind) - 150.0) / 300.0 * Dt);
+    }
     House.SetExternalForce(Force);
 
     const auto Critters = E.bStarted && (E.Type == EventType::Chicken || E.Type == EventType::Ducks);
@@ -427,9 +519,10 @@ void MatchSim::StepObjective(double Dt)
     }
 
     // Keluar jauh dari jalur atau tercebur: beri waktu untuk pulih sendiri sebelum dikembalikan ke checkpoint.
-    const double Off = std::fabs(H.Pos.Y - Level.PathY(H.Pos.X));
-    const bool bLost = Off > 9.0 || H.Pos.X < -4.0 || H.Pos.X > Level.GoalX() + 9.0 || (GetSection() == Section::Bridge && Off > 2.2 && H.Pos.Z < 1.3);
-    StuckTime = bLost ? StuckTime + Dt : 0.0;
+    const double Deck = Level.DeckHalf(H.Pos.X), Below = H.Pos.Z - Level.Elevation(H.Pos.X);
+    const double Off = std::fabs(H.Pos.Y - (Deck > 0.0 ? Level.DeckMid(H.Pos.X) : Level.PathY(H.Pos.X)));
+    const bool bLost = Off > 9.0 || H.Pos.X < -4.0 || H.Pos.X > Level.GoalX() + 9.0 || (Deck > 0.0 && Off > 0.65 * Deck && Below < 1.3);
+    StuckTime = bLost ? StuckTime + (Below < -1.5 ? 3.0 : 1.0) * Dt : 0.0; // dari jurang lebih cepat dijemput
     // Pengawas kemajuan: tim yang terus mendorong tanpa hasil juga ditolong. Istirahat tidak dihitung.
     bool bPushing = false;
     for (const Carrier& C : House.GetCarriers()) { bPushing |= C.IsActive() && C.Input.Move.Length2D() > 0.5; }
@@ -462,7 +555,10 @@ void MatchSim::Step(double Dt)
     StepPlayers(Dt);
     StepCallout(Dt);
     StepEvents(Dt);
+    StepWeather(Dt);
     StepWorld(Dt);
+    StepHazard(Dt);
+    StepBoulder(Dt);
     StepRoots(Dt);
     StepHerd(Dt);
     House.SetCargo(Interior.BuildCargo(House.GetTuning().FloorZ));

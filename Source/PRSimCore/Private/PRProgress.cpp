@@ -97,6 +97,7 @@ TripReport MakeReport(const MatchSim& Match, int Slot, int Tier, int People, int
     R.Guard = Me && Me->Role == PlayerRole::Guard;
     if (Me) { R.Slips = S.Slips[static_cast<size_t>(Slot)]; R.Swept = S.Swept[static_cast<size_t>(Slot)]; }
     R.People = People;
+    R.Storm = static_cast<int>(S.StormTime);
     return R;
 }
 
@@ -199,6 +200,8 @@ Reward Collect(Progress& P, const TripReport& T, int Today)
     Give(Badge::Buffalo, T.Herd >= 1);
     Give(Badge::SevenDays, P.Dailies >= 7);
     Give(Badge::AllLevels, P.Levels == Bits(kLevelCount));
+    Give(Badge::StormRider, T.Storm >= 30);
+    Give(Badge::SteadyHands, T.Level >= static_cast<int>(LevelId::Sungai) && T.Collapses == 0);
     return R;
 }
 } // namespace PRSim

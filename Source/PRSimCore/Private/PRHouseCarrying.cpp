@@ -223,7 +223,7 @@ void HouseCarryingSystem::ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3
 
         const double Ratio = Lift / Tuning.MaxLiftForce;
         const double Before = C.Stamina;
-        C.Stamina += (Ratio > 0.25 ? -Tuning.StaminaDrain * std::pow(Ratio, 1.6) * (1.0 + Tuning.HighLiftDrain * std::max(0.0, C.LiftSmoothed)) : Tuning.StaminaRegen * (1.0 - Ratio)) * Dt;
+        C.Stamina += (Ratio > 0.25 ? -Tuning.StaminaDrain * DrainScale * std::pow(Ratio, 1.6) * (1.0 + Tuning.HighLiftDrain * std::max(0.0, C.LiftSmoothed)) : Tuning.StaminaRegen * RegenScale * (1.0 - Ratio)) * Dt;
         C.Stamina = Clamp(C.Stamina, 0.0, 1.0);
         if (Before > 0.0 && C.Stamina <= 0.0) { C.Event = CarrierEvent::Exhausted; }
     }
@@ -359,15 +359,21 @@ void HouseCarryingSystem::Substep(double Dt, const ITerrain& Terrain, const std:
     }
 }
 
-void HouseCarryingSystem::UpdateSway(double Dt, const ITerrain& Terrain)
+double HouseCarryingSystem::BracedShare() const
 {
     int Holding = 0, Braced = 0;
+    for (const Carrier& C : Carriers) { if (C.IsActive()) { ++Holding; Braced += C.Input.bBrace ? 1 : 0; } }
+    return Holding > 0 ? static_cast<double>(Braced) / Holding : 0.0;
+}
+
+void HouseCarryingSystem::UpdateSway(double Dt, const ITerrain& Terrain)
+{
+    int Holding = 0;
     double Limit = 0.0;
     for (const Carrier& C : Carriers)
     {
         if (!C.IsActive()) { continue; }
         ++Holding;
-        Braced += C.Input.bBrace ? 1 : 0;
         Limit += Terrain.Sample(C.Foot.X, C.Foot.Y).SpeedScale;
     }
     SwayPhase += 2.0 * kPi / Tuning.SwayPeriod * Dt;
@@ -375,7 +381,7 @@ void HouseCarryingSystem::UpdateSway(double Dt, const ITerrain& Terrain)
     double Rate = 0.0;
     if (State.PostsOnGround >= 3 || Holding == 0) { Rate = -0.6; }
     else if (Pace > Tuning.SwayPace) { Rate = (Pace - Tuning.SwayPace) / (0.95 - Tuning.SwayPace) / Tuning.SwayBuild * Tuning.ToppleRate; }
-    else { Rate = -(0.35 + 0.65 * (1.0 - Pace / Tuning.SwayPace) + 0.8 * Braced / Holding) / Tuning.SwayCalm; }
+    else { Rate = -(0.35 + 0.65 * (1.0 - Pace / Tuning.SwayPace) + 0.8 * BracedShare()) / Tuning.SwayCalm; }
     State.Sway = Clamp(State.Sway + Rate * Dt, 0.0, 1.0);
 }
 

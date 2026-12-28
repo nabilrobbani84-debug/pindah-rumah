@@ -8,13 +8,14 @@ struct EventDef { const char* Key; double Telegraph; double Duration; double Wei
 constexpr unsigned Bit(Section S) { return 1u << static_cast<unsigned>(S); }
 const EventDef kEvents[kEventCount] = {
     {"Event.None", 0, 0, 0, 0},
-    {"Event.Chicken", 3.0, 6.0, 1.0, Bit(Section::RiceField) | Bit(Section::Village) | Bit(Section::Wallow)},
-    {"Event.Ducks", 3.0, 8.0, 0.8, Bit(Section::RiceField) | Bit(Section::River) | Bit(Section::Wallow)},
-    {"Event.SuddenRain", 5.0, 35.0, 0.7, Bit(Section::RiceField) | Bit(Section::Mud) | Bit(Section::Village) | Bit(Section::Slope) | Bit(Section::Pasture)},
-    {"Event.BridgeSway", 3.0, 9.0, 2.0, Bit(Section::Bridge)},
+    {"Event.Chicken", 3.0, 6.0, 1.0, Bit(Section::RiceField) | Bit(Section::Village) | Bit(Section::Wallow) | Bit(Section::Grove) | Bit(Section::Terrace)},
+    {"Event.Ducks", 3.0, 8.0, 0.8, Bit(Section::RiceField) | Bit(Section::Terrace) | Bit(Section::River) | Bit(Section::Wallow)},
+    {"Event.Boulder", 4.0, 9.0, 2.0, Bit(Section::Climb) | Bit(Section::Descent)},
+    {"Event.BridgeSway", 3.0, 9.0, 2.0, Bit(Section::Bridge) | Bit(Section::Narrow)},
     {"Event.PostSnag", 2.5, 25.0, 1.0, Bit(Section::Mud) | Bit(Section::River) | Bit(Section::Wallow)},
     {"Event.RoadBlock", 5.0, 20.0, 0.8, Bit(Section::Village)},
-    {"Event.Gust", 3.0, 4.0, 0.7, Bit(Section::RiceField) | Bit(Section::Bridge) | Bit(Section::River) | Bit(Section::Slope)},
+    {"Event.Gust", 3.0, 4.0, 0.7, Bit(Section::RiceField) | Bit(Section::Bridge) | Bit(Section::River) | Bit(Section::Slope) | Bit(Section::Raft) | Bit(Section::Ridge) | Bit(Section::Dunes)},
+    {"Event.Coconut", 3.0, 7.0, 1.6, Bit(Section::Beach) | Bit(Section::Dunes)},
 };
 }
 

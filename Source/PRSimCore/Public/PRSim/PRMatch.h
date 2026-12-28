@@ -9,18 +9,19 @@
 #include "PRSim/PRInterior.h"
 #include "PRSim/PRLevel.h"
 #include "PRSim/PRScore.h"
+#include "PRSim/PRWeather.h"
 
 namespace PRSim
 {
 enum class PlayerRole : unsigned char { Carrier, Guard };
 enum class PlayerMode : unsigned char { Free, Carrying, Inside, Down };
 enum class MatchPhase : unsigned char { Preparing, Carrying, Broken, Finished };
-enum class Weather : unsigned char { Clear, Cloudy, LightRain, HeavyRain };
 enum class CueType : unsigned char
 {
     PhaseChanged, SectionReached, EventWarning, EventStarted, EventEnded, HouseImpact, PlayerSlipped, PlayerSwept,
     CalloutStarted, CalloutSuccess, CalloutFailed, CheckpointReset, SnagReleased, Interior,
-    PostCaught, BuffaloUp, HouseCollapsed
+    PostCaught, BuffaloUp, HouseCollapsed,
+    WeatherComing, WeatherTurned, HazardAimed, HazardLanded, BoulderHit, PlayerStruck
 };
 
 // Kejadian sesaat untuk audio, VFX, dan UI. Keadaan yang harus bertahan ada di snapshot, bukan di sini.
@@ -55,12 +56,25 @@ struct MatchPlayer
     bool IsActive() const { return Id >= 0; }
 };
 
+// Bahaya yang jatuh dari atas. Tempatnya ditandai lebih dulu, jadi selalu bisa dihindari atau ditahan.
+enum class HazardKind : unsigned char { Lightning, Coconut };
+struct Hazard
+{
+    HazardKind Kind = HazardKind::Lightning;
+    Vec3 Pos;
+    double Left = 0.0; // s sampai jatuh; 0 berarti tidak ada
+    bool IsActive() const { return Left > 0.0; }
+};
+
+enum class StruckBy : unsigned char { Lightning, Coconut, Boulder };
+
 struct MatchConfig
 {
     std::uint64_t Seed = 1;
     LevelId Level = LevelId::Kampung;
     MatchMode Mode = MatchMode::Story;
     double Difficulty = 0.5;
+    int Sky = -1; // cuaca pilihan pemain untuk Cerita, atau -1 bila mengikuti alam
     double StartX = 6.0; // tes dapat mulai dari bagian tertentu
     bool bEvents = true;
     CarryTuning Carry;
@@ -72,6 +86,7 @@ public:
     static constexpr double kGrabReach = 1.7;
     static constexpr double kGoalRadius = 0.9;
     static constexpr double kShooRange = 11.0; // m, jangkauan teriakan ke kerbau
+    static constexpr double kBoltRadius = 4.5, kBoltWarning = 3.2, kCoconutRadius = 1.6, kCoconutWarning = 2.2;
 
     explicit MatchSim(const MatchConfig& InConfig = MatchConfig());
 
@@ -105,7 +120,10 @@ public:
     double GetCalloutTime() const { return CalloutWindow; }
     double GetRepair() const { return RepairProgress; }
     bool IsBoosted() const { return BoostTime > 0.0; }
-    Weather GetWeather() const;
+    Weather GetWeather() const { return Skies.Now(); }
+    Weather GetForecast() const { return Skies.Coming(); } // sama dengan GetWeather() bila tidak ada perubahan
+    double GetWind() const; // N dari samping, dari cuaca dan bagian jalannya
+    const Hazard& GetHazard() const { return Falling; }
     const Obstacle* GetCart() const; // gerobak penghalang jalan, nullptr bila tidak ada
     int NumPlayers() const;
     double DistanceToGoal() const;
@@ -119,8 +137,12 @@ private:
     void StepHerd(double Dt);
     void WakeBuffalo(int Index);
     void StepEvents(double Dt);
+    void StepWeather(double Dt);
+    void StepHazard(double Dt);
+    void StepBoulder(double Dt);
+    void Aim(HazardKind Kind, double Warning, double Ahead, double Spread);
     void StepObjective(double Dt);
-    void KnockDown(MatchPlayer& P, double Seconds, CueType Why);
+    void KnockDown(MatchPlayer& P, double Seconds, CueType Why, StruckBy By = StruckBy::Lightning);
     void ResetToCheckpoint();
     void Topple();
     void RefreshMass();
@@ -131,6 +153,10 @@ private:
     HouseCarryingSystem House;
     HouseInteriorSystem Interior;
     EventDirector Director;
+    WeatherSystem Skies;
+    Random Luck; // tempat petir dan kelapa jatuh
+    Hazard Falling;
+    double NextHazard = 7.0;
     std::array<MatchPlayer, kMaxPlayers> Players;
     std::vector<Cue> Cues;
     MatchStats Stats;
@@ -143,8 +169,6 @@ private:
     double CalloutWindow = 0.0;
     double CalloutCooldown = 0.0;
     double BoostTime = 0.0;
-    double RainTime = 0.0;
-    bool bHeavyRain = false;
     double SwayPhase = 0.0;
     double SwayAmp = 0.0;
     double RepairProgress = 0.0;

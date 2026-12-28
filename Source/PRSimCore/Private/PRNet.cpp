@@ -118,6 +118,12 @@ Snapshot CaptureSnapshot(const MatchSim& M)
     S.bEventStarted = M.GetDirector().Current().bStarted;
     S.EventSide = M.GetDirector().Current().Side < 0.0 ? -1.0 : 1.0;
     S.Sky = M.GetWeather();
+    S.Forecast = M.GetForecast();
+    S.Wind = M.GetWind();
+    S.Clock = S.Tick / 60.0;
+    S.Topple = H.Topple;
+    S.Sway = H.Sway;
+    S.Falling = M.GetHazard();
     if (const Obstacle* Cart = M.GetCart()) { S.CartX = Cart->Base.X; S.CartSide = Cart->Base.Y > M.GetLevel().PathY(Cart->Base.X) ? 1.0 : -1.0; }
     S.bCallout = M.GetCalloutTime() > 0.0;
     S.bBoost = M.IsBoosted();
@@ -176,7 +182,13 @@ std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S)
     for (size_t I = 0; I < GetLevelDef(S.Level).Herd.size(); ++I) { W.Ranged(S.Herd[I], 0, 1, 6); }
     W.Bits(static_cast<std::uint32_t>(S.Event), 4);
     W.Bits((S.bEventStarted ? 1u : 0u) | (S.EventSide > 0.0 ? 2u : 0u) | (S.bCallout ? 4u : 0u) | (S.bBoost ? 8u : 0u), 4);
-    W.Bits(static_cast<std::uint32_t>(S.Sky), 2);
+    W.Bits(static_cast<std::uint32_t>(S.Sky), 3);
+    W.Bits(static_cast<std::uint32_t>(S.Forecast), 3);
+    W.Ranged(S.Wind, -700, 700, 7);
+    W.Ranged(S.Topple, 0, 1, 6);
+    W.Ranged(S.Sway, 0, 1, 5);
+    W.Bits(S.Falling.IsActive() ? 1 : 0, 1);
+    if (S.Falling.IsActive()) { W.Bits(static_cast<std::uint32_t>(S.Falling.Kind), 1); WritePos(W, S.Falling.Pos); W.Ranged(S.Falling.Left, 0.01, 4, 6); }
     W.Bits(S.CartX > 0.0 ? 1 : 0, 1);
     if (S.CartX > 0.0) { W.Ranged(S.CartX, 0, 255, 12); W.Bits(S.CartSide > 0.0 ? 1 : 0, 1); }
     W.Bits(static_cast<std::uint32_t>(S.SnaggedPost + 1), 3);
@@ -248,7 +260,13 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     S.EventSide = (Flags & 2u) != 0 ? 1.0 : -1.0;
     S.bCallout = (Flags & 4u) != 0;
     S.bBoost = (Flags & 8u) != 0;
-    S.Sky = R.Enum<Weather>(2, 4);
+    S.Sky = R.Enum<Weather>(3, kWeatherCount);
+    S.Forecast = R.Enum<Weather>(3, kWeatherCount);
+    S.Wind = R.Ranged(-700, 700, 7);
+    S.Topple = R.Ranged(0, 1, 6);
+    S.Sway = R.Ranged(0, 1, 5);
+    S.Clock = S.Tick / 60.0;
+    if (R.Bits(1) != 0) { S.Falling.Kind = R.Enum<HazardKind>(1, 2); S.Falling.Pos = ReadPos(R); S.Falling.Left = R.Ranged(0.01, 4, 6); }
     if (R.Bits(1) != 0) { S.CartX = R.Ranged(0, 255, 12); S.CartSide = R.Bits(1) != 0 ? 1.0 : -1.0; }
     S.SnaggedPost = static_cast<int>(R.Bits(3)) - 1;
     if (S.SnaggedPost >= kPostCount) { return false; }
@@ -334,8 +352,20 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     for (int G = 0; G < kGripCount; ++G) { if (S.Grips[G].PlayerId >= 0) { ++(HouseCarryingSystem::GripLocal(G, CarryTuning()).X > 0.0 ? Front : Rear); } }
     if (Front + Rear >= 3 && Front == 0) { return "Tutorial.Front"; }
     if (Front + Rear >= 3 && Rear == 0) { return "Tutorial.Rear"; }
+    if (S.Falling.IsActive() && (S.Falling.Pos - P.Pos).Length2D() < 7.0) { return S.Falling.Kind == HazardKind::Lightning ? "Tutorial.Lightning" : "Tutorial.Coconut"; }
+    if (S.Topple > 0.3) { return "Tutorial.Topple"; }
+    if (S.Sway > 0.5) { return "Tutorial.Sway"; }
     if (S.Balance == BalanceState::Unsteady || S.Balance == BalanceState::Critical) { return "Tutorial.Balance"; }
     if (S.Where == Section::Bridge) { return "Tutorial.Bridge"; }
+    if (S.Where == Section::Grove) { return "Tutorial.Grove"; }
+    if (S.Where == Section::Narrow) { return "Tutorial.Narrow"; }
+    if (S.Where == Section::Raft) { return "Tutorial.Raft"; }
+    if (S.Where == Section::Climb) { return "Tutorial.Climb"; }
+    if (S.Where == Section::Terrace) { return "Tutorial.Terrace"; }
+    if (S.Where == Section::Descent) { return "Tutorial.Descent"; }
+    if (S.Where == Section::Ridge || S.Where == Section::Cape) { return "Tutorial.Wind"; }
+    if (S.Where == Section::Beach || S.Where == Section::Dunes) { return "Tutorial.Sand"; }
+    if (S.Where == Section::Tide) { return "Tutorial.Tide"; }
     if (S.Where == Section::River) { return "Tutorial.Callout"; }
     if (S.Where == Section::Wallow) { return "Tutorial.Wallow"; }
     if (S.Where == Section::Slope) { return "Tutorial.Slope"; }
@@ -369,6 +399,7 @@ bool InterpolationBuffer::Sample(double LocalTime, Snapshot& Out) const
         const double Ahead = std::min((Want - Buffer.back().Tick) / TickRate, 0.12);
         if (Ahead > 0.0) { ++ExtrapolationCount; }
         Out.Pos += Out.Vel * Ahead;
+        Out.Clock += Ahead;
         return true;
     }
     size_t I = 1;
@@ -383,6 +414,10 @@ bool InterpolationBuffer::Sample(double LocalTime, Snapshot& Out) const
     Out.Vel = LerpVec(A.Vel, B.Vel, T);
     Out.Rot = Nlerp(A.Rot, B.Rot, T);
     Out.BridgeRoll = Lerp(A.BridgeRoll, B.BridgeRoll, T);
+    Out.Clock = Lerp(A.Clock, B.Clock, T);
+    Out.Wind = Lerp(A.Wind, B.Wind, T);
+    Out.Topple = Lerp(A.Topple, B.Topple, T);
+    if (A.CartX > 0.0 && B.CartX > 0.0 && std::fabs(A.CartX - B.CartX) < 3.0) { Out.CartX = Lerp(A.CartX, B.CartX, T); }
     for (int K = 0; K < kMaxHerd; ++K) { Out.Herd[K] = Lerp(A.Herd[K], B.Herd[K], T); }
     Out.GuardPos = LerpVec(A.GuardPos, B.GuardPos, T);
     for (int K = 0; K < kItemCount; ++K)

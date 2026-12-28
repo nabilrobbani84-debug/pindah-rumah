@@ -28,7 +28,11 @@ struct Snapshot
     EventType Event = EventType::None;
     bool bEventStarted = false;
     double EventSide = 1.0;
-    Weather Sky = Weather::Clear;
+    Weather Sky = Weather::Clear, Forecast = Weather::Clear; // berbeda selama ramalan ditampilkan
+    double Wind = 0.0;  // N dari samping
+    double Clock = 0.0; // s; tidak dikirim, dihitung dari Tick supaya rakit dan ombak sama di semua layar
+    double Topple = 0.0, Sway = 0.0;
+    Hazard Falling;
     double CartX = 0.0; // 0 = tidak ada gerobak
     double CartSide = 1.0;
     bool bCallout = false; // jendela aba-aba sedang terbuka

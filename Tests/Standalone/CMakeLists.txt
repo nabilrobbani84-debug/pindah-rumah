@@ -38,7 +38,7 @@ foreach(Shard Quat_ Rumah_ Angkat_ Posisi_ Gerak_ Keseimbangan_ Batas_ Pemulihan
               Interior_ Nenek_ Level_ Director_ Skor_ Match_Bot Match_Tim Match_Pemain Match_Pemimpin Match_Peg Match_Per Match_Aba Match_Rumah Match_Tiga Match_Menyeret
               Net_ NetEmpat NetDelapan NetBuruk NetPutus Sesi_
               Tubuh_ Suara_ Tutorial_
-              Roboh_Ber Roboh_Me Roboh_Mi Roboh_D Roboh_T Lumpur_Bot Lumpur_Lereng Lumpur_Akar Lumpur_K Lumpur_S Balap_ Kemajuan_ Harian_)
+              Roboh_Ber Roboh_Me Roboh_Mi Roboh_D Roboh_T Cuaca_Sel Cuaca_P Cuaca_H Cuaca_T Cuaca_A Cuaca_Sem Cuaca_Sam Dunia_S Dunia_G Dunia_P Dunia_Ti Dunia_R Dunia_Ta Dunia_Y Dunia_O Dunia_B Dunia_M Lumpur_Bot Lumpur_Lereng Lumpur_Akar Lumpur_K Lumpur_S Balap_ Kemajuan_ Harian_)
   add_test(NAME ${Shard} COMMAND pr_tests ${Shard})
 endforeach()
 
