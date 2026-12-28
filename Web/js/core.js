@@ -7,8 +7,9 @@ export const Phase = { Preparing: 0, Carrying: 1, Broken: 2, Finished: 3 };
 export const Balance = ['Balance.Resting', 'Balance.Stable', 'Balance.Unsteady', 'Balance.Critical'];
 export const Sections = ['Start', 'RiceField', 'Mud', 'Bridge', 'River', 'Village', 'Goal', 'Wallow', 'Slope', 'Roots', 'Pasture'];
 export const Levels = ['Kampung', 'Lumpur']; // urutan mode Cerita
-export const Modes = ['Story', 'Race'];
-export const Medals = ['', 'Bronze', 'Silver', 'Gold'];
+// Kunci teks nama dan penjelasan tiap mode, dan nama medali menurut urutan MatchMode dan Medal di PRScore.h.
+export const Modes = [['Mode.Story', 'Mode.StoryNote'], ['Mode.Race', 'Mode.RaceNote']];
+export const Medals = ['', 'Medal.Bronze', 'Medal.Silver', 'Medal.Gold'];
 export const Cue = { PhaseChanged: 0, SectionReached: 1, EventWarning: 2, EventStarted: 3, EventEnded: 4, HouseImpact: 5, PlayerSlipped: 6, PlayerSwept: 7,
   CalloutStarted: 8, CalloutSuccess: 9, CalloutFailed: 10, CheckpointReset: 11, SnagReleased: 12, Interior: 13, PostCaught: 14, BuffaloUp: 15 };
 export const Inside = { ItemBump: 0, ItemFell: 1, ItemRecovered: 2, FireStarted: 3, FireOut: 4, GrandmaMood: 5, GrandmaFell: 6, GrandmaRescued: 7, GrandmaFainted: 8, GrandmaPraise: 9, GuardStunned: 10 };

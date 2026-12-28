@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pindah Rumah</title>
-<meta name="claude:search" content="Gim kooperatif fisika tentang memindahkan rumah panggung Bugis secara gotong royong, bisa dimainkan di browser. Pemain mengangkat dan mengarahkan rumah, atau menjaga nenek dan perabot di dalamnya, bersama teman yang membuka halaman yang sama atau bersama tim bot. Satu level: Kampung Halaman, dari sawah, lumpur, jembatan, sungai, sampai halaman baru. Gambar 3D cerah bergaya pedesaan, dengan kendali papan ketik, tetikus, atau layar sentuh; mirip gim pesta fisika seperti Moving Out atau Human Fall Flat.">
+<meta name="claude:search" content="Gim kooperatif fisika tentang memindahkan rumah panggung Bugis secara gotong royong, bisa dimainkan di browser. Pemain mengangkat dan mengarahkan rumah, atau menjaga nenek dan perabot di dalamnya, bersama teman yang membuka halaman yang sama atau bersama tim bot. Dua level: Kampung Halaman dengan sawah, jembatan, dan sungai, lalu Jalan Berlumpur dengan kubangan, lereng licin, akar beringin, dan kerbau. Ada mode Cerita dan Balap Waktu dengan rekor pribadi. Gambar 3D cerah bergaya pedesaan, dengan kendali papan ketik, tetikus, gamepad, atau layar sentuh; mirip gim pesta fisika seperti Moving Out atau Human Fall Flat.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +24,7 @@ body { font: 500 15px/1.45 'Plus Jakarta Sans', system-ui, sans-serif; color: va
 button, input { font: inherit; color: inherit; } button:disabled { cursor: not-allowed; opacity: .55; }
 input[type=text] { -webkit-user-select: text; user-select: text; min-height: 44px; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-size: 16px; }
 button { cursor: pointer; border: 0; }
-:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+:focus-visible, .pad :focus { outline: 3px solid var(--gold); outline-offset: 2px; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 h1, h2 { font-family: 'Bowlby One', 'Plus Jakarta Sans', sans-serif; font-weight: 400; letter-spacing: .005em; }
 
@@ -47,7 +47,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font
 .option input:hover + .face { background: #245347; }
 .option input:checked + .face { background: var(--text); color: var(--ink); box-shadow: none; }
 .option input:checked + .face small { color: #3c574d; }
-.option input:focus-visible + .face { outline: 3px solid var(--gold); outline-offset: 2px; }
+.option input:focus-visible + .face, .pad .option input:focus + .face { outline: 3px solid var(--gold); outline-offset: 2px; }
 .option input:disabled { cursor: not-allowed; } .option input:disabled + .face { opacity: .45; }
 .option .face.person { padding: 7px 4px 6px; font-size: 13px; gap: 5px; }
 .cloth { width: 30px; height: 15px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
@@ -74,6 +74,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font
 #hud { position: fixed; inset: 0; pointer-events: none; font-size: calc(15px * var(--hud)); }
 .chip { background: rgba(11,32,27,.8); border-radius: 10px; }
 #journey { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 150px)); padding: 10px 16px 9px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; } #objective { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+#pace { font-size: .87em; color: var(--soft); }
 #track { position: relative; height: 6px; border-radius: 3px; background: var(--line); margin: 7px 4px 8px; }
 #track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--gold); }
 #track b { position: absolute; top: -2px; width: 2px; height: 10px; margin-left: -1px; background: var(--ink); }
@@ -108,6 +109,8 @@ dialog[open] { display: flex; flex-direction: column; } dialog::before { content
 .stack { display: grid; gap: 8px; } .row { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; min-height: 40px; } .row input[type=range] { width: 150px; accent-color: var(--gold); height: 28px; } .row input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--gold); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; } .keys div { min-width: 5.4em; } .keys .pair { display: flex; gap: 5px; }
 #stars { display: flex; gap: 6px; } #stars svg { width: 42px; height: 42px; fill: var(--raised); stroke: var(--line); stroke-width: 1.2; } #stars svg.on { fill: var(--gold); stroke: #a8720b; }
+#medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .medal { display: grid; justify-items: center; gap: 2px; padding: 11px 6px 9px; border-radius: 10px; background: var(--ink); opacity: .5; font-variant-numeric: tabular-nums; } .medal.on { opacity: 1; background: var(--raised); } .medal i { width: 38px; height: 38px; margin-bottom: 4px; border-radius: 50%; border: 5px solid rgba(0,0,0,.24); background: var(--metal); } .medal span { color: var(--soft); font-size: 13px; }
+.bronze { --metal: #c7793f; } .silver { --metal: #c9d3d4; } .gold { --metal: #f7bd3e; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } td { padding: 6px 0; border-top: 1px solid var(--line); } td:last-child { text-align: right; font-weight: 700; } tr.total td { font-weight: 800; font-size: 18px; border-top: 2px solid var(--gold); } tr:first-child td { border-top: 0; }
 
 @media (max-height: 800px) { h1 { font-size: 40px; } h1 br { display: none; } }
@@ -134,12 +137,14 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
   <div class="scroll">
     <header><h1>Pindah<br> Rumah</h1><p class="tagline" data-t="Game.Tagline"></p></header>
     <section id="party" hidden aria-live="polite"><h2 id="party-title"></h2><ul id="members"></ul><p class="note" id="party-note"></p></section>
+    <fieldset><legend data-t="Web.Mode"></legend><div class="options two" id="modes"></div></fieldset>
+    <fieldset><legend data-t="Web.Level"></legend><div class="options two" id="levels"></div></fieldset>
     <fieldset><legend data-t="Web.Role"></legend><div class="options two">
       <label class="option"><input type="radio" name="role" value="carrier"><span class="face"><span data-t="Role.Carrier"></span><small data-t="Web.CarrierNote"></small></span></label>
       <label class="option"><input type="radio" name="role" value="guard"><span class="face"><span data-t="Role.Guard"></span><small data-t="Web.GuardNote"></small></span></label>
     </div></fieldset>
     <fieldset><legend data-t="Lobby.Character"></legend><div class="options four" id="characters"></div></fieldset>
-    <fieldset><legend data-t="Lobby.Tier"></legend><div class="options three" id="tiers"></div><p class="note" id="tier-note"></p></fieldset>
+    <fieldset id="tiers-box"><legend data-t="Lobby.Tier"></legend><div class="options three" id="tiers"></div><p class="note" id="tier-note"></p></fieldset>
     <fieldset id="teams-box"><legend><span data-t="Web.Team"></span><small id="team-note"></small></legend><div class="options five" id="teams"></div></fieldset>
     <p class="note" data-t="Web.Prototype"></p>
     <!-- Tombol bagikan dan komentar milik claude.ai; tidak tampil bila halaman dibuka di tempat lain. -->
@@ -151,7 +156,7 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 <div id="hud" hidden>
   <div id="danger" aria-hidden="true"></div>
   <div id="tags"></div>
-  <div id="journey" class="chip"><div id="objective"></div><div id="track"><i></i><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 25 11H1Z" fill="#f7bd3e" stroke="#0d211d" stroke-width="1.5"/><path d="M4 11h18v7H4Z" fill="#f1f6ee" stroke="#0d211d" stroke-width="1.5"/><path d="M6 18v5M13 18v5M20 18v5" stroke="#0d211d" stroke-width="2.4"/></svg></div></div>
+  <div id="journey" class="chip"><div id="objective"></div><div id="pace" hidden></div><div id="track"><i></i><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 25 11H1Z" fill="#f7bd3e" stroke="#0d211d" stroke-width="1.5"/><path d="M4 11h18v7H4Z" fill="#f1f6ee" stroke="#0d211d" stroke-width="1.5"/><path d="M6 18v5M13 18v5M20 18v5" stroke="#0d211d" stroke-width="2.4"/></svg></div></div>
   <button id="gear" type="button" data-label="Menu.Pause"><svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M2 1h5v18H2zM11 1h5v18h-5z" fill="currentColor"/></svg></button>
   <div id="team" class="chip"></div>
   <div id="center" class="top"><div id="warning" role="alert" hidden></div><div id="notices" class="stack" style="justify-items:center" aria-live="polite"></div></div>
@@ -162,11 +167,11 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 </div>
 <div id="stick" hidden><i></i></div>
 
-<dialog id="pause"><div class="inner"><h2 data-t="Menu.Pause"></h2><p id="pause-note" data-t="Web.Paused"></p><div class="stack"><button class="button main" type="button" id="resume" data-t="Menu.Resume"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button><button class="button" type="button" id="leave" data-t="Web.ToMenu"></button></div></div></dialog>
+<dialog id="pause"><div class="inner"><h2 data-t="Menu.Pause"></h2><p id="pause-note" data-t="Web.Paused"></p><div class="stack"><button class="button main" type="button" id="resume" data-t="Menu.Resume"></button><button class="button" type="button" id="restart" data-t="Web.Restart"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button><button class="button" type="button" id="leave" data-t="Web.ToMenu"></button></div></div></dialog>
 <dialog id="friends"><div class="inner"><h2 data-t="Menu.Multiplayer"></h2><p id="friends-note"></p><label class="stack"><b data-t="Menu.PlayerName"></b><input type="text" id="nickname" maxlength="16" autocomplete="off" spellcheck="false"></label><p id="friends-status" role="status"></p><ul id="sessions"></ul><div class="stack"><button class="button main" type="button" id="host-open" data-t="Menu.Host"></button><button class="button" type="button" data-close data-t="Web.Close"></button></div><div class="viewer"><claude-share></claude-share></div></div></dialog>
 <dialog id="howto"><div class="inner"><h2 data-t="Web.HowTo"></h2><div class="keys" id="keys"></div><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
 <dialog id="settings"><div class="inner"><h2 data-t="Menu.Settings"></h2><div id="fields"></div><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
-<dialog id="results"><div class="inner"><h2 data-t="Results.Title"></h2><div id="stars"></div><p id="results-note"></p><table id="scores"></table><div class="stack"><button class="button main" type="button" id="again" data-t="Web.Again"></button><button class="button" type="button" id="to-menu" data-t="Web.ToMenu"></button></div></div></dialog>
+<dialog id="results"><div class="inner"><h2 data-t="Results.Title"></h2><div id="stars"></div><div id="medals" hidden></div><p id="results-note"></p><table id="scores"></table><div class="stack"><button class="button main" type="button" id="again" data-t="Web.Again"></button><button class="button" type="button" id="next"></button><button class="button" type="button" id="to-menu" data-t="Web.ToMenu"></button></div></div></dialog>
 
 <script>
 // Bila berkas permainan gagal dimuat, layar awal menjelaskannya alih-alih diam.

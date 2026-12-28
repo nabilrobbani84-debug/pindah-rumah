@@ -42,6 +42,7 @@ export function assetParts(name) {
     geometry.setAttribute('uv', new T.BufferAttribute(Float32Array.from(unpack(d.u, Int16Array), (v) => v / 500), 2));
     geometry.setAttribute('color', new T.BufferAttribute(color, 3, true));
     geometry.setIndex(new T.BufferAttribute(unpack(d.i, Uint16Array), 1));
+    geometry.userData.shared = true; // dipakai semua level, jadi tidak ikut dibuang
     return { material, geometry };
   }));
 }

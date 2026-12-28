@@ -1,18 +1,52 @@
-// Pilihan yang disimpan di peramban. Isinya bisa berasal dari versi lama atau rusak, jadi setiap nilai diperiksa.
-const NUMBERS = { quality: [0, 2, true], volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, 7, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true] };
-const SWITCHES = ['shake', 'follow', 'colorSafe', 'captions', 'tutorial'];
+// Pilihan dan rekor yang disimpan di peramban. Isinya bisa berasal dari versi lama atau rusak, jadi setiap nilai diperiksa.
+import { Levels } from './core.js';
 
-export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, best: {} });
+const NUMBERS = { quality: [0, 2, true], volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, 7, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true], level: [0, Levels.length - 1, true], mode: [0, 1, true] };
+const SWITCHES = ['shake', 'follow', 'colorSafe', 'captions', 'tutorial'];
+const within = (v, low, high) => Number.isFinite(v) && v >= low && v <= high;
+
+export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, level: 0, mode: 0, records: {} });
+
+// Rekor satu level: nilai Cerita per tantangan, bintang terbanyak, dan waktu Balap Waktu terbaik beserta besar timnya.
+export const emptyRecord = () => ({ story: {}, stars: 0, race: 0, raceTeam: 0 });
+function readRecord(saved) {
+  const out = emptyRecord();
+  if (!saved || typeof saved !== 'object') return out;
+  for (const tier of [1, 2, 3]) { const v = saved.story?.[tier]; if (within(v, 1, 1e9)) out.story[tier] = Math.min(10000, Math.round(v)); }
+  if (within(saved.stars, 1, 5)) out.stars = Math.trunc(saved.stars);
+  if (within(saved.race, 1, 1e5)) out.race = saved.race;
+  if (within(saved.raceTeam, 4, 8)) out.raceTeam = Math.trunc(saved.raceTeam);
+  return out;
+}
+// Level pertama selalu terbuka; berikutnya butuh dua bintang di level sebelumnya.
+export const levelOpen = (records, level) => level === 0 || (records[Levels[level - 1]]?.stars ?? 0) >= 2;
 
 export function readPrefs(saved, base) {
-  const out = { ...base, best: {} };
+  const out = { ...base, records: Object.fromEntries(Levels.map((name) => [name, emptyRecord()])) };
   if (!saved || typeof saved !== 'object') return out;
-  for (const [key, [low, high, whole]] of Object.entries(NUMBERS)) { const v = saved[key]; if (Number.isFinite(v) && v >= low && v <= high && (!whole || Number.isInteger(v))) out[key] = v; }
+  for (const [key, [low, high, whole]] of Object.entries(NUMBERS)) { const v = saved[key]; if (within(v, low, high) && (!whole || Number.isInteger(v))) out[key] = v; }
   for (const key of SWITCHES) if (typeof saved[key] === 'boolean') out[key] = saved[key];
   if (saved.lang === 'id' || saved.lang === 'en') out.lang = saved.lang;
   if (saved.role === 'carrier' || saved.role === 'guard') out.role = saved.role;
   if (typeof saved.name === 'string') out.name = saved.name.slice(0, 16);
-  for (const tier of [1, 2, 3]) { const v = saved.best?.[tier]; if (Number.isFinite(v) && v > 0) out.best[tier] = Math.min(10000, Math.round(v)); }
+  for (const name of Levels) out.records[name] = readRecord(saved.records?.[name]);
+  // Versi sebelum ada pilihan level hanya menyimpan nilai terbaik Kampung Halaman. 4500 ke atas berarti dua bintang.
+  if (!saved.records && saved.best) { const old = readRecord({ story: saved.best }), top = Math.max(0, ...Object.values(old.story)); out.records.Kampung = { ...old, stars: top >= 4500 ? 2 : top > 0 ? 1 : 0 }; }
   out.tier = Math.min(out.tier, out.unlocked);
+  if (!levelOpen(out.records, out.level)) out.level = 0;
   return out;
+}
+
+// Catat hasil satu perjalanan. Mengembalikan rekor sebelumnya dan apakah hasil ini memecahkannya.
+export function keepRecord(records, { level, mode, tier, team, score }) {
+  const mine = (records[Levels[level]] ??= emptyRecord());
+  if (mode === 1) {
+    const before = mine.race, fresh = score.race.total > 0 && (!before || score.race.total < before);
+    if (fresh) { mine.race = score.race.total; mine.raceTeam = team; }
+    return { before, fresh };
+  }
+  const before = mine.story[tier] ?? 0, fresh = score.total > before;
+  if (fresh) mine.story[tier] = score.total;
+  mine.stars = Math.max(mine.stars, score.stars);
+  return { before, fresh };
 }

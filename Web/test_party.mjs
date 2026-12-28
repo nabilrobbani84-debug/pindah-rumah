@@ -63,7 +63,7 @@ class Player {
         this.stage = 'match'; this.slot = event.slot; this.finish = 0;
         // Tim yang wajar menyebar di sekeliling rumah. Bila semua di belakang, bagian depan terseret dan rumah jauh lebih lambat.
         const carriers = event.members.filter((p) => !p.guard && !p.isGuard).map((p) => p.slot); this.wantGrip = (carriers.length === 3 ? [1, 5, 9] : [0, 4, 3, 7, 9, 8, 1, 5])[carriers.indexOf(this.slot)] ?? -1;
-        if (party.state === 'host') core.startParty({ seed: this.seed ?? 5, team: event.team, difficulty: 0.35, slot: event.slot });
+        if (party.state === 'host') core.startParty({ seed: this.seed ?? 5, level: event.level, mode: event.mode, team: event.team, difficulty: 0.35, slot: event.slot });
       }
       if (event.type === 'lobby' || event.type === 'closed') this.stage = 'menu';
     }
@@ -88,7 +88,7 @@ class Player {
       const taken = this.wantGrip >= 0 && S[GRIPS + this.wantGrip * GRIP_SIZE] >= 0;
       if (S[K.NearGrip] >= 0 && (S[K.NearGrip] === this.wantGrip || taken || this.wantGrip < 0) && this.press <= 0) { this.press = 0.4; act(1, S[K.NearGrip]); }
     } else if (this.hands && mode === Mode.Carrying) {
-      const x = S[K.Pos], far = S[K.Distance], ahead = Math.min(x + 5, 206), dx = ahead - x, dy = core.path(ahead) - S[K.Pos + 1], l = Math.hypot(dx, dy) || 1, low = far < 0.6 ? -1 : 0, speed = far < 4 ? Math.max(0.25, far / 4) : 1;
+      const x = S[K.Pos], far = S[K.Distance], ahead = Math.min(x + 5, core.shape().goal), dx = ahead - x, dy = core.path(ahead) - S[K.Pos + 1], l = Math.hypot(dx, dy) || 1, low = far < 0.6 ? -1 : 0, speed = far < 4 ? Math.max(0.25, far / 4) : 1;
       const brace = (S[K.Event] && S[K.Started]) || S[K.Balance] === 3 || S[K.Slip] > 0.5;
       // Memutar rumah mengikuti jalan, dan meluruskannya di tujuan: ujung depan dan belakang bergeser berlawanan.
       const [w, qx, qy, qz] = S.slice(K.Rot, K.Rot + 4), yaw = Math.atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz)), want = far < 4 ? 0 : Math.atan2(core.path(x + 2) - core.path(x), 2);
@@ -104,7 +104,7 @@ function run(net, players, seconds, each = () => {}) { for (let t = 0; t < secon
 const got = (player, type) => player.log.filter((event) => event.type === type).length;
 function gather(net, count, options = {}) {
   const players = Array.from({ length: count }, (_, i) => new Player(net, i, `Pemain ${i}`, { guard: i === 1, ...options }));
-  assert.equal(players[0].party.open(players[0].profile, { tier: 1, team: options.team ?? 5 }), '');
+  assert.equal(players[0].party.open(players[0].profile, { tier: 1, team: options.team ?? 5, level: options.level ?? 0, mode: options.mode ?? 0 }), '');
   run(net, players, 5, () => players.slice(1).every((p) => p.party.sessions().length === 1));
   for (const p of players.slice(1)) { const found = p.party.sessions(); assert.equal(found.length, 1); assert.equal(found[0].name, 'Pemain 0'); p.party.join(found[0].peer, p.profile); }
   const wait = run(net, players, 5, () => players.every((p) => p.party.joined && p.party.roster().length === count)); assert(wait < 4, `lobi baru lengkap setelah ${wait} dtk`);
@@ -115,11 +115,11 @@ const housePos = (p) => { const { K } = p.m; return [p.S[K.Pos], p.S[K.Pos + 1],
 
 // ---- Perjalanan penuh, semua orang, pada beberapa keadaan jaringan
 const report = [];
-for (const [count, net] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 })], [5, new Net({ latency: 0.12, jitter: 0.06, loss: 0.15 })]]) {
-  const players = gather(net, count, { team: 4 }), [host, ...guests] = players;
+for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 })], [5, new Net({ latency: 0.12, jitter: 0.06, loss: 0.15 })], [4, new Net({ latency: 0.08, jitter: 0.03, loss: 0.05 }), 1, 1]]) {
+  const players = gather(net, count, { team: 4, level, mode }), [host, ...guests] = players;
   assert(host.party.go()); run(net, players, 6, () => players.every((p) => p.stage === 'match'));
   assert(players.every((p) => p.stage === 'match'));
-  const start = net.time, sent = net.sent, bytes = net.bytes, history = [], last = new Map(), own = new Map(); let worst = 0, jump = 0, slide = 0, carried = new Set();
+  const start = net.time, sent = net.sent, bytes = net.bytes, history = [], last = new Map(), own = new Map(); let worst = 0, jump = 0, slide = 0; const carried = new Set();
   const took = run(net, players, 600, () => {
     const { K, Mode, PLAYERS, PLAYER_SIZE } = host.m; history.push([...housePos(host), host.S[K.Phase]]); if (history.length > 90) history.shift();
     for (const p of guests) {
@@ -133,9 +133,10 @@ for (const [count, net] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, n
   });
   assert(guests.every((p) => got(p, 'results') === 1), `${count} pemain tidak sampai: x=${host.S[host.m.K.Pos].toFixed(1)}`);
   const score = host.m.core.score(); for (const p of guests) assert.equal(p.log.find((e) => e.type === 'results').score.total, score.total, 'skor harus sama di semua halaman');
+  for (const p of guests) { const e = p.log.find((x) => x.type === 'start'); assert.equal(e.level, level); assert.equal(e.mode, mode); assert.equal(p.m.core.shape().goal, host.m.core.shape().goal, 'medan tamu sama dengan host'); const mine = p.log.find((x) => x.type === 'results').score.race; assert.equal(mine.medal, score.race.medal); assert(Math.abs(mine.total - score.race.total) < 0.06); }
   assert.equal(carried.size, count - 2, 'setiap tamu pengangkat ikut memegang rumah'); assert(guests.every((p) => got(p, 'cue') > 3), 'kejadian harus sampai ke semua tamu');
   assert(worst < 0.15, `galat rumah ${worst}`); assert(jump < 0.2, `lompatan rumah ${jump}`); assert(slide < 0.35, `lompatan langkah sendiri ${slide}`); assert(net.largest < 4096);
-  report.push(`${count} orang, latensi ${net.latency * 1000} ms, hilang ${net.loss * 100}%: selesai ${took.toFixed(0)} dtk, ${score.stars} bintang, galat rumah ${worst.toFixed(3)} m, lompatan ${jump.toFixed(3)} m, langkah sendiri ${slide.toFixed(3)} m, kiriman terbesar ${net.largest} byte, ${((net.sent - sent) / (net.time - start) / count).toFixed(0)}/dtk per halaman, ${((net.bytes - bytes) / (net.time - start) / 1024).toFixed(1)} KB/dtk seluruh sesi`);
+  report.push(`${count} orang, level ${level}, mode ${mode}, latensi ${net.latency * 1000} ms, hilang ${net.loss * 100}%: selesai ${took.toFixed(0)} dtk, ${score.stars} bintang, galat rumah ${worst.toFixed(3)} m, lompatan ${jump.toFixed(3)} m, langkah sendiri ${slide.toFixed(3)} m, kiriman terbesar ${net.largest} byte, ${((net.sent - sent) / (net.time - start) / count).toFixed(0)}/dtk per halaman, ${((net.bytes - bytes) / (net.time - start) / 1024).toFixed(1)} KB/dtk seluruh sesi`);
   // Main lagi: kembali ke lobi lalu berangkat bersama.
   host.party.reopen(); host.stage = 'menu'; run(net, players, 4, () => guests.every((p) => p.stage === 'menu')); assert(guests.every((p) => p.stage === 'menu')); assert(host.party.go()); run(net, players, 9, () => players.every((p) => p.stage === 'match')); assert(players.every((p) => p.stage === 'match' && got(p, 'start') === 2), 'main lagi');
 }
@@ -143,7 +144,7 @@ for (const [count, net] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, n
 // ---- Setiap orang berpengaruh, dan langkah sendiri terasa langsung walau latensinya tinggi
 {
   const net = new Net({ latency: 0.12, jitter: 0.02 }), players = gather(net, 3, { team: 4 }), [host, , walker] = players; for (const p of players) p.hands = false;
-  host.party.go(); run(net, players, 7); const { K, PLAYERS, PLAYER_SIZE } = walker.m, o = PLAYERS + walker.slot * PLAYER_SIZE, x = walker.S[o + 3];
+  host.party.go(); run(net, players, 7); const { PLAYERS, PLAYER_SIZE } = walker.m, o = PLAYERS + walker.slot * PLAYER_SIZE, x = walker.S[o + 3];
   walker.hands = true; walker.steer = () => [-1, 0, -1, false, false, false]; run(net, players, 0.2); assert(walker.S[o + 3] < x - 0.25, 'langkah sendiri tidak menunggu host');
   run(net, players, 1.5); walker.steer = () => [0, 0, -1, false, false, false]; run(net, players, 1.5);
   const real = host.S[o + 3]; assert(Math.abs(real - walker.S[o + 3]) < 0.1, `posisi akhir sama dengan host: ${real} ${walker.S[o + 3]}`); assert(real < x - 4, 'host ikut menggerakkan tamu');
@@ -189,4 +190,4 @@ for (const [count, net] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, n
   run(net, [guest], 6, () => { host.room.presence({ v: VERSION, host: { p: any(), m: 7, s: random() < 0.5 ? any() : [any(), [1, 'tamu', any(), any(), any(), any()]], r: any(), x: any(), t: any() }, game: { m: 7, s: random() < 0.5 ? any() : btoa(String.fromCharCode(...Array.from({ length: 70 }, () => Math.floor(random() * 256)))), q: [any(), [any(), 1, 2, 3, 4, 5, 6, 7]], a: any(), i: any() } }); if (guest.S) assert(guest.S.every(Number.isFinite)); });
 }
 rmSync(new URL('web-test/', ROOT), { recursive: true, force: true });
-console.log(report.join('\n')); console.log('Main bersama lolos: 3 perjalanan penuh, main lagi, prediksi, putus dan kembali, batas lobi, data jahat.');
+console.log(report.join('\n')); console.log('Main bersama lolos: 4 perjalanan penuh, main lagi, prediksi, putus dan kembali, batas lobi, data jahat.');

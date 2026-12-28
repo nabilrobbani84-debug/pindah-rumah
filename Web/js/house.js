@@ -1,9 +1,9 @@
 // Rumah yang dipindahkan: badan, atap, perabot, penanda pegangan, api, dan tampilan potongan untuk penjaga.
 import * as T from 'three';
 import { core, K, ITEMS, ITEM_SIZE, GRIPS, GRIP_SIZE, GRIP_COUNT, Mode } from './core.js';
-import { at, setTurn, yawTurn, assetObject, linear, between } from './kit.js';
+import { at, setTurn, yawTurn, assetObject, assetParts, linear, between, clamp } from './kit.js';
 
-const FLOOR = -0.6, EAVE = 1.25, ITEM_ASSETS = ['SM_Lemari', 'SM_Kompor', 'SM_Meja', 'SM_Kursi', 'SM_Kursi', 'SM_AlatDapur', 'SM_Tempayan', 'SM_FotoKeluarga'];
+const FLOOR = -0.6, ITEM_ASSETS = ['SM_Lemari', 'SM_Kompor', 'SM_Meja', 'SM_Kursi', 'SM_Kursi', 'SM_AlatDapur', 'SM_Tempayan', 'SM_FotoKeluarga'];
 
 export function buildHouse(scene, materials) {
   const root = new T.Group(), roof = new T.Group();
@@ -47,7 +47,7 @@ export function buildHouse(scene, materials) {
   }
   snag.visible = false; root.add(snag);
 
-  const up = new T.Vector3(), spot = new T.Vector3(), turn = new T.Quaternion();
+  const up = new T.Vector3(), spot = new T.Vector3();
   let cutting = null;
   return {
     root,
@@ -79,6 +79,22 @@ export function buildHouse(scene, materials) {
       }
       snag.visible = S[K.Snag] >= 0;
       if (snag.visible) snag.position.copy(at(...core.post(S[K.Snag])));
+    },
+  };
+}
+
+// Rumah tembus pandang untuk bayangan Balap Waktu.
+export function buildGhost(scene) {
+  const material = new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.3, depthWrite: false }), root = new T.Group(), house = new T.Vector3();
+  for (const name of ['SM_Rumah_Tiang_Jauh', 'SM_Rumah_Badan_Jauh', 'SM_Rumah_Atap_Jauh']) for (const { geometry } of assetParts(name)) root.add(new T.Mesh(geometry, material));
+  root.visible = false; scene.add(root);
+  return {
+    root,
+    update(ghost, S) {
+      root.visible = !!ghost && S[K.Time] > 0; if (!root.visible) return;
+      const p = ghost.pose(S[K.Time]); root.position.copy(at(p.x, p.y, p.z)); root.quaternion.copy(yawTurn(p.yaw));
+      // Memudar saat berimpit dengan rumah sendiri, supaya tidak menutupi yang sedang dikerjakan.
+      material.opacity = 0.32 * clamp((root.position.distanceTo(house.copy(at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]))) - 1.5) / 5, 0, 1); root.visible = material.opacity > 0.01;
     },
   };
 }
