@@ -40,6 +40,7 @@ struct CarryTuning
     double TurnRate = 0.45;     // rad/s saat seluruh tim memutar rumah
 
     double StaminaDrain = 1.0 / 70.0; // per detik pada beban penuh
+    double HighLiftDrain = 0.8; // tambahan lelah selama mengangkat tinggi, supaya itu dipakai seperlunya
     double StaminaRegen = 1.0 / 14.0;
     double ExhaustedLiftScale = 0.55;
     double SlipRate = 0.9;
@@ -144,7 +145,8 @@ public:
     // Gaya luar (angin, arus) di titik berat.
     void SetExternalForce(const Vec3& F) { ExternalForce = F; }
     // Tiang tersangkut: titik kaki tiang ditahan ke posisi dunia sampai cukup terangkat.
-    void SnagPost(int Post);
+    // Tiang lepas setelah terangkat setinggi Release di atas tanah.
+    void SnagPost(int Post, double Release = 0.34);
     void ReleaseSnag() { SnagIndex = -1; }
     int SnaggedPost() const { return SnagIndex; }
     void Repair(double Amount) { State.Integrity = Clamp(State.Integrity + Amount, 0.0, 100.0); }
@@ -178,6 +180,7 @@ private:
     double LiftBoost = 1.0;
     Vec3 ExternalForce;
     int SnagIndex = -1;
+    double SnagRelease = 0.34; // m
     Vec3 SnagAnchor;
 };
 } // namespace PRSim

@@ -33,4 +33,15 @@ ScoreCard ComputeScore(const MatchStats& S, double Integrity, const HouseInterio
     R.bNextUnlocked = R.Stars >= 2;
     return R;
 }
+
+RaceCard ComputeRace(const MatchStats& S, double Integrity, const HouseInteriorSystem& Interior, const double (&Targets)[3])
+{
+    RaceCard R;
+    R.Items = 5.0 * Interior.NumFallen();
+    R.Grandma = 5.0 * Interior.GetGrandma().Falls + 10.0 * Interior.GetGrandma().Faints;
+    R.House = 0.2 * (100.0 - Clamp(Integrity, 0.0, 100.0));
+    R.Total = S.Time + R.Items + R.Grandma + R.House;
+    R.Won = R.Total <= Targets[0] ? Medal::Gold : R.Total <= Targets[1] ? Medal::Silver : R.Total <= Targets[2] ? Medal::Bronze : Medal::None;
+    return R;
+}
 } // namespace PRSim

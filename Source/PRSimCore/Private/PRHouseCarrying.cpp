@@ -5,7 +5,6 @@ namespace PRSim
 namespace
 {
 constexpr double kSubstep = 1.0 / 120.0;
-constexpr double kSnagReleaseHeight = 0.34; // m di atas tanah
 }
 
 HouseCarryingSystem::HouseCarryingSystem(const CarryTuning& InTuning) : Tuning(InTuning) { SetMassForCarriers(4); }
@@ -114,10 +113,11 @@ Vec3 HouseCarryingSystem::PointVelocity(const Vec3& Local) const
     return State.Vel + Cross(State.AngVel, State.Rot.Rotate(Local));
 }
 
-void HouseCarryingSystem::SnagPost(int Post)
+void HouseCarryingSystem::SnagPost(int Post, double Release)
 {
     if (Post < 0 || Post >= kPostCount) { return; }
     SnagIndex = Post;
+    SnagRelease = Release;
     SnagAnchor = WorldPoint(PostLocal(Post, Tuning));
 }
 
@@ -197,7 +197,7 @@ void HouseCarryingSystem::ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3
 
         const double Ratio = Lift / Tuning.MaxLiftForce;
         const double Before = C.Stamina;
-        C.Stamina += (Ratio > 0.25 ? -Tuning.StaminaDrain * std::pow(Ratio, 1.6) : Tuning.StaminaRegen * (1.0 - Ratio)) * Dt;
+        C.Stamina += (Ratio > 0.25 ? -Tuning.StaminaDrain * std::pow(Ratio, 1.6) * (1.0 + Tuning.HighLiftDrain * std::max(0.0, C.LiftSmoothed)) : Tuning.StaminaRegen * (1.0 - Ratio)) * Dt;
         C.Stamina = Clamp(C.Stamina, 0.0, 1.0);
         if (Before > 0.0 && C.Stamina <= 0.0) { C.Event = CarrierEvent::Exhausted; }
     }
@@ -220,7 +220,7 @@ void HouseCarryingSystem::ApplyContacts(const ITerrain& Terrain, const std::vect
 
         if (I == SnagIndex)
         {
-            if (-Pen > kSnagReleaseHeight) { SnagIndex = -1; }
+            if (-Pen > SnagRelease) { SnagIndex = -1; }
             else
             {
                 Vec3 Pull{(SnagAnchor.X - P.X) * 14000.0 - V.X * 900.0, (SnagAnchor.Y - P.Y) * 14000.0 - V.Y * 900.0, 0.0};

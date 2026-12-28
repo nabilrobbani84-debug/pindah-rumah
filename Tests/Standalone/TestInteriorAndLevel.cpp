@@ -130,24 +130,40 @@ PR_TEST(Interior_TidakAdaNaNPadaGoncanganEkstrem)
 }
 PR_TEST(Level_JalurMenerusDanBolehDilalui)
 {
-    LevelMap L; double Prev = L.Sample(0, L.PathY(0)).Height;
-    for (double X = 0; X < L.Length(); X += 0.1)
+    for (int Id = 0; Id < kLevelCount; ++Id)
     {
-        const double H = L.Sample(X, L.PathY(X)).Height;
-        EXPECT_LT(std::fabs(H - Prev), 0.06); Prev = H;
-        EXPECT_LT(std::fabs(L.PathYaw(X)), DegToRad(35));
-        EXPECT_LT(L.Sample(X, L.PathY(X)).WaterDepth, 0.7);
-    }
-    // Rumah yang mengikuti jalur tidak boleh terhalang.
-    for (double X = 4; X < L.GoalX(); X += 0.25)
-    {
-        const Quat Q = Quat::FromYaw(L.PathYaw(X));
-        for (const Obstacle& O : L.GetObstacles())
+        LevelMap L(static_cast<LevelId>(Id)); double Prev = L.Sample(0, L.PathY(0)).Height;
+        for (int I = 0; I < L.NumHerd(); ++I) { L.SetHerdAway(I, 1.0); }
+        for (double X = 0; X < L.Length(); X += 0.1)
         {
-            const Vec3 R = Q.Unrotate({O.Base.X - X, O.Base.Y - L.PathY(X), 0});
-            const Vec3 N{Clamp(R.X, -3, 3), Clamp(R.Y, -2, 2), 0};
-            EXPECT_GT((R - N).Length2D(), O.Radius + 0.25);
+            const double H = L.Sample(X, L.PathY(X)).Height;
+            EXPECT_LT(std::fabs(H - Prev), 0.06); Prev = H;
+            EXPECT_LT(std::fabs(L.PathYaw(X)), DegToRad(35));
+            EXPECT_LT(L.Sample(X, L.PathY(X)).WaterDepth, 0.7);
         }
+        // Rumah yang mengikuti jalur tidak boleh terhalang.
+        for (double X = 4; X < L.GoalX(); X += 0.25)
+        {
+            const Quat Q = Quat::FromYaw(L.PathYaw(X));
+            for (const Obstacle& O : L.GetObstacles())
+            {
+                const Vec3 R = Q.Unrotate({O.Base.X - X, O.Base.Y - L.PathY(X), 0});
+                const Vec3 N{Clamp(R.X, -3, 3), Clamp(R.Y, -2, 2), 0};
+                EXPECT_GT((R - N).Length2D(), O.Radius + 0.25);
+            }
+        }
+    }
+}
+PR_TEST(Level_DataSetiapLevelLengkap)
+{
+    for (int Id = 0; Id < kLevelCount; ++Id)
+    {
+        const LevelMap L(static_cast<LevelId>(Id)); const LevelDef& D = L.Def();
+        EXPECT_TRUE(L.Id() == static_cast<LevelId>(Id)); EXPECT_TRUE(L.NumStages() >= 3 && L.NumStages() <= kMaxStages && L.NumHerd() <= kMaxHerd);
+        EXPECT_TRUE(D.Stages.front().From == 0.0 && D.Stages.front().Kind == Section::Start && D.Stages.back().Kind == Section::Goal);
+        for (int I = 0; I < L.NumStages(); ++I) { EXPECT_GT(L.StageFrom(I + 1), L.StageFrom(I) + 10); EXPECT_TRUE(L.StageAt(L.StageFrom(I) + 1) == I); }
+        EXPECT_GT(D.GoalX, D.Stages.back().From + 5); EXPECT_GT(D.Length, D.GoalX + 5);
+        EXPECT_TRUE(D.Medals[0] < D.Medals[1] && D.Medals[1] < D.Medals[2] && D.ParTime > 60);
     }
 }
 PR_TEST(Level_KesulitanNaikBertahap)

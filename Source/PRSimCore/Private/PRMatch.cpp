@@ -4,6 +4,7 @@ namespace PRSim
 {
 MatchSim::MatchSim(const MatchConfig& InConfig) : Config(InConfig), Level(InConfig.Level), House(InConfig.Carry), Director(InConfig.Seed)
 {
+    Level.SetWetness(Level.Def().BaseWetness);
     House.Reset(Config.StartX, Level.PathY(Config.StartX), Level.PathYaw(Config.StartX), Level);
     CurrentStage = Checkpoint = Level.StageAt(Config.StartX);
 }
@@ -24,7 +25,7 @@ Weather MatchSim::GetWeather() const
 {
     if (RainTime > 0.0) { return bHeavyRain ? Weather::HeavyRain : Weather::LightRain; }
     // Mendung selalu mendahului dan mengikuti hujan, jadi langit ikut memberi peringatan.
-    return (Director.Current().Type == EventType::SuddenRain || Level.GetWetness() > 0.05) ? Weather::Cloudy : Weather::Clear;
+    return (Director.Current().Type == EventType::SuddenRain || Level.GetWetness() > Level.Def().BaseWetness + 0.05 || Level.Def().bOvercast) ? Weather::Cloudy : Weather::Clear;
 }
 double MatchSim::DistanceToGoal() const { return (House.GetState().Pos - Level.GoalPosition()).Length2D(); }
 
@@ -107,6 +108,12 @@ bool MatchSim::RequestCallout(int Id)
     CalloutWindow = 1.2;
     CalloutCooldown = 10.0;
     Push(CueType::CalloutStarted, Id);
+    // Teriakan juga mengusir kerbau yang rebah di dekat rumah atau di dekat yang berteriak.
+    for (int I = 0; I < Level.NumHerd(); ++I)
+    {
+        const Vec3 At = Level.HerdAt(I).Base;
+        if ((At - House.GetState().Pos).Length2D() < kShooRange || (At - Players[Id].Pos).Length2D() < kShooRange) { WakeBuffalo(I); }
+    }
     return true;
 }
 
@@ -208,7 +215,7 @@ void MatchSim::StepEvents(double Dt)
     C.bMoving = House.GetState().Vel.Length2D() > 0.3;
     C.bRecovering = Phase != MatchPhase::Carrying || Grace > 0.0;
     C.Difficulty = Config.Difficulty;
-    const bool bStart = Config.bEvents && Director.Step(Dt, C);
+    const bool bStart = Config.bEvents && Config.Mode != MatchMode::TimeAttack && Director.Step(Dt, C);
     const ActiveEvent& E = Director.Current();
     const int Type = static_cast<int>(E.Type);
 
@@ -248,7 +255,7 @@ void MatchSim::StepWorld(double Dt)
 
     RainTime = std::max(0.0, RainTime - Dt);
     const double Wet = Level.GetWetness();
-    Level.SetWetness(Wet + (RainTime > 0.0 ? (bHeavyRain ? 0.14 : 0.07) : -0.015) * Dt);
+    Level.SetWetness(std::max(Level.Def().BaseWetness, Wet + (RainTime > 0.0 ? (bHeavyRain ? 0.14 : 0.07) : -0.015) * Dt));
 
     // Jembatan berayun karena kejadian, atau karena tim berjalan terlalu cepat di atasnya.
     if (GetSection() == Section::Bridge)
@@ -264,7 +271,10 @@ void MatchSim::StepWorld(double Dt)
     Vec3 Force;
     for (const Carrier& C : House.GetCarriers())
     {
-        if (C.IsActive()) { Force += Level.Sample(C.Foot.X, C.Foot.Y).Current * 110.0; }
+        if (!C.IsActive()) { continue; }
+        const TerrainSample G = Level.Sample(C.Foot.X, C.Foot.Y);
+        // Kuda-kuda menahan lumpur yang meluncur, tetapi tidak menahan arus air.
+        Force += G.Current * (G.Type == Surface::Mud && C.Input.bBrace ? 0.3 * 110.0 : 110.0);
     }
     if (E.Type == EventType::Gust && E.bStarted) { Force.Y += E.Side * 520.0 * std::sin(kPi * Clamp(E.Remaining / 4.0, 0.0, 1.0)); }
     House.SetExternalForce(Force);
@@ -285,6 +295,55 @@ void MatchSim::StepWorld(double Dt)
     }
 }
 
+// Akar menahan tiang yang lewat terlalu rendah. Setiap tiang hanya bisa tersangkut sekali pada akar yang sama.
+void MatchSim::StepRoots(double Dt)
+{
+    if (RootTime > 0.0)
+    {
+        RootTime = House.SnaggedPost() < 0 ? 0.0 : RootTime - Dt;
+        if (RootTime <= 0.0) { House.ReleaseSnag(); RootTime = 0.0; } // jaminan tidak buntu
+        return;
+    }
+    if (House.SnaggedPost() >= 0 || Phase != MatchPhase::Carrying || House.GetState().Vel.Length2D() < 0.12) { return; }
+    for (int I = 0; I < kPostCount; ++I)
+    {
+        const Vec3 W = House.WorldPoint(HouseCarryingSystem::PostLocal(I, House.GetTuning()));
+        const TerrainSample G = Level.Sample(W.X, W.Y);
+        if (G.Snag <= 0.0 || W.Z - G.Height >= G.Snag) { continue; }
+        const unsigned Bit = 1u << std::max(0, Level.RootNear(W.X, 2.0));
+        if (RootsPassed[static_cast<size_t>(I)] & Bit) { continue; }
+        RootsPassed[static_cast<size_t>(I)] |= Bit;
+        House.SnagPost(I, 0.20);
+        RootTime = 12.0;
+        Push(CueType::PostCaught, I, 0, 0.0, W);
+        return;
+    }
+}
+
+void MatchSim::WakeBuffalo(int Index)
+{
+    if (Index < 0 || HerdUp[static_cast<size_t>(Index)]) { return; }
+    HerdUp[static_cast<size_t>(Index)] = true;
+    Push(CueType::BuffaloUp, Index, 0, 1.0, Level.HerdAt(Index).Base);
+}
+
+void MatchSim::StepHerd(double Dt)
+{
+    const HouseState& H = House.GetState();
+    const Vec3 Half = House.GetTuning().HalfExtents;
+    for (int I = 0; I < Level.NumHerd(); ++I)
+    {
+        double& Nudge = HerdNudge[static_cast<size_t>(I)];
+        if (HerdUp[static_cast<size_t>(I)]) { if (Level.GetHerdAway(I) < 1.0) { Level.SetHerdAway(I, Level.GetHerdAway(I) + Dt / 4.0); } continue; }
+        // Yang tersenggol rumah juga bangun, jadi kerbau tidak pernah menutup jalan selamanya.
+        const Obstacle& O = Level.HerdAt(I);
+        const Vec3 Rel = Quat::FromYaw(H.Rot.Yaw()).Unrotate({O.Base.X - H.Pos.X, O.Base.Y - H.Pos.Y, 0.0});
+        const Vec3 Gap{std::max(0.0, std::fabs(Rel.X) - Half.X), std::max(0.0, std::fabs(Rel.Y) - Half.Y), 0.0};
+        Nudge = Gap.Length2D() < O.Radius + 0.12 ? Nudge + Dt : 0.0;
+        if (Nudge > 1.5) { WakeBuffalo(I); }
+    }
+}
+
 void MatchSim::ResetToCheckpoint()
 {
     const double X = Level.StageFrom(Checkpoint) + (Checkpoint == 0 ? Config.StartX : 1.0);
@@ -299,6 +358,7 @@ void MatchSim::ResetToCheckpoint()
         P.Pos = {S.X, S.Y, Level.Sample(S.X, S.Y).Height};
         P.bExternalMove = false;
     }
+    RootsPassed.fill(0u);
     StuckTime = NoProgressTime = 0.0;
     Grace = 6.0;
     Push(CueType::CheckpointReset, static_cast<int>(Level.StageKind(Checkpoint)));
@@ -361,6 +421,7 @@ void MatchSim::StepObjective(double Dt)
     if (PlacedTime > 1.5 && Phase == MatchPhase::Carrying)
     {
         Score = ComputeScore(Stats, H.Integrity, Interior, Level.Def().ParTime);
+        Race = ComputeRace(Stats, H.Integrity, Interior, Level.Def().Medals);
         SetPhase(MatchPhase::Finished);
     }
 }
@@ -376,9 +437,11 @@ void MatchSim::Step(double Dt)
     StepCallout(Dt);
     StepEvents(Dt);
     StepWorld(Dt);
+    StepRoots(Dt);
+    StepHerd(Dt);
     House.SetCargo(Interior.BuildCargo(House.GetTuning().FloorZ));
     House.Step(Dt, Level, Level.GetObstacles());
-    for (const ImpactEvent& I : House.GetImpacts()) { Push(CueType::HouseImpact, I.ObstacleIndex, 0, I.Speed, I.Point); }
+    for (const ImpactEvent& I : House.GetImpacts()) { Push(CueType::HouseImpact, I.ObstacleIndex, 0, I.Speed, I.Point); WakeBuffalo(Level.HerdIndex(I.ObstacleIndex)); }
     Interior.Step(Dt, House.GetState(), House.GetImpacts());
     for (const InteriorEvent& E : Interior.GetEvents()) { Push(CueType::Interior, static_cast<int>(E.Type), E.Index, E.Intensity); }
     if (Interior.IsOnFire()) { House.Repair(-0.9 * Interior.FireLevel() * Dt); }

@@ -13,7 +13,10 @@ namespace
 {
 constexpr double kStep = 1.0 / 60.0;
 constexpr int kVillagers = 8, kBodies = kMaxPlayers + 1 + kVillagers;
-constexpr double kVillagerSpots[kVillagers][2] = {{16.0, 4.6}, {40.0, -4.4}, {90.0, 4.4}, {129.0, -4.5}, {158.0, 4.8}, {176.0, -5.0}, {193.0, 4.8}, {207.0, 6.5}};
+// Letak penonton per level: X, dan jarak ke samping jalur.
+constexpr double kVillagerSpots[kLevelCount][kVillagers][2] = {
+    {{16.0, 4.6}, {40.0, -4.4}, {90.0, 4.4}, {129.0, -4.5}, {158.0, 4.8}, {176.0, -5.0}, {193.0, 4.8}, {207.0, 6.5}},
+    {{12.0, 4.8}, {33.0, -5.4}, {54.0, 6.2}, {75.0, 5.2}, {92.0, -5.4}, {122.5, 5.2}, {166.0, -5.0}, {176.0, 6.2}}};
 constexpr int kGripsAt = 50, kItemsAt = 110, kPlayersAt = 190, kBodiesAt = 250, kBodySize = 56, kStateSize = kBodiesAt + kBodies * kBodySize;
 constexpr int kCueSize = 7, kMaxCues = 64;
 
@@ -306,7 +309,8 @@ void AnimateGrandma(double Time, double Dt)
 bool AnimateVillager(int Index, double Dt)
 {
     const Snapshot& V = G->View;
-    const double X = kVillagerSpots[Index][0], Y = G->ViewLevel.PathY(X) + kVillagerSpots[Index][1];
+    const double (&Spot)[2] = kVillagerSpots[static_cast<int>(G->ViewLevel.Id())][Index];
+    const double X = Spot[0], Y = G->ViewLevel.PathY(X) + Spot[1];
     if (std::fabs(V.Pos.X - X) > 60.0) { return false; }
     Figure& F = G->Figures[kMaxPlayers + 1 + Index];
     const bool bWarn = V.Event != EventType::None && !V.bEventStarted;
@@ -335,11 +339,12 @@ void WriteFigure(int Index, bool bVisible, double* Out)
 
 LevelId ToLevel(int Level) { return static_cast<LevelId>(Level >= 0 && Level < kLevelCount ? Level : 0); }
 
-void NewGame(double Seed, int Level, double Difficulty, double Skill, double Delay)
+void NewGame(double Seed, int Level, int Mode, double Difficulty, double Skill, double Delay)
 {
     delete G;
     MatchConfig C;
     C.Level = ToLevel(Level);
+    C.Mode = Mode == 1 ? MatchMode::TimeAttack : MatchMode::Story;
     C.Seed = static_cast<std::uint64_t>(Seed);
     C.Difficulty = Clamp(Difficulty, 0.0, 1.0);
     G = new Game(C, Delay);
@@ -372,9 +377,9 @@ void __wasm_call_ctors();
 void PR_EXPORT(pr_boot)() { __wasm_call_ctors(); }
 
 // Tanpa manusia, semua peran dijalankan bot (dipakai latar menu dan uji).
-void PR_EXPORT(pr_start)(double Seed, int Level, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
+void PR_EXPORT(pr_start)(double Seed, int Level, int Mode, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
 {
-    NewGame(Seed, Level, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Difficulty, Skill, 0.035);
     Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
     const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
     for (int I = 0; I < Team; ++I)
@@ -442,9 +447,9 @@ int PR_EXPORT(pr_party_slot)(int Slot, int Field)
 const char* PR_EXPORT(pr_party_name)(int Slot) { return ValidSlot(Slot) ? Party.GetSlots()[static_cast<size_t>(Slot)].Name.c_str() : ""; }
 
 // Mulai pertandingan dari isi lobi. Bot mengisi sampai Team orang; urutannya sama dengan APRGameMode::StartMatch.
-void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Team, double Difficulty, double Skill, int Self)
+void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Mode, int Team, double Difficulty, double Skill, int Self)
 {
-    NewGame(Seed, Level, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Difficulty, Skill, 0.035);
     const auto& Members = Party.GetSlots();
     bool bGuard = false;
     int Count = 0;
@@ -495,7 +500,7 @@ int PR_EXPORT(pr_snapshot_len)() { return static_cast<int>(Packet.size()); }
 // ---- Main bersama, sisi tamu
 void PR_EXPORT(pr_guest)(int Slot, int Level)
 {
-    NewGame(1.0, Level, 0.5, 0.8, 0.15);
+    NewGame(1.0, Level, 0, 0.5, 0.8, 0.15);
     G->bGuest = true;
     G->Human = ValidSlot(Slot) ? Slot : 0;
 }
@@ -554,6 +559,7 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
     Snapshot& V = G->View;
     G->ViewLevel.SetWetness(V.Wetness);
     G->ViewLevel.SetBridgeRoll(V.BridgeRoll);
+    for (int I = 0; I < G->ViewLevel.NumHerd(); ++I) { G->ViewLevel.SetHerdAway(I, V.Herd[I]); }
     const CarryTuning T;
     if (G->bGuest) { ShowOwn(V, Dt); }
     const NetPlayer* Me = G->Human >= 0 ? &V.Players[G->Human] : nullptr;
@@ -580,7 +586,8 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
         V.Rot.W, V.Rot.X, V.Rot.Y, V.Rot.Z, V.Vel.X, V.Vel.Y, V.Vel.Z,
         Me ? static_cast<double>(Me->Mode) : -1.0, static_cast<double>(NearGrip), static_cast<double>(MyGrip),
         MyGrip >= 0 ? V.Grips[MyGrip].Stamina : 1.0, MyGrip >= 0 ? V.Grips[MyGrip].Slip : 0.0, MyGrip >= 0 ? V.Grips[MyGrip].Load : 0.0,
-        LocalUp.X, LocalUp.Y, static_cast<double>(G->Human)};
+        LocalUp.X, LocalUp.Y, static_cast<double>(G->Human), V.Herd[0], V.Herd[1], V.Herd[2]};
+    static_assert(kMaxHerd == 3);
     static_assert(sizeof(Head) / sizeof(double) <= kGripsAt);
     std::copy(std::begin(Head), std::end(Head), S);
 
@@ -636,6 +643,16 @@ double PR_EXPORT(pr_score)(int Index)
     return Index >= 0 && Index < 9 ? Values[Index] : 0.0;
 }
 
+// Balap Waktu: hukuman barang, nenek, dan rumah dalam detik, waktu akhir, lalu medali (0 tanpa, 1 perunggu, 2 perak, 3 emas).
+double PR_EXPORT(pr_race)(int Index)
+{
+    if (!G) { return 0.0; }
+    const RaceCard& R = G->Sim.GetRace();
+    const double Values[] = {R.Items, R.Grandma, R.House, R.Total, static_cast<double>(R.Won)};
+    return Index >= 0 && Index < 5 ? Values[Index] : 0.0;
+}
+double PR_EXPORT(pr_medal)(int Level, int Index) { return Index >= 0 && Index < 3 ? GetLevelDef(ToLevel(Level)).Medals[Index] : 0.0; }
+
 // Medan pada cuaca saat ini: tinggi, jenis permukaan, kedalaman air. bBase memberi dasar sungai di bawah papan jembatan.
 double* PR_EXPORT(pr_sample)(double X, double Y, int bBase)
 {
@@ -662,6 +679,17 @@ double* PR_EXPORT(pr_stages)()
     Out[2] = Dry.Length();
     for (int I = 0; I < Dry.NumStages(); ++I) { Out[3 + I * 2] = Dry.StageFrom(I); Out[4 + I * 2] = static_cast<double>(Dry.StageKind(I)); }
     return Out;
+}
+// Hiasan medan untuk digambar. Jenis 0 kubangan (X, jarak, setengah panjang, setengah lebar), 1 akar (X), 2 kerbau (X, jarak, jarak setelah menyingkir).
+int PR_EXPORT(pr_feature_count)(int Kind) { const LevelDef& D = Dry.Def(); return static_cast<int>(Kind == 0 ? D.Puddles.size() : Kind == 1 ? D.Roots.size() : D.Herd.size()); }
+double* PR_EXPORT(pr_feature)(int Kind, int Index)
+{
+    const LevelDef& D = Dry.Def();
+    const size_t I = static_cast<size_t>(Index);
+    if (Kind == 0) { const Puddle& P = D.Puddles[I]; SampleData[0] = P.X; SampleData[1] = P.Offset; SampleData[2] = P.HalfX; SampleData[3] = P.HalfY; }
+    else if (Kind == 1) { SampleData[0] = D.Roots[I]; }
+    else { const Beast& B = D.Herd[I]; SampleData[0] = B.X; SampleData[1] = B.Offset; SampleData[2] = B.Aside; }
+    return SampleData;
 }
 double PR_EXPORT(pr_path)(double X) { return Dry.PathY(X); }
 int PR_EXPORT(pr_obstacle_count)() { return static_cast<int>(Dry.GetObstacles().size()); }

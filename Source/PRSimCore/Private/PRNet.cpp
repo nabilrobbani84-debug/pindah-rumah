@@ -110,8 +110,10 @@ Snapshot CaptureSnapshot(const MatchSim& M)
     S.Balance = H.Balance;
     S.Phase = M.GetPhase();
     S.Level = M.GetLevel().Id();
+    S.Mode = M.GetMode();
     S.Stage = M.GetStage();
     S.Where = M.GetSection();
+    for (int I = 0; I < M.GetLevel().NumHerd(); ++I) { S.Herd[I] = M.GetLevel().GetHerdAway(I); }
     S.Event = M.GetDirector().Current().Type;
     S.bEventStarted = M.GetDirector().Current().bStarted;
     S.EventSide = M.GetDirector().Current().Side < 0.0 ? -1.0 : 1.0;
@@ -169,7 +171,9 @@ std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S)
     W.Bits(static_cast<std::uint32_t>(S.Balance), 2);
     W.Bits(static_cast<std::uint32_t>(S.Phase), 2);
     W.Bits(static_cast<std::uint32_t>(S.Level), 3);
+    W.Bits(static_cast<std::uint32_t>(S.Mode), 2);
     W.Bits(static_cast<std::uint32_t>(S.Stage), 3);
+    for (size_t I = 0; I < GetLevelDef(S.Level).Herd.size(); ++I) { W.Ranged(S.Herd[I], 0, 1, 6); }
     W.Bits(static_cast<std::uint32_t>(S.Event), 4);
     W.Bits((S.bEventStarted ? 1u : 0u) | (S.EventSide > 0.0 ? 2u : 0u) | (S.bCallout ? 4u : 0u) | (S.bBoost ? 8u : 0u), 4);
     W.Bits(static_cast<std::uint32_t>(S.Sky), 2);
@@ -233,9 +237,11 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     S.Balance = R.Enum<BalanceState>(2, 4);
     S.Phase = R.Enum<MatchPhase>(2, 4);
     S.Level = R.Enum<LevelId>(3, kLevelCount);
+    S.Mode = R.Enum<MatchMode>(2, static_cast<int>(MatchMode::Count));
     S.Stage = static_cast<int>(R.Bits(3));
     if (!R.bOk || S.Stage >= static_cast<int>(GetLevelDef(S.Level).Stages.size())) { return false; }
     S.Where = GetLevelDef(S.Level).Stages[static_cast<size_t>(S.Stage)].Kind;
+    for (size_t I = 0; I < GetLevelDef(S.Level).Herd.size(); ++I) { S.Herd[I] = R.Ranged(0, 1, 6); }
     S.Event = R.Enum<EventType>(4, kEventCount);
     const std::uint32_t Flags = R.Bits(4);
     S.bEventStarted = (Flags & 1u) != 0;
@@ -331,6 +337,11 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     if (S.Balance == BalanceState::Unsteady || S.Balance == BalanceState::Critical) { return "Tutorial.Balance"; }
     if (S.Where == Section::Bridge) { return "Tutorial.Bridge"; }
     if (S.Where == Section::River) { return "Tutorial.Callout"; }
+    if (S.Where == Section::Wallow) { return "Tutorial.Wallow"; }
+    if (S.Where == Section::Slope) { return "Tutorial.Slope"; }
+    const LevelDef& Def = GetLevelDef(S.Level);
+    for (const double Root : Def.Roots) { if (Root > S.Pos.X - 3.6 && Root < S.Pos.X + 7.0) { return "Tutorial.Roots"; } }
+    for (size_t I = 0; I < Def.Herd.size(); ++I) { if (S.Herd[I] <= 0.0 && std::fabs(Def.Herd[I].X - S.Pos.X) < MatchSim::kShooRange) { return "Tutorial.Buffalo"; } }
     return S.Where == Section::Start ? "Tutorial.Walk" : nullptr;
 }
 
@@ -372,6 +383,7 @@ bool InterpolationBuffer::Sample(double LocalTime, Snapshot& Out) const
     Out.Vel = LerpVec(A.Vel, B.Vel, T);
     Out.Rot = Nlerp(A.Rot, B.Rot, T);
     Out.BridgeRoll = Lerp(A.BridgeRoll, B.BridgeRoll, T);
+    for (int K = 0; K < kMaxHerd; ++K) { Out.Herd[K] = Lerp(A.Herd[K], B.Herd[K], T); }
     Out.GuardPos = LerpVec(A.GuardPos, B.GuardPos, T);
     for (int K = 0; K < kItemCount; ++K)
     {

@@ -13,7 +13,8 @@ struct TerrainSample
     double Traction = 1.0;   // pengali gaya dorong horizontal kaki, 0..1
     double SpeedScale = 1.0; // pengali kecepatan jalan
     double WaterDepth = 0.0; // m
-    Vec3 Current;            // arus air, m/s
+    Vec3 Current;            // dorongan pada kaki: arus sungai, atau lumpur yang meluncur di lereng
+    double Snag = 0.0;       // m; tiang yang lebih rendah dari ini di atas tanah tersangkut (akar)
     Surface Type = Surface::DryDirt;
 };
 
@@ -24,7 +25,7 @@ public:
     virtual TerrainSample Sample(double X, double Y) const = 0;
 };
 
-enum class ObstacleKind : unsigned char { Palm, Tree, Rock, Fence, Well, Cart };
+enum class ObstacleKind : unsigned char { Palm, Tree, Rock, Fence, Well, Cart, Buffalo };
 
 // Rintangan vertikal berbentuk silinder. Kind hanya untuk tampilan.
 struct Obstacle

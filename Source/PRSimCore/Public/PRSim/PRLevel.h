@@ -7,17 +7,20 @@
 
 namespace PRSim
 {
-enum class LevelId : unsigned char { Kampung, Count };
+enum class LevelId : unsigned char { Kampung, Lumpur, Count };
 constexpr int kLevelCount = static_cast<int>(LevelId::Count);
 
 // Jenis bagian menentukan bentuk medan dan kejadian yang boleh muncul. Urutannya di tiap level ada di LevelDef.
-enum class Section : unsigned char { Start, RiceField, Mud, Bridge, River, Village, Goal, Count };
+enum class Section : unsigned char { Start, RiceField, Mud, Bridge, River, Village, Goal, Wallow, Slope, Roots, Pasture, Count };
 constexpr int kSectionCount = static_cast<int>(Section::Count);
 constexpr int kMaxStages = 8;
+constexpr int kMaxHerd = 3;
 
 struct Stage { double From; Section Kind; };
 struct Bend { double From, To, Shift; }; // antara From dan To, jalur bergeser Shift meter ke samping
 struct Prop { double X, Offset, Radius, Height; ObstacleKind Kind; }; // Offset diukur dari jalur
+struct Puddle { double X, Offset, HalfX, HalfY; }; // kubangan lonjong di badan jalan
+struct Beast { double X, Offset, Aside; }; // kerbau rebah di Offset dan menyingkir ke Aside bila diteriaki
 
 struct LevelDef
 {
@@ -25,9 +28,15 @@ struct LevelDef
     double GoalX;
     double Length;
     double ParTime; // detik; lebih cepat dari ini berarti nilai waktu penuh
+    double Medals[3]; // Balap Waktu: batas detik untuk emas, perak, dan perunggu
     std::vector<Stage> Stages; // yang pertama selalu mulai dari 0, yang terakhir selalu Goal
     std::vector<Bend> Bends;
     std::vector<Prop> Props;
+    double BaseWetness = 0.0; // tanah tidak pernah lebih kering dari ini
+    bool bOvercast = false;
+    std::vector<Puddle> Puddles;
+    std::vector<double> Roots; // akar melintang jalan
+    std::vector<Beast> Herd;
 };
 PRSIMCORE_API const LevelDef& GetLevelDef(LevelId Id);
 
@@ -60,6 +69,14 @@ public:
     double GetWetness() const { return Wetness; }
     void SetBridgeRoll(double Radians) { BridgeRoll = Radians; }
     double GetBridgeRoll() const { return BridgeRoll; }
+    // Akar terdekat dari X dalam jarak Reach, atau -1.
+    int RootNear(double X, double Reach) const;
+    // Kerbau tersimpan di belakang rintangan tetap. Away 0 rebah di jalan, 1 sudah menyingkir.
+    int NumHerd() const { return static_cast<int>(Data->Herd.size()); }
+    int HerdIndex(int Obstacle) const { const int I = Obstacle - static_cast<int>(Data->Props.size()); return I >= 0 && I < NumHerd() ? I : -1; }
+    const Obstacle& HerdAt(int Index) const { return Obstacles[Data->Props.size() + static_cast<size_t>(Index)]; }
+    double GetHerdAway(int Index) const { return HerdAway[Index]; }
+    void SetHerdAway(int Index, double Away);
     const std::vector<Obstacle>& GetObstacles() const { return Obstacles; }
     std::vector<Obstacle>& GetObstaclesMutable() { return Obstacles; }
 
@@ -69,5 +86,6 @@ private:
     std::vector<Obstacle> Obstacles;
     double Wetness = 0.0;
     double BridgeRoll = 0.0;
+    double HerdAway[kMaxHerd] = {};
 };
 } // namespace PRSim

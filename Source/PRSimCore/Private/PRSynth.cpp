@@ -40,7 +40,7 @@ std::vector<float> RenderSound(SoundId Id, double Intensity, std::uint64_t Seed)
     Random R(Seed * 7919 + static_cast<std::uint64_t>(Id));
     const double I = Clamp(Intensity, 0.0, 1.0);
     const double Vary = R.Range(0.93, 1.07);
-    static constexpr double kSeconds[] = {0.16, 0.24, 0.18, 0.32, 0.7, 0.35, 0.8, 0.55, 0.6, 0.9, 0.5, 0.35, 0.45, 0.5, 0.8, 0.7, 0.05, 2.4};
+    static constexpr double kSeconds[] = {0.16, 0.24, 0.18, 0.32, 0.7, 0.35, 0.8, 0.55, 0.6, 0.9, 0.5, 0.35, 0.45, 0.5, 0.8, 0.7, 0.05, 2.4, 1.3};
     static_assert(sizeof(kSeconds) / sizeof(kSeconds[0]) == static_cast<size_t>(SoundId::Count), "Durasi tiap suara harus lengkap");
     const double Dur = kSeconds[static_cast<int>(Id) % static_cast<int>(SoundId::Count)];
     std::vector<float> Out(static_cast<size_t>(Dur * kSampleRate));
@@ -78,6 +78,7 @@ std::vector<float> RenderSound(SoundId Id, double Intensity, std::uint64_t Seed)
         case SoundId::GrandmaGasp: S = (V.Step((300 + 190 * U) * Vary, 760, 1500) * 1.3 + Noise * 0.05) * std::sin(kPi * U); break;
         case SoundId::GrandmaPraise: S = V.Step((U < 0.5 ? 285 : 240) * Vary * (1 + 0.03 * Sine(6, T)), 560, 1700) * std::fabs(std::sin(2 * kPi * U)) * 1.3; break;
         case SoundId::Warning: S = (Sine(784, T) + 0.4 * Sine(1568, T)) * std::exp(-9 * std::fmod(T, 0.23)) * 0.6; break;
+        case SoundId::Buffalo: S = (V.Step((92 + 34 * std::sin(kPi * std::min(1.0, U * 1.3))) * Vary, 320 + 260 * std::sin(kPi * U), 880) * 1.9 + L1.Step(Noise, 260) * 0.4) * std::pow(std::sin(kPi * U), 0.6); break;
         case SoundId::Click: S = Ring(1400, 90, T) * 0.7; break;
         default:
         {

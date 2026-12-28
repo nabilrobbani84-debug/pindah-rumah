@@ -19,7 +19,8 @@ enum class Weather : unsigned char { Clear, Cloudy, LightRain, HeavyRain };
 enum class CueType : unsigned char
 {
     PhaseChanged, SectionReached, EventWarning, EventStarted, EventEnded, HouseImpact, PlayerSlipped, PlayerSwept,
-    CalloutStarted, CalloutSuccess, CalloutFailed, CheckpointReset, SnagReleased, Interior
+    CalloutStarted, CalloutSuccess, CalloutFailed, CheckpointReset, SnagReleased, Interior,
+    PostCaught, BuffaloUp
 };
 
 // Kejadian sesaat untuk audio, VFX, dan UI. Keadaan yang harus bertahan ada di snapshot, bukan di sini.
@@ -58,6 +59,7 @@ struct MatchConfig
 {
     std::uint64_t Seed = 1;
     LevelId Level = LevelId::Kampung;
+    MatchMode Mode = MatchMode::Story;
     double Difficulty = 0.5;
     double StartX = 6.0; // tes dapat mulai dari bagian tertentu
     bool bEvents = true;
@@ -69,6 +71,7 @@ class PRSIMCORE_API MatchSim
 public:
     static constexpr double kGrabReach = 1.7;
     static constexpr double kGoalRadius = 0.9;
+    static constexpr double kShooRange = 11.0; // m, jangkauan teriakan ke kerbau
 
     explicit MatchSim(const MatchConfig& InConfig = MatchConfig());
 
@@ -93,6 +96,8 @@ public:
     const std::vector<Cue>& GetCues() const { return Cues; } // hanya dari Step terakhir
     const MatchStats& GetStats() const { return Stats; }
     const ScoreCard& GetScore() const { return Score; }
+    const RaceCard& GetRace() const { return Race; }
+    MatchMode GetMode() const { return Config.Mode; }
     MatchPhase GetPhase() const { return Phase; }
     int GetStage() const { return CurrentStage; } // urutan bagian di level ini
     Section GetSection() const { return Level.StageKind(CurrentStage); }
@@ -110,6 +115,9 @@ private:
     void StepPlayers(double Dt);
     void StepCallout(double Dt);
     void StepWorld(double Dt);
+    void StepRoots(double Dt);
+    void StepHerd(double Dt);
+    void WakeBuffalo(int Index);
     void StepEvents(double Dt);
     void StepObjective(double Dt);
     void KnockDown(MatchPlayer& P, double Seconds, CueType Why);
@@ -126,6 +134,7 @@ private:
     std::vector<Cue> Cues;
     MatchStats Stats;
     ScoreCard Score;
+    RaceCard Race;
     MatchPhase Phase = MatchPhase::Preparing;
     int CurrentStage = 0;
     int Checkpoint = 0;
@@ -145,5 +154,9 @@ private:
     double Grace = 0.0;
     int RoadBlockIndex = -1;
     int LastSnag = -1;
+    double RootTime = 0.0; // sisa waktu tersangkut akar sebelum lepas sendiri
+    std::array<unsigned, kPostCount> RootsPassed{}; // bit per akar yang sudah pernah menahan tiang ini
+    std::array<double, kMaxHerd> HerdNudge{}; // detik rumah menempel pada kerbau yang masih rebah
+    std::array<bool, kMaxHerd> HerdUp{};
 };
 } // namespace PRSim

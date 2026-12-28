@@ -318,7 +318,20 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     for (const Obstacle& O : Obs)
     {
         const double DX = O.Base.X - S.Pos.X, Off = O.Base.Y - M.GetLevel().PathY(O.Base.X);
-        if (O.Height > 0.0 && std::fabs(Off) < 3.0 && DX > -4.0 && DX < 8.0) { Dir.Y += Off > 0 ? -1.1 : 1.1; Pace = std::min(Pace, 0.7); }
+        const double Shift = O.Kind == ObstacleKind::Buffalo ? 1.7 : 1.1;
+        if (O.Height > 0.0 && std::fabs(Off) < 3.0 && DX > -4.0 && DX < 8.0) { Dir.Y += Off > 0 ? -Shift : Shift; Pace = std::min(Pace, 0.7); }
+    }
+    for (const Puddle& W : M.GetLevel().Def().Puddles)
+    {
+        const double DX = W.X - S.Pos.X;
+        if (DX > -4.5 && DX < 8.0) { Dir.Y += W.Offset > 0 ? -1.4 : 1.4; }
+    }
+    const TerrainSample Here = M.GetLevel().Sample(S.Pos.X, S.Pos.Y);
+    if (Here.Type == Surface::Mud) { Dir.Y -= 0.6 * Here.Current.Y; } // lawan lumpur yang meluncur
+    for (int I = 0; I < M.GetLevel().NumHerd(); ++I)
+    {
+        const double DX = M.GetLevel().HerdAt(I).Base.X - S.Pos.X;
+        if (M.GetLevel().GetHerdAway(I) <= 0.0 && DX > 0.0 && DX < MatchSim::kShooRange) { Out.bCallout = Rng.Unit() < 0.04; }
     }
     Dir *= 1.0 / std::max(0.05, Dir.Length2D());
     if (M.GetSection() == Section::Bridge) { Pace = std::min(Pace, 0.72); }
@@ -338,6 +351,7 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     const double Low = -(S.Rot.Rotate(Arm * 0.0 + HouseCarryingSystem::GripLocal(H.GripOf(Id), H.GetTuning())).Z - H.GetTuning().GripZ);
     Out.Input.Lift = Clamp(Out.Input.Lift + Low * 2.5 * Skill + Noise.X * 0.4, -0.6, 1.0);
     if (S.PostsOnGround > 0) { Out.Input.Lift = std::max(Out.Input.Lift, 0.8); }
+    if (M.GetLevel().RootNear(S.Pos.X, 4.0) >= 0) { Out.Input.Lift = std::max(Out.Input.Lift, 0.9); } // tiang harus lewat di atas akar
     return Out;
 }
 

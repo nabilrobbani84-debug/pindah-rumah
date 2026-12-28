@@ -21,7 +21,9 @@ struct Snapshot
     BalanceState Balance = BalanceState::Resting;
     MatchPhase Phase = MatchPhase::Preparing;
     LevelId Level = LevelId::Kampung;
+    MatchMode Mode = MatchMode::Story;
     int Stage = 0;                  // urutan bagian di level itu
+    double Herd[kMaxHerd] = {};     // kerbau: 0 rebah di jalan, 1 sudah menyingkir
     Section Where = Section::Start; // jenis bagiannya; tidak dikirim, dihitung dari Level dan Stage
     EventType Event = EventType::None;
     bool bEventStarted = false;

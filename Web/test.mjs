@@ -6,8 +6,8 @@ import texts from '../out/web/js/strings.js';
 import { defaults, readPrefs } from '../out/web/js/prefs.js';
 
 let matches = 0;
-for (const guard of [false, true]) for (const team of [4, 5, 6, 7, 8]) for (const seed of [1, 2]) {
-  core.start({ seed, team, human: true, guard, difficulty: 0.6 });
+for (const level of [0, 1]) for (const guard of [false, true]) for (const team of [4, 5, 6, 7, 8]) for (const seed of [1, 2]) {
+  core.start({ seed, level, team, human: true, guard, difficulty: 0.6 });
   core.autopilot(true);
   let S, everCarried = false;
   for (let i = 0; i < 60 * 500; i++) {
@@ -20,7 +20,7 @@ for (const guard of [false, true]) for (const team of [4, 5, 6, 7, 8]) for (cons
     core.takeCues();
     if (S[K.Phase] === Phase.Finished) break;
   }
-  assert.equal(S[K.Phase], Phase.Finished, `tim ${team} seed ${seed} tidak sampai`);
+  assert.equal(S[K.Phase], Phase.Finished, `level ${level} tim ${team} seed ${seed} tidak sampai`);
   assert.equal(everCarried, !guard);
   assert(core.score().stars >= 2, 'bot terampil harus meraih dua bintang');
   assert(S[BODIES] === 1 && S[BODIES + 8 + 3 * 3 + 2] > S[BODIES + 8 + 2], 'kepala harus di atas panggul');
