@@ -109,17 +109,19 @@ Snapshot CaptureSnapshot(const MatchSim& M)
     S.Stability = H.Stability;
     S.Balance = H.Balance;
     S.Phase = M.GetPhase();
+    S.Level = M.GetLevel().Id();
+    S.Stage = M.GetStage();
     S.Where = M.GetSection();
     S.Event = M.GetDirector().Current().Type;
     S.bEventStarted = M.GetDirector().Current().bStarted;
     S.EventSide = M.GetDirector().Current().Side < 0.0 ? -1.0 : 1.0;
     S.Sky = M.GetWeather();
-    if (const Obstacle* Cart = M.GetCart()) { S.CartX = Cart->Base.X; S.CartSide = Cart->Base.Y > Level01::PathY(Cart->Base.X) ? 1.0 : -1.0; }
+    if (const Obstacle* Cart = M.GetCart()) { S.CartX = Cart->Base.X; S.CartSide = Cart->Base.Y > M.GetLevel().PathY(Cart->Base.X) ? 1.0 : -1.0; }
     S.bCallout = M.GetCalloutTime() > 0.0;
     S.bBoost = M.IsBoosted();
     S.SnaggedPost = M.GetHouse().SnaggedPost();
     S.Wetness = M.GetLevel().GetWetness();
-    S.BridgeRoll = std::atan(M.GetLevel().Sample(110.0, 1.0).Height - M.GetLevel().Sample(110.0, 0.0).Height);
+    S.BridgeRoll = M.GetLevel().GetBridgeRoll();
     S.Time = M.GetStats().Time;
     S.Repair = M.GetRepair();
     S.Fire = M.GetInterior().FireLevel();
@@ -166,7 +168,8 @@ std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S)
     W.Ranged(S.Fire, 0, 1, 5);
     W.Bits(static_cast<std::uint32_t>(S.Balance), 2);
     W.Bits(static_cast<std::uint32_t>(S.Phase), 2);
-    W.Bits(static_cast<std::uint32_t>(S.Where), 3);
+    W.Bits(static_cast<std::uint32_t>(S.Level), 3);
+    W.Bits(static_cast<std::uint32_t>(S.Stage), 3);
     W.Bits(static_cast<std::uint32_t>(S.Event), 4);
     W.Bits((S.bEventStarted ? 1u : 0u) | (S.EventSide > 0.0 ? 2u : 0u) | (S.bCallout ? 4u : 0u) | (S.bBoost ? 8u : 0u), 4);
     W.Bits(static_cast<std::uint32_t>(S.Sky), 2);
@@ -229,7 +232,10 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     S.Fire = R.Ranged(0, 1, 5);
     S.Balance = R.Enum<BalanceState>(2, 4);
     S.Phase = R.Enum<MatchPhase>(2, 4);
-    S.Where = R.Enum<Section>(3, kSectionCount);
+    S.Level = R.Enum<LevelId>(3, kLevelCount);
+    S.Stage = static_cast<int>(R.Bits(3));
+    if (!R.bOk || S.Stage >= static_cast<int>(GetLevelDef(S.Level).Stages.size())) { return false; }
+    S.Where = GetLevelDef(S.Level).Stages[static_cast<size_t>(S.Stage)].Kind;
     S.Event = R.Enum<EventType>(4, kEventCount);
     const std::uint32_t Flags = R.Bits(4);
     S.bEventStarted = (Flags & 1u) != 0;
@@ -305,7 +311,7 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     if (S.Phase == MatchPhase::Broken) { return "Tutorial.Repair"; }
     if (P.Mode == PlayerMode::Free) { return "Tutorial.Grab"; }
     if (S.SnaggedPost >= 0) { return "Tutorial.Snag"; }
-    if (std::fabs(S.Pos.X - Level01::kGoalX) < 2.5) { return std::fabs(WrapAngle(S.Rot.Yaw())) < DegToRad(10) ? "Tutorial.Lower" : "Tutorial.Turn"; }
+    if (std::fabs(S.Pos.X - GetLevelDef(S.Level).GoalX) < 2.5) { return std::fabs(WrapAngle(S.Rot.Yaw())) < DegToRad(10) ? "Tutorial.Lower" : "Tutorial.Turn"; }
     int Carriers = 0, Holding = 0;
     double Weakest = 1.0;
     for (const NetPlayer& O : S.Players) { Carriers += O.bActive && O.Role == PlayerRole::Carrier ? 1 : 0; }

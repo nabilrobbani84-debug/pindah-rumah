@@ -4,13 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OBJ=out/web-obj; DIST=out/web
-mkdir -p "$OBJ/inc/gnu" "$DIST/js"
+mkdir -p "$OBJ/inc/gnu" "$DIST/js"; rm -f "$OBJ"/*.o # sisa berkas yang sudah berganti nama jangan ikut ditautkan
 : > "$OBJ/inc/gnu/stubs-32.h" # glibc 64-bit tidak menyertakan berkas ini; wasm32 hanya butuh keberadaannya
 GCC=$(ls -d /usr/include/c++/* | sort -V | tail -1); V=$(basename "$GCC")
 FLAGS=(--target=wasm32 -std=c++20 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -fvisibility=hidden -mbulk-memory -msign-ext -mnontrapping-fptoint -nostdlibinc
   -isystem "$OBJ/inc" -isystem "$GCC" -isystem "/usr/include/x86_64-linux-gnu/c++/$V" -isystem /usr/include/x86_64-linux-gnu -isystem /usr/include -ISource/PRSimCore/Public)
 PIDS=()
-for F in Source/PRSimCore/Private/PR{Body,Bots,Director,HouseCarrying,Interior,Level01,Match,Net,Score,Session,Synth}.cpp Web/src/bridge.cpp; do
+for F in Source/PRSimCore/Private/PR{Body,Bots,Director,HouseCarrying,Interior,Level,Match,Net,Score,Session,Synth}.cpp Web/src/bridge.cpp; do
   clang++ "${FLAGS[@]}" -c "$F" -o "$OBJ/$(basename "$F" .cpp).o" & PIDS+=($!)
 done
 clang++ "${FLAGS[@]}" -fno-builtin -c Web/src/runtime.cpp -o "$OBJ/runtime.o" & PIDS+=($!)

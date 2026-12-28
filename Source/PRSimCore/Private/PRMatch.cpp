@@ -2,10 +2,10 @@
 
 namespace PRSim
 {
-MatchSim::MatchSim(const MatchConfig& InConfig) : Config(InConfig), House(InConfig.Carry), Director(InConfig.Seed)
+MatchSim::MatchSim(const MatchConfig& InConfig) : Config(InConfig), Level(InConfig.Level), House(InConfig.Carry), Director(InConfig.Seed)
 {
-    House.Reset(Config.StartX, Level01::PathY(Config.StartX), Level01::PathYaw(Config.StartX), Level);
-    CurrentSection = Checkpoint = Level01::SectionAt(Config.StartX);
+    House.Reset(Config.StartX, Level.PathY(Config.StartX), Level.PathYaw(Config.StartX), Level);
+    CurrentStage = Checkpoint = Level.StageAt(Config.StartX);
 }
 
 int MatchSim::NumPlayers() const
@@ -26,7 +26,7 @@ Weather MatchSim::GetWeather() const
     // Mendung selalu mendahului dan mengikuti hujan, jadi langit ikut memberi peringatan.
     return (Director.Current().Type == EventType::SuddenRain || Level.GetWetness() > 0.05) ? Weather::Cloudy : Weather::Clear;
 }
-double MatchSim::DistanceToGoal() const { return (House.GetState().Pos - Level01::GoalPosition()).Length2D(); }
+double MatchSim::DistanceToGoal() const { return (House.GetState().Pos - Level.GoalPosition()).Length2D(); }
 
 void MatchSim::RefreshMass()
 {
@@ -158,7 +158,7 @@ void MatchSim::StepPlayers(double Dt)
             if (Level.Sample(P.Pos.X, P.Pos.Y).WaterDepth > 0.6)
             {
                 const double X = House.GetState().Pos.X - 5.0;
-                P.Pos = {X, Level01::PathY(X), Level.Sample(X, Level01::PathY(X)).Height};
+                P.Pos = {X, Level.PathY(X), Level.Sample(X, Level.PathY(X)).Height};
                 P.bExternalMove = false;
             }
         }
@@ -201,7 +201,7 @@ void MatchSim::StepEvents(double Dt)
 {
     const EventType Before = Director.Current().Type;
     DirectorContext C;
-    C.Where = CurrentSection;
+    C.Where = GetSection();
     C.Stability = House.GetState().Stability;
     C.ItemsFallen = Interior.NumFallen();
     for (const MatchPlayer& P : Players) { C.PlayersDown += (P.IsActive() && P.Mode == PlayerMode::Down) ? 1 : 0; }
@@ -232,8 +232,8 @@ void MatchSim::StepEvents(double Dt)
     else if (E.Type == EventType::RoadBlock)
     {
         // Gerobak menepi di salah satu sisi jauh di depan; masih menyisakan jalur selebar rumah.
-        const double X = std::min(H.Pos.X + 11.0, Level01::SectionStart(Section::Goal) - 1.0);
-        const double Y = Level01::PathY(X) + E.Side * 2.6;
+        const double X = std::min(H.Pos.X + 11.0, Level.SectionStart(Section::Goal) - 1.0);
+        const double Y = Level.PathY(X) + E.Side * 2.6;
         const Obstacle O{{X, Y, Level.Sample(X, Y).Height}, 0.6, 1.4, ObstacleKind::Cart};
         if (RoadBlockIndex < 0) { RoadBlockIndex = static_cast<int>(Level.GetObstacles().size()); Level.GetObstaclesMutable().push_back(O); }
         else { Level.GetObstaclesMutable()[RoadBlockIndex] = O; }
@@ -251,7 +251,7 @@ void MatchSim::StepWorld(double Dt)
     Level.SetWetness(Wet + (RainTime > 0.0 ? (bHeavyRain ? 0.14 : 0.07) : -0.015) * Dt);
 
     // Jembatan berayun karena kejadian, atau karena tim berjalan terlalu cepat di atasnya.
-    if (CurrentSection == Section::Bridge)
+    if (GetSection() == Section::Bridge)
     {
         const double Rush = std::max(0.0, H.Vel.Length2D() - 1.15);
         SwayAmp = Clamp(SwayAmp + (Rush * 0.05 - 0.012) * Dt, 0.0, DegToRad(5.0));
@@ -287,9 +287,9 @@ void MatchSim::StepWorld(double Dt)
 
 void MatchSim::ResetToCheckpoint()
 {
-    const double X = Level01::SectionStart(Checkpoint) + (Checkpoint == Section::Start ? Config.StartX : 1.0);
+    const double X = Level.StageFrom(Checkpoint) + (Checkpoint == 0 ? Config.StartX : 1.0);
     ++Stats.CheckpointResets;
-    House.Reset(X, Level01::PathY(X), Level01::PathYaw(X), Level);
+    House.Reset(X, Level.PathY(X), Level.PathYaw(X), Level);
     for (MatchPlayer& P : Players)
     {
         if (!P.IsActive() || P.Role == PlayerRole::Guard) { continue; }
@@ -301,17 +301,17 @@ void MatchSim::ResetToCheckpoint()
     }
     StuckTime = NoProgressTime = 0.0;
     Grace = 6.0;
-    Push(CueType::CheckpointReset, static_cast<int>(Checkpoint));
+    Push(CueType::CheckpointReset, static_cast<int>(Level.StageKind(Checkpoint)));
 }
 
 void MatchSim::StepObjective(double Dt)
 {
     const HouseState& H = House.GetState();
-    const Section Now = Level01::SectionAt(H.Pos.X);
-    if (Now > CurrentSection)
+    const int Now = Level.StageAt(H.Pos.X);
+    if (Now > CurrentStage)
     {
-        CurrentSection = Checkpoint = Now;
-        Push(CueType::SectionReached, static_cast<int>(Now));
+        CurrentStage = Checkpoint = Now;
+        Push(CueType::SectionReached, static_cast<int>(GetSection()), Now);
     }
 
     // Menyeret rumah juga dihitung berangkat; tanpa ini tim yang kesulitan mengangkat tidak pernah bisa selesai.
@@ -341,8 +341,8 @@ void MatchSim::StepObjective(double Dt)
     }
 
     // Keluar jauh dari jalur atau tercebur: beri waktu untuk pulih sendiri sebelum dikembalikan ke checkpoint.
-    const double Off = std::fabs(H.Pos.Y - Level01::PathY(H.Pos.X));
-    const bool bLost = Off > 9.0 || H.Pos.X < -4.0 || H.Pos.X > Level01::kGoalX + 9.0 || (CurrentSection == Section::Bridge && Off > 2.2 && H.Pos.Z < 1.3);
+    const double Off = std::fabs(H.Pos.Y - Level.PathY(H.Pos.X));
+    const bool bLost = Off > 9.0 || H.Pos.X < -4.0 || H.Pos.X > Level.GoalX() + 9.0 || (GetSection() == Section::Bridge && Off > 2.2 && H.Pos.Z < 1.3);
     StuckTime = bLost ? StuckTime + Dt : 0.0;
     // Pengawas kemajuan: tim yang terus mendorong tanpa hasil juga ditolong. Istirahat tidak dihitung.
     bool bPushing = false;
@@ -360,7 +360,7 @@ void MatchSim::StepObjective(double Dt)
     PlacedTime = bPlaced ? PlacedTime + Dt : 0.0;
     if (PlacedTime > 1.5 && Phase == MatchPhase::Carrying)
     {
-        Score = ComputeScore(Stats, H.Integrity, Interior, Config.ParTime);
+        Score = ComputeScore(Stats, H.Integrity, Interior, Level.Def().ParTime);
         SetPhase(MatchPhase::Finished);
     }
 }

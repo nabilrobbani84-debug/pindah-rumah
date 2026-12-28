@@ -39,12 +39,12 @@ void APRLevelActor::BeginPlay()
     if (!IsNetMode(NM_DedicatedServer)) { BuildScenery(); }
 }
 
-double APRLevelActor::TerrainHeight(const PRSim::Level01& Source, double X, double Y)
+double APRLevelActor::TerrainHeight(const PRSim::LevelMap& Source, double X, double Y)
 {
     // Di jembatan, Sample() mengembalikan tinggi papan; mesh tanah memerlukan dasar sungai di bawahnya.
-    if (PRSim::Level01::SectionAt(X) == PRSim::Section::Bridge)
+    if (Source.SectionAt(X) == PRSim::Section::Bridge)
     {
-        const double Center = PRSim::Level01::PathY(X), Edge = PRSim::Level01::kBridgeHalfWidth + 0.02;
+        const double Center = Source.PathY(X), Edge = PRSim::LevelMap::kBridgeHalfWidth + 0.02;
         if (FMath::Abs(Y - Center) < Edge) { Y = Center + (Y >= Center ? Edge : -Edge); }
     }
     // Perbukitan rendah di tepi supaya cakrawala tidak kosong.
@@ -86,7 +86,7 @@ void APRLevelActor::BuildTerrain()
             for (int32 CY = 0; CY < CellsY; ++CY)
             {
                 const double X = kMinX + (StartX + CX + 0.5) * kCell, Y = -kHalfY + (CY + 0.5) * kCell;
-                const double Off = FMath::Abs(Y - PRSim::Level01::PathY(X));
+                const double Off = FMath::Abs(Y - Level.PathY(X));
                 const PRSim::TerrainSample Ground = Level.Sample(X, Y);
                 int32 Kind = static_cast<int32>(Ground.Type);
                 const bool bOpen = Ground.Type == Surface::DryDirt && Off > 3.2 + 0.5 * FMath::Sin(X * 0.8);
@@ -116,7 +116,7 @@ void APRLevelActor::BuildTerrain()
 
 void APRLevelActor::BuildBridge()
 {
-    const double From = PRSim::Level01::SectionStart(PRSim::Section::Bridge), To = PRSim::Level01::SectionStart(PRSim::Section::River);
+    const double From = Level.SectionStart(PRSim::Section::Bridge), To = Level.SectionStart(PRSim::Section::River);
     // Pijakan tetap untuk CharacterMovement; ayunan hanya mengubah tampilan papan dan fisika rumah.
     TArray<FVector> V;
     TArray<int32> T;
@@ -124,10 +124,10 @@ void APRLevelActor::BuildBridge()
     TArray<FVector2D> UV;
     for (double X = From; X <= To + 0.01; X += 1.0)
     {
-        const double Center = PRSim::Level01::PathY(X), Z = Level.Sample(X, Center).Height;
+        const double Center = Level.PathY(X), Z = Level.Sample(X, Center).Height;
         for (const double Side : {-1.0, 1.0})
         {
-            V.Add(FVector(X, Center + Side * PRSim::Level01::kBridgeHalfWidth, Z) * 100.0);
+            V.Add(FVector(X, Center + Side * PRSim::LevelMap::kBridgeHalfWidth, Z) * 100.0);
             N.Add(FVector::UpVector);
             UV.Add(FVector2D(X, Side));
         }
@@ -150,7 +150,7 @@ void APRLevelActor::BuildBridge()
     {
         for (const double Side : {-1.0, 1.0})
         {
-            const FVector Top(X * 100.0, (PRSim::Level01::PathY(X) + Side * (PRSim::Level01::kBridgeHalfWidth + 0.05)) * 100.0, 130.0);
+            const FVector Top(X * 100.0, (Level.PathY(X) + Side * (PRSim::LevelMap::kBridgeHalfWidth + 0.05)) * 100.0, 130.0);
             Posts->AddInstance(PR::SegmentTransform(Top - FVector(0.0, 0.0, 300.0), Top, 9.0f));
         }
     }
@@ -275,7 +275,7 @@ void APRLevelActor::BuildScenery()
         {
             for (const double Side : {-1.0, 1.0})
             {
-                const double Y = PRSim::Level01::PathY(X) + Side * Off + Random.FRandRange(-0.08f, 0.08f);
+                const double Y = Level.PathY(X) + Side * Off + Random.FRandRange(-0.08f, 0.08f);
                 Rice->AddInstance(PR::ShapeTransform(Ground(X, Y) + FVector(0.0, 0.0, 30.0), FVector(17.0, 17.0, Random.FRandRange(62.0f, 86.0f))));
             }
         }
@@ -285,7 +285,7 @@ void APRLevelActor::BuildScenery()
     Tufts->SetCullDistances(3000, 6500);
     for (int32 I = 0; I < FMath::RoundToInt(5200 * Density); ++I)
     {
-        const double X = Random.FRandRange(-25.0f, 238.0f), Off = Random.FRandRange(3.8f, 26.0f) * (Random.FRand() < 0.5f ? -1.0f : 1.0f), Y = PRSim::Level01::PathY(X) + Off;
+        const double X = Random.FRandRange(-25.0f, 238.0f), Off = Random.FRandRange(3.8f, 26.0f) * (Random.FRand() < 0.5f ? -1.0f : 1.0f), Y = Level.PathY(X) + Off;
         const PRSim::TerrainSample At = Level.Sample(X, Y);
         if (At.Type != PRSim::Surface::DryDirt || At.WaterDepth > 0.0) { continue; }
         Tufts->AddInstance(PR::ShapeTransform(Ground(X, Y) + FVector(0.0, 0.0, 9.0), FVector(16.0, 16.0, Random.FRandRange(20.0f, 46.0f))));
@@ -294,16 +294,16 @@ void APRLevelActor::BuildScenery()
     for (int32 I = 0; I < FMath::RoundToInt(64 * FMath::Max(Density, 0.5f)); ++I)
     {
         const double X = Random.FRandRange(-22.0f, 236.0f), Side = Random.FRand() < 0.5f ? -1.0 : 1.0, Off = Random.FRandRange(12.0f, 30.0f);
-        const PRSim::Section Where = PRSim::Level01::SectionAt(X);
+        const PRSim::Section Where = Level.SectionAt(X);
         if (Where == PRSim::Section::Bridge || Where == PRSim::Section::River || (Where == PRSim::Section::RiceField && Off < 21.0)) { continue; }
-        AddPalm(Ground(X, PRSim::Level01::PathY(X) + Side * Off), Random.FRandRange(650.0f, 1050.0f), Random);
+        AddPalm(Ground(X, Level.PathY(X) + Side * Off), Random.FRandRange(650.0f, 1050.0f), Random);
     }
     UInstancedStaticMeshComponent* Bamboo = PR::AddInstances(Root, EShape::Cylinder, PR::MakeColor(this, FLinearColor(0.36f, 0.42f, 0.12f)), true);
     for (const double X : {66.0, 74.0, 85.0, 131.0, 153.0})
     {
         for (int32 I = 0; I < 16; ++I)
         {
-            const FVector Foot = Ground(X + Random.FRandRange(-1.2f, 1.2f), PRSim::Level01::PathY(X) + (FMath::Fmod(X, 2.0) < 1.0 ? 9.0 : -9.0) + Random.FRandRange(-1.2f, 1.2f));
+            const FVector Foot = Ground(X + Random.FRandRange(-1.2f, 1.2f), Level.PathY(X) + (FMath::Fmod(X, 2.0) < 1.0 ? 9.0 : -9.0) + Random.FRandRange(-1.2f, 1.2f));
             Bamboo->AddInstance(PR::SegmentTransform(Foot, Foot + FVector(Random.FRandRange(-120.0f, 120.0f), Random.FRandRange(-120.0f, 120.0f), Random.FRandRange(620.0f, 900.0f)), 5.0f));
         }
     }
@@ -312,11 +312,11 @@ void APRLevelActor::BuildScenery()
     UMaterialInterface* RoofMaterial = PR::MakeColor(this, FLinearColor(0.17f, 0.11f, 0.08f));
     for (const FVector2D& Spot : {FVector2D(162.0, 10.5), FVector2D(171.0, -11.0), FVector2D(181.0, 11.0), FVector2D(190.0, -10.5), FVector2D(-2.0, 12.0), FVector2D(9.0, -13.0)})
     {
-        AddVillageHouse(Ground(Spot.X, PRSim::Level01::PathY(Spot.X) + Spot.Y), Spot.Y > 0.0 ? -90.0 : 90.0, Wall, RoofMaterial);
+        AddVillageHouse(Ground(Spot.X, Level.PathY(Spot.X) + Spot.Y), Spot.Y > 0.0 ? -90.0 : 90.0, Wall, RoofMaterial);
     }
     // Umpak batu dan umbul-umbul di titik tujuan.
     UMaterialInterface* Stone = PR::MakeColor(this, FLinearColor(0.55f, 0.54f, 0.50f));
-    const FVector Goal = PR::ToCm(PRSim::Level01::GoalPosition());
+    const FVector Goal = PR::ToCm(Level.GoalPosition());
     for (int32 I = 0; I < PRSim::kPostCount; ++I)
     {
         const FVector Post = PR::ToCm(PRSim::HouseCarryingSystem::PostLocal(I, PRSim::CarryTuning()));
@@ -331,7 +331,7 @@ void APRLevelActor::BuildScenery()
     // Air sungai dan genangan sawah.
     UMaterialInterface* Water = PR::MakeColor(this, FLinearColor(0.05f, 0.16f, 0.18f));
     const double RiverFrom = 93.5, RiverTo = 153.0;
-    PR::AddShape(Root, EShape::Cube, FVector((RiverFrom + RiverTo) * 50.0, 0.0, PRSim::Level01::WaterLevel() * 100.0 - 1.0), FVector((RiverTo - RiverFrom) * 100.0, 5600.0, 2.0), Water)->SetCastShadow(false);
+    PR::AddShape(Root, EShape::Cube, FVector((RiverFrom + RiverTo) * 50.0, 0.0, Level.WaterLevel() * 100.0 - 1.0), FVector((RiverTo - RiverFrom) * 100.0, 5600.0, 2.0), Water)->SetCastShadow(false);
     PR::AddShape(Root, EShape::Cube, FVector(4000.0, 200.0, -34.0), FVector(3300.0, 4300.0, 2.0), Water)->SetCastShadow(false);
 }
 
@@ -352,16 +352,16 @@ void APRLevelActor::Tick(float DeltaTime)
     Super::Tick(DeltaTime);
     const APRGameState* State = GetWorld()->GetGameState<APRGameState>();
     if (!Planks || !State || !State->HasView()) { return; }
-    const PRSim::Level01& Now = State->GetViewLevel();
-    const double From = PRSim::Level01::SectionStart(PRSim::Section::Bridge);
+    const PRSim::LevelMap& Now = State->GetViewLevel();
+    const double From = Level.SectionStart(PRSim::Section::Bridge);
     TArray<FTransform> Transforms;
     Transforms.Reserve(Planks->GetInstanceCount());
     for (int32 I = 0; I < Planks->GetInstanceCount(); ++I)
     {
-        const double X = From + kPlank * (I + 0.5), Center = PRSim::Level01::PathY(X);
+        const double X = From + kPlank * (I + 0.5), Center = Level.PathY(X);
         const double Z = Now.Sample(X, Center).Height, Edge = Now.Sample(X, Center + 1.0).Height;
         const FQuat Roll(FVector::ForwardVector, FMath::Atan2(Edge - Z, 1.0));
-        Transforms.Add(FTransform(Roll, FVector(X, Center, Z - 0.03) * 100.0, FVector(kPlank * 0.93, PRSim::Level01::kBridgeHalfWidth * 2.0, 0.06)));
+        Transforms.Add(FTransform(Roll, FVector(X, Center, Z - 0.03) * 100.0, FVector(kPlank * 0.93, PRSim::LevelMap::kBridgeHalfWidth * 2.0, 0.06)));
     }
     Planks->BatchUpdateInstancesTransforms(0, Transforms, true, true, true);
 
@@ -371,7 +371,7 @@ void APRLevelActor::Tick(float DeltaTime)
     if (Cart->IsVisible() != bCart) { Cart->SetVisibility(bCart, true); }
     if (bCart)
     {
-        const double Y = PRSim::Level01::PathY(View.CartX) + View.CartSide * 2.6;
+        const double Y = Level.PathY(View.CartX) + View.CartSide * 2.6;
         Cart->SetWorldLocationAndRotation(FVector(View.CartX, Y, Now.Sample(View.CartX, Y).Height) * 100.0, FRotator(0.0, 70.0, 0.0));
     }
 }

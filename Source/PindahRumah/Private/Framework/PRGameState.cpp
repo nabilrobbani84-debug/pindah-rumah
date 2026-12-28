@@ -43,7 +43,7 @@ void APRGameState::BeginPlay()
 {
     Super::BeginPlay();
 
-    // Dunia dibangun di tiap mesin dari PRSim::Level01, bukan direplikasi.
+    // Dunia dibangun di tiap mesin dari PRSim::LevelMap, bukan direplikasi.
     UWorld* World = GetWorld();
     FActorSpawnParameters Params;
     Params.Owner = this;

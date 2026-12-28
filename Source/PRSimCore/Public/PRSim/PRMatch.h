@@ -7,7 +7,7 @@
 #include "PRSim/PRDirector.h"
 #include "PRSim/PRHouseCarrying.h"
 #include "PRSim/PRInterior.h"
-#include "PRSim/PRLevel01.h"
+#include "PRSim/PRLevel.h"
 #include "PRSim/PRScore.h"
 
 namespace PRSim
@@ -57,8 +57,8 @@ struct MatchPlayer
 struct MatchConfig
 {
     std::uint64_t Seed = 1;
+    LevelId Level = LevelId::Kampung;
     double Difficulty = 0.5;
-    double ParTime = 210.0;
     double StartX = 6.0; // tes dapat mulai dari bagian tertentu
     bool bEvents = true;
     CarryTuning Carry;
@@ -89,12 +89,13 @@ public:
     const HouseCarryingSystem& GetHouse() const { return House; }
     const HouseInteriorSystem& GetInterior() const { return Interior; }
     const EventDirector& GetDirector() const { return Director; }
-    const Level01& GetLevel() const { return Level; }
+    const LevelMap& GetLevel() const { return Level; }
     const std::vector<Cue>& GetCues() const { return Cues; } // hanya dari Step terakhir
     const MatchStats& GetStats() const { return Stats; }
     const ScoreCard& GetScore() const { return Score; }
     MatchPhase GetPhase() const { return Phase; }
-    Section GetSection() const { return CurrentSection; }
+    int GetStage() const { return CurrentStage; } // urutan bagian di level ini
+    Section GetSection() const { return Level.StageKind(CurrentStage); }
     unsigned GetTick() const { return Tick; }
     double GetCalloutTime() const { return CalloutWindow; }
     double GetRepair() const { return RepairProgress; }
@@ -117,7 +118,7 @@ private:
     void Push(CueType T, int A = 0, int B = 0, double V = 0.0, const Vec3& P = Vec3()) { Cues.push_back({T, A, B, V, P}); }
 
     MatchConfig Config;
-    Level01 Level;
+    LevelMap Level;
     HouseCarryingSystem House;
     HouseInteriorSystem Interior;
     EventDirector Director;
@@ -126,8 +127,8 @@ private:
     MatchStats Stats;
     ScoreCard Score;
     MatchPhase Phase = MatchPhase::Preparing;
-    Section CurrentSection = Section::Start;
-    Section Checkpoint = Section::Start;
+    int CurrentStage = 0;
+    int Checkpoint = 0;
     unsigned Tick = 0;
     double CalloutWindow = 0.0;
     double CalloutCooldown = 0.0;

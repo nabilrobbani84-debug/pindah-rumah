@@ -181,9 +181,9 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
         Way = H.WorldPoint({Here.X < 0 ? -4.4 : 4.4, L.Y > 0 ? 3.0 : -3.0, 0.0});
         if ((Way - P->Pos).Length2D() < 0.5) { Way = Target; }
     }
-    if (Level01::SectionAt(P->Pos.X) == Section::Bridge)
+    if (M.GetLevel().SectionAt(P->Pos.X) == Section::Bridge)
     {
-        const double Mid = Level01::PathY(Way.X), Edge = Level01::kBridgeHalfWidth - 0.35;
+        const double Mid = M.GetLevel().PathY(Way.X), Edge = LevelMap::kBridgeHalfWidth - 0.35;
         Way.Y = Clamp(Way.Y, Mid - Edge, Mid + Edge);
     }
     const Vec3 D{Way.X - P->Pos.X, Way.Y - P->Pos.Y, 0.0};
@@ -243,7 +243,7 @@ BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
     }
     if (M.GetSection() == Section::Bridge)
     {
-        const double Off = S.Pos.Y - Level01::PathY(S.Pos.X), Over = std::fabs(Off) - 0.45, Out1 = Off > 0.0 ? 1.0 : -1.0;
+        const double Off = S.Pos.Y - M.GetLevel().PathY(S.Pos.X), Over = std::fabs(Off) - 0.45, Out1 = Off > 0.0 ? 1.0 : -1.0;
         if (Over > 0.0) { Go.Y = Out1 * std::min(Go.Y * Out1, 0.0) - Out1 * std::min(0.35, Over * 0.8); }
     }
 
@@ -255,7 +255,7 @@ BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
     if (std::fabs(L.Want.Turn) < 0.1 && ToGoal < 2.2 && Pace < 0.2)
     {
         // Di atas umpak, tim merapikan letak rumah sendiri begitu pemimpin berhenti mendorong.
-        const Vec3 Left = Level01::GoalPosition() - S.Pos;
+        const Vec3 Left = M.GetLevel().GoalPosition() - S.Pos;
         Go = ClampLength(Vec3{Left.X, Left.Y, 0.0} * 0.5, 0.3);
         Spin = Clamp(-WrapAngle(S.Rot.Yaw()) * 0.8, -0.25, 0.25);
     }
@@ -295,7 +295,7 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     if (MinStamina < 0.18) { bResting = true; }
     if (MinStamina > 0.85) { bResting = false; }
 
-    const Vec3 Goal = Level01::GoalPosition();
+    const Vec3 Goal = M.GetLevel().GoalPosition();
     const double ToGoal = Goal.X - S.Pos.X;
     const bool bAtGoal = M.DistanceToGoal() < 0.45 && std::fabs(S.Rot.Yaw()) < DegToRad(7);
     if (!bAllHere || bResting || bAtGoal || M.GetPhase() == MatchPhase::Broken)
@@ -310,14 +310,14 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     // Kecepatan rumah yang diinginkan, lalu ubah ke gerakan titik pegangan bot ini.
     const double Ahead = Clamp(ToGoal, -2.0, 3.5);
     const double TX = S.Pos.X + Ahead;
-    Vec3 Dir{Ahead, (ToGoal > 3.5 ? Level01::PathY(TX) : Goal.Y) - S.Pos.Y, 0.0};
+    Vec3 Dir{Ahead, (ToGoal > 3.5 ? M.GetLevel().PathY(TX) : Goal.Y) - S.Pos.Y, 0.0};
     double Pace = ToGoal > 3.5 ? 1.0 : Clamp(Dir.Length2D() / 1.5, 0.15, 1.0);
 
     // Hindari rintangan sementara (gerobak) dengan bergeser ke sisi berlawanan.
     const std::vector<Obstacle>& Obs = M.GetLevel().GetObstacles();
     for (const Obstacle& O : Obs)
     {
-        const double DX = O.Base.X - S.Pos.X, Off = O.Base.Y - Level01::PathY(O.Base.X);
+        const double DX = O.Base.X - S.Pos.X, Off = O.Base.Y - M.GetLevel().PathY(O.Base.X);
         if (O.Height > 0.0 && std::fabs(Off) < 3.0 && DX > -4.0 && DX < 8.0) { Dir.Y += Off > 0 ? -1.1 : 1.1; Pace = std::min(Pace, 0.7); }
     }
     Dir *= 1.0 / std::max(0.05, Dir.Length2D());
@@ -329,7 +329,7 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     const EventType E = M.GetDirector().Current().Type;
     if (E == EventType::Chicken || E == EventType::Ducks || E == EventType::Gust) { Out.Input.bBrace = true; }
 
-    const double YawGoal = ToGoal > 3.5 ? Level01::PathYaw(S.Pos.X + 1.0) : 0.0;
+    const double YawGoal = ToGoal > 3.5 ? M.GetLevel().PathYaw(S.Pos.X + 1.0) : 0.0;
     const double Spin = Clamp(WrapAngle(YawGoal - S.Rot.Yaw()) * 0.8, -0.35, 0.35);
     const Vec3 Arm = S.Rot.Rotate(HouseCarryingSystem::GripLocal(H.GripOf(Id), H.GetTuning()));
     Out.Input.Move = ClampLength(Dir * Pace + Vec3{-Arm.Y, Arm.X, 0.0} * (Spin / H.GetTuning().WalkSpeed) + Noise, 1.0);

@@ -1,7 +1,7 @@
 // Kampung: medan, air, langit, vegetasi, jembatan, rintangan, cuaca, percikan, dan hewan.
 // Bentuk medan yang diinjak selalu dibaca dari simulasi, jadi yang terlihat sama dengan yang dihitung.
 import * as T from 'three';
-import { core, K, Event, SectionStart } from './core.js';
+import { core, K, Event } from './core.js';
 import { randomFrom } from './textures.js';
 import { at, setTurn, yawTurn, smooth, mix, clamp, linear, assetInstances, instanced, matrix, between } from './kit.js';
 
@@ -271,7 +271,7 @@ export function buildWorld(scene, renderer, textures, materials, obstacles) {
   scene.add(assetInstances('SM_BatuSungai', materials, rocks), instanced(pole, poleMaterial, posts), instanced(pole, bambooMaterial, rails));
 
   // Jembatan: papan mengikuti ayunan simulasi, tiang dan tali pegangan diam.
-  const from = SectionStart[3], to = SectionStart[4], plankCount = Math.floor((to - from) / PLANK);
+  const { from, to } = core.shape().find('Bridge'), plankCount = Math.floor((to - from) / PLANK);
   const plankShade = new Float32Array(plankCount * 3), planks = new T.InstancedMesh(new T.BoxGeometry(PLANK * 0.93, 0.07, BRIDGE_HALF * 2), plain(0x9a6c40, 0.82, textures.wood), plankCount);
   for (let i = 0; i < plankCount; i++) plankShade.fill(0.68 + random() * 0.32, i * 3, i * 3 + 3);
   planks.instanceColor = new T.InstancedBufferAttribute(plankShade, 3);

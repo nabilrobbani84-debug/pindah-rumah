@@ -1,4 +1,4 @@
-// Kontrak medan. Level 01 mengimplementasikannya; tes memakai medan datar atau miring.
+// Kontrak medan. LevelMap mengimplementasikannya; tes memakai medan datar atau miring.
 #pragma once
 
 #include "PRSim/PRMath.h"

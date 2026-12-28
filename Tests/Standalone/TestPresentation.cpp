@@ -26,7 +26,7 @@ PR_TEST(Tubuh_IkMenjagaPanjangTulang)
 PR_TEST(Tubuh_BerjalanDiMedanTanpaSentakan)
 {
     // Berjalan, berlari, mengangkat, jatuh, lalu bangkit di atas medan Level 01; tidak boleh ada sendi yang melompat.
-    Level01 L; BodySolver B; BodyInput In; In.Ground = [&](double X, double Y) { return L.Sample(X, Y).Height; };
+    LevelMap L; BodySolver B; BodyInput In; In.Ground = [&](double X, double Y) { return L.Sample(X, Y).Height; };
     double X = 61; BodyPose Prev; int Steps = 0; double MaxJump = 0, MaxBelow = 0, MaxSlide = 0;
     for (int I = 0; I < 60 * 20; ++I)
     {
@@ -85,7 +85,7 @@ PR_TEST(Tutorial_MenjelaskanUjungTerseretDanRumahBelumLurus)
     S.Grips[5].Stamina = 0.3; EXPECT_TRUE(Key() == "Tutorial.Recover");
     S.Balance = BalanceState::Stable; EXPECT_TRUE(Key().empty()); S.Grips[5].Stamina = 0.1; EXPECT_TRUE(Key() == "Tutorial.Rest"); S.Grips[5].Stamina = 1.0;
     Hold({1, 5, 9}); EXPECT_TRUE(Key().empty());
-    S.Pos.X = Level01::kGoalX; EXPECT_TRUE(Key() == "Tutorial.Lower");
+    S.Pos.X = GetLevelDef(S.Level).GoalX; EXPECT_TRUE(Key() == "Tutorial.Lower");
     S.Rot = Quat::FromAxisAngle({0.0, 0.0, 1.0}, DegToRad(16)); EXPECT_TRUE(Key() == "Tutorial.Turn");
 }
 PR_TEST(Tutorial_MengikutiKeadaanDanCuacaBerubah)

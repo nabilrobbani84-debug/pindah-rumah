@@ -61,8 +61,8 @@ private:
         if (In.bInteract || bResting || (Far < 0.6 && std::fabs(S.Rot.Yaw()) < 0.15)) { return In; }
 
         In.Lift = S.PostsOnGround > 0 || H.SnaggedPost() >= 0 || M.GetCalloutTime() > 0.0 ? 1.0 : 0.0;
-        const double Ahead = std::min(S.Pos.X + 4.5, Level01::kGoalX);
-        Vec3 Way{Ahead - S.Pos.X, Level01::PathY(Ahead) - S.Pos.Y, 0.0};
+        const double Ahead = std::min(S.Pos.X + 4.5, M.GetLevel().GoalX());
+        Vec3 Way{Ahead - S.Pos.X, M.GetLevel().PathY(Ahead) - S.Pos.Y, 0.0};
         const double Length = std::max(0.05, Way.Length2D());
         double Speed = Far < 0.6 ? 0.0 : (Far < 4.0 ? std::max(0.2, Far / 4.0) : Pace);
         if (bCareful)
@@ -72,7 +72,7 @@ private:
             const EventType E = M.GetDirector().Current().Type;
             In.bBrace = E == EventType::Chicken || E == EventType::Ducks || E == EventType::Gust || H.GetCarriers()[static_cast<size_t>(H.GripOf(Id))].SlipMeter > 0.45;
             const Obstacle* Cart = M.GetCart();
-            if (Cart && std::fabs(Cart->Base.X - S.Pos.X - 2.5) < 6.5) { Way.Y += Cart->Base.Y > Level01::PathY(Cart->Base.X) ? -1.2 : 1.2; }
+            if (Cart && std::fabs(Cart->Base.X - S.Pos.X - 2.5) < 6.5) { Way.Y += Cart->Base.Y > M.GetLevel().PathY(Cart->Base.X) ? -1.2 : 1.2; }
         }
         In.Move = Way * (Speed / Length);
         return In;

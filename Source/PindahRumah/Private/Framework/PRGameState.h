@@ -28,7 +28,7 @@ public:
     bool HasView() const { return bHasView; }
     const PRSim::Snapshot& GetView() const { return View; }
     // Medan yang sama dengan server, sudah memakai kebasahan dan ayunan jembatan yang sedang ditampilkan.
-    const PRSim::Level01& GetViewLevel() const { return ViewLevel; }
+    const PRSim::LevelMap& GetViewLevel() const { return ViewLevel; }
     double GroundHeight(double X, double Y) const { return ViewLevel.Sample(X, Y).Height; }
     int32 GetExtrapolations() const { return Buffer.Extrapolations(); }
 
@@ -81,7 +81,7 @@ private:
 
     PRSim::InterpolationBuffer Buffer;
     PRSim::Snapshot View;
-    PRSim::Level01 ViewLevel;
+    PRSim::LevelMap ViewLevel;
     int32 BufferMatchId = -1;
     bool bHasView = false;
 };

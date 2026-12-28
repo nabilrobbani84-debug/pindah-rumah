@@ -1,6 +1,6 @@
 # Desain Fisika
 
-Kode: `PRHouseCarrying`, `PRInterior`, `PRTerrain`, dan `PRLevel01` di `Source/PRSimCore`.
+Kode: `PRHouseCarrying`, `PRInterior`, `PRTerrain`, dan `PRLevel` di `Source/PRSimCore`.
 
 ## Mengapa tidak memakai Chaos untuk rumah
 

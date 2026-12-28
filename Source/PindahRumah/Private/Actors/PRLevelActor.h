@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
-#include "PRSim/PRLevel01.h"
+#include "PRSim/PRLevel.h"
 
 #include "PRLevelActor.generated.h"
 
@@ -12,7 +12,7 @@ class UProceduralMeshComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
 
-// Graybox LEVEL 01 - KAMPUNG HALAMAN yang dibangun langsung dari PRSim::Level01, jadi tanah yang terlihat
+// Graybox LEVEL 01 - KAMPUNG HALAMAN yang dibangun langsung dari PRSim::LevelMap, jadi tanah yang terlihat
 // selalu sama dengan tanah yang disimulasikan server. Tabrakannya juga dipakai CharacterMovement di server dedicated.
 UCLASS()
 class APRLevelActor : public AActor
@@ -32,7 +32,7 @@ private:
     void ClearCameraView(const FVector& Target);
     void AddPalm(const FVector& Base, double Height, FRandomStream& Random);
     void AddVillageHouse(const FVector& Base, double Yaw, UMaterialInterface* Wall, UMaterialInterface* RoofMaterial);
-    static double TerrainHeight(const PRSim::Level01& Source, double X, double Y);
+    static double TerrainHeight(const PRSim::LevelMap& Source, double X, double Y);
 
     UPROPERTY() TObjectPtr<USceneComponent> Root;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Chunks;
@@ -43,5 +43,5 @@ private:
     UPROPERTY() TObjectPtr<USceneComponent> Cart;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Canopy; // disembunyikan saat menghalangi kamera
 
-    PRSim::Level01 Level;
+    PRSim::LevelMap Level;
 };

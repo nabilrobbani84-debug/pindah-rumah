@@ -93,7 +93,7 @@ TSharedRef<SWidget> SPRHud::BuildObjective()
             SNew(SBox).HeightOverride(6.0f).WidthOverride(380.0f)
             [
                 SNew(SProgressBar).FillColorAndOpacity(PR::WarnColor())
-                .Percent_Lambda([this]() { return TOptional<float>(IsPlaying() ? static_cast<float>(FMath::Clamp(State()->GetView().Pos.X / PRSim::Level01::kGoalX, 0.0, 1.0)) : 0.0f); })
+                .Percent_Lambda([this]() { return TOptional<float>(IsPlaying() ? static_cast<float>(FMath::Clamp(State()->GetView().Pos.X / PRSim::GetLevelDef(State()->GetView().Level).GoalX, 0.0, 1.0)) : 0.0f); })
             ]
         ]
     ];
@@ -221,8 +221,8 @@ FText SPRHud::ObjectiveText() const
     const PRSim::Snapshot& View = State()->GetView();
     if (View.Phase == PRSim::MatchPhase::Finished) { return PR::Text(TEXT("Hud.Arrived")); }
     if (View.Phase == PRSim::MatchPhase::Broken) { return FText::Format(PR::Text(TEXT("Hud.Repairing")), FText::AsPercent(View.Repair)); }
-    const FText Where = PR::Text(UTF8_TO_TCHAR(PRSim::Level01::SectionKey(View.Where)));
-    const FText Left = FText::AsNumber(FMath::Max(0, FMath::RoundToInt32(PRSim::Level01::kGoalX - View.Pos.X)));
+    const FText Where = PR::Text(UTF8_TO_TCHAR(PRSim::LevelMap::SectionKey(View.Where)));
+    const FText Left = FText::AsNumber(FMath::Max(0, FMath::RoundToInt32(PRSim::GetLevelDef(State()->GetView().Level).GoalX - View.Pos.X)));
     return FText::Format(PR::Text(TEXT("Hud.Objective")), Where, Left, FText::AsTimespan(FTimespan::FromSeconds(FMath::FloorToDouble(View.Time))));
 }
 
@@ -317,7 +317,7 @@ void SPRHud::OnCue(const FPRCue& Cue)
     case CueType::PlayerSwept: Notify(FText::Format(PR::Text(TEXT("Notice.Swept")), PlayerName()), PR::BadColor(), 2.0f); break;
     case CueType::CheckpointReset: Notify(PR::Text(TEXT("Notice.Checkpoint")), PR::WarnColor(), 3.0f); break;
     case CueType::SnagReleased: Notify(PR::Text(TEXT("Notice.SnagReleased")), PR::GoodColor(), 2.0f); break;
-    case CueType::SectionReached: Notify(PR::Text(UTF8_TO_TCHAR(PRSim::Level01::SectionKey(static_cast<PRSim::Section>(FMath::Clamp(static_cast<int32>(Cue.A), 0, PRSim::kSectionCount - 1))))), PR::TextColor(), 2.6f); break;
+    case CueType::SectionReached: Notify(PR::Text(UTF8_TO_TCHAR(PRSim::LevelMap::SectionKey(static_cast<PRSim::Section>(FMath::Clamp(static_cast<int32>(Cue.A), 0, PRSim::kSectionCount - 1))))), PR::TextColor(), 2.6f); break;
     case CueType::HouseImpact: Caption(TEXT("Caption.Impact")); break;
     case CueType::Interior:
         switch (static_cast<PRSim::InteriorEventType>(Cue.A))

@@ -45,7 +45,7 @@ Semua tampilan membaca `APRGameState::GetView()`. Tidak ada tampilan yang menghi
 | `SPRHud`, `SPRMenu` | Antarmuka Slate |
 | `UPRGameInstance`, `UPRGameUserSettings` | Sesi, setelan, kemajuan |
 
-Di sisi inti: `HouseCarryingSystem`, `HouseInteriorSystem`, `EventDirector`, `Level01`, `Session`, `Bot`, dan `MatchSim` yang merangkai semuanya.
+Di sisi inti: `HouseCarryingSystem`, `HouseInteriorSystem`, `EventDirector`, `LevelMap`, `Session`, `Bot`, dan `MatchSim` yang merangkai semuanya.
 
 ## Keputusan
 

@@ -6,7 +6,7 @@ export const Mode = { Free: 0, Carrying: 1, Inside: 2, Down: 3 };
 export const Phase = { Preparing: 0, Carrying: 1, Broken: 2, Finished: 3 };
 export const Balance = ['Balance.Resting', 'Balance.Stable', 'Balance.Unsteady', 'Balance.Critical'];
 export const Sections = ['Start', 'RiceField', 'Mud', 'Bridge', 'River', 'Village', 'Goal'];
-export const SectionStart = [0, 20, 60, 92, 128, 156, 196, 215];
+export const Levels = ['Kampung'];
 export const Cue = { PhaseChanged: 0, SectionReached: 1, EventWarning: 2, EventStarted: 3, EventEnded: 4, HouseImpact: 5, PlayerSlipped: 6, PlayerSwept: 7,
   CalloutStarted: 8, CalloutSuccess: 9, CalloutFailed: 10, CheckpointReset: 11, SnagReleased: 12, Interior: 13 };
 export const Inside = { ItemBump: 0, ItemFell: 1, ItemRecovered: 2, FireStarted: 3, FireOut: 4, GrandmaMood: 5, GrandmaFell: 6, GrandmaRescued: 7, GrandmaFainted: 8, GrandmaPraise: 9, GuardStunned: 10 };
@@ -72,9 +72,9 @@ export const lobby = {
 
 export const core = {
   clock: 0, // detik simulasi sejak pertandingan mulai
-  start({ seed, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
-  startParty({ seed, team, difficulty, skill = 0.8, slot }) { core.clock = 0; wasm.pr_party_begin(seed, team, difficulty, skill, slot); },
-  startGuest(slot) { core.clock = 0; wasm.pr_guest(slot); },
+  start({ seed, level = 0, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, level, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
+  startParty({ seed, level = 0, team, difficulty, skill = 0.8, slot }) { core.clock = 0; wasm.pr_party_begin(seed, level, team, difficulty, skill, slot); },
+  startGuest(slot, level = 0) { core.clock = 0; wasm.pr_guest(slot, level); },
   person: (slot, on) => wasm.pr_person(slot, on ? 1 : 0),
   remote: (slot, x, y, lift, flags) => wasm.pr_remote(slot, x, y, lift, flags),
   remoteDo: (slot, kind, value) => wasm.pr_remote_do(slot, kind, value),
@@ -108,6 +108,13 @@ export const core = {
   sample(x, y, base = false) { const d = doubles(wasm.pr_sample(x, y, base ? 1 : 0), 3); return { height: d[0], type: d[1], water: d[2] }; },
   height: (x, y) => doubles(wasm.pr_sample(x, y, 0), 1)[0],
   path: (x) => wasm.pr_path(x),
+  // Bentuk level yang sedang dipakai. showLevel menggantinya tanpa memulai pertandingan, untuk membangun gambarnya.
+  showLevel: (level) => wasm.pr_level(level),
+  shape() {
+    const d = doubles(wasm.pr_stages(), 21), stages = Array.from({ length: d[0] }, (_, i) => ({ from: d[3 + i * 2], kind: Sections[d[4 + i * 2]] }));
+    stages.forEach((stage, i) => { stage.to = stages[i + 1]?.from ?? d[2]; });
+    return { goal: d[1], length: d[2], stages, find: (kind) => stages.find((stage) => stage.kind === kind) };
+  },
   obstacles: () => Array.from({ length: wasm.pr_obstacle_count() }, (_, i) => { const d = doubles(wasm.pr_obstacle(i), 6); return { x: d[0], y: d[1], z: d[2], radius: d[3], height: d[4], kind: d[5] }; }),
   grip: (i) => Array.from(doubles(wasm.pr_grip(i), 3)),
   post: (i) => Array.from(doubles(wasm.pr_post(i), 3)),

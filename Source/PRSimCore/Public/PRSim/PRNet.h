@@ -20,7 +20,9 @@ struct Snapshot
     double Integrity = 100.0, Stability = 1.0, Wetness = 0.0, BridgeRoll = 0.0, Time = 0.0, Repair = 0.0, Fire = 0.0;
     BalanceState Balance = BalanceState::Resting;
     MatchPhase Phase = MatchPhase::Preparing;
-    Section Where = Section::Start;
+    LevelId Level = LevelId::Kampung;
+    int Stage = 0;                  // urutan bagian di level itu
+    Section Where = Section::Start; // jenis bagiannya; tidak dikirim, dihitung dari Level dan Stage
     EventType Event = EventType::None;
     bool bEventStarted = false;
     double EventSide = 1.0;

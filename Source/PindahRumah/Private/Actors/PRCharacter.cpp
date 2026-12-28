@@ -12,7 +12,7 @@
 float UPRCharacterMovement::GetMaxSpeed() const
 {
     // SpeedScale tidak bergantung pada cuaca, jadi instans statis ini aman dipakai bersama.
-    static const PRSim::Level01 Level;
+    static const PRSim::LevelMap Level;
     const float Base = Super::GetMaxSpeed();
     if (MovementMode != MOVE_Walking || !UpdatedComponent) { return Base; }
     const PRSim::Vec3 At = PR::ToM(UpdatedComponent->GetComponentLocation());

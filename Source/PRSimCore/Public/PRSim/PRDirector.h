@@ -1,7 +1,7 @@
 // EventDirector: memilih kejadian berdasarkan bagian level, tensi, dan kondisi tim. Selalu ada peringatan dulu.
 #pragma once
 
-#include "PRSim/PRLevel01.h"
+#include "PRSim/PRLevel.h"
 #include "PRSim/PRRandom.h"
 
 namespace PRSim

@@ -130,21 +130,21 @@ PR_TEST(Interior_TidakAdaNaNPadaGoncanganEkstrem)
 }
 PR_TEST(Level_JalurMenerusDanBolehDilalui)
 {
-    Level01 L; double Prev = L.Sample(0, Level01::PathY(0)).Height;
-    for (double X = 0; X < Level01::kLength; X += 0.1)
+    LevelMap L; double Prev = L.Sample(0, L.PathY(0)).Height;
+    for (double X = 0; X < L.Length(); X += 0.1)
     {
-        const double H = L.Sample(X, Level01::PathY(X)).Height;
+        const double H = L.Sample(X, L.PathY(X)).Height;
         EXPECT_LT(std::fabs(H - Prev), 0.06); Prev = H;
-        EXPECT_LT(std::fabs(Level01::PathYaw(X)), DegToRad(35));
-        EXPECT_LT(L.Sample(X, Level01::PathY(X)).WaterDepth, 0.7);
+        EXPECT_LT(std::fabs(L.PathYaw(X)), DegToRad(35));
+        EXPECT_LT(L.Sample(X, L.PathY(X)).WaterDepth, 0.7);
     }
     // Rumah yang mengikuti jalur tidak boleh terhalang.
-    for (double X = 4; X < Level01::kGoalX; X += 0.25)
+    for (double X = 4; X < L.GoalX(); X += 0.25)
     {
-        const Quat Q = Quat::FromYaw(Level01::PathYaw(X));
+        const Quat Q = Quat::FromYaw(L.PathYaw(X));
         for (const Obstacle& O : L.GetObstacles())
         {
-            const Vec3 R = Q.Unrotate({O.Base.X - X, O.Base.Y - Level01::PathY(X), 0});
+            const Vec3 R = Q.Unrotate({O.Base.X - X, O.Base.Y - L.PathY(X), 0});
             const Vec3 N{Clamp(R.X, -3, 3), Clamp(R.Y, -2, 2), 0};
             EXPECT_GT((R - N).Length2D(), O.Radius + 0.25);
         }
@@ -152,12 +152,12 @@ PR_TEST(Level_JalurMenerusDanBolehDilalui)
 }
 PR_TEST(Level_KesulitanNaikBertahap)
 {
-    Level01 L;
+    LevelMap L;
     EXPECT_NEAR(L.Sample(10, 0).Traction, 1, 1e-9);
-    EXPECT_LT(L.Sample(75, Level01::PathY(75)).Traction, 0.6);
+    EXPECT_LT(L.Sample(75, L.PathY(75)).Traction, 0.6);
     EXPECT_TRUE(L.Sample(110, 0).Type == Surface::WoodBridge);
     EXPECT_GT(L.Sample(110, 5).WaterDepth, 1.0);
-    EXPECT_GT(L.Sample(142, Level01::PathY(142)).WaterDepth, 0.3);
+    EXPECT_GT(L.Sample(142, L.PathY(142)).WaterDepth, 0.3);
     L.SetWetness(1); EXPECT_LT(L.Sample(10, 0).Traction, 0.8);
 }
 PR_TEST(Director_SelaluAdaPeringatanDanHanyaDiTempatnya)

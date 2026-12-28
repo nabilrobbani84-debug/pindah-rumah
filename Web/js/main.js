@@ -1,6 +1,6 @@
 // Alur permainan: menu, pertandingan, input, kamera, HUD, dan hasil. Aturannya ada di PRSimCore.
 import texts from './strings.js';
-import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, SectionStart, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
+import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
 import { defaults, readPrefs } from './prefs.js';
@@ -45,6 +45,7 @@ try {
 let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], role = 'carrier', seats = '', matchTier = 1;
 let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0];
 const obstacles = core.obstacles(), OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart'];
+let shape = core.shape();
 let party = null, partyStatus = 'connecting'; // connecting, ready, off
 const hosting = () => party?.state === 'host', guesting = () => party?.state === 'guest', together = () => !!party && party.state !== 'off';
 const keys = new Set(), touch = { on: false, stick: null, x: 0, y: 0, look: null, held: new Set() };
@@ -236,7 +237,7 @@ function buildHud() {
   if (guardRole()) { delete meters['Hud.Stamina']; meters.items = document.createElement('div'); $('meters').append(meters.items); } else delete meters.items;
   seats = '';
   for (const old of $('track').querySelectorAll('b')) old.remove();
-  for (const x of SectionStart.slice(1, 7)) { const tick = document.createElement('b'); tick.style.left = `${(x / 206) * 100}%`; $('track').append(tick); }
+  for (const { from } of shape.stages.slice(1)) { const tick = document.createElement('b'); tick.style.left = `${(from / shape.goal) * 100}%`; $('track').append(tick); }
 }
 function flash(key) { const box = meters[key]?.parentElement; if (!box) return; box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit'); }
 const tone = (v) => (v > 0.6 ? 'var(--good)' : v > 0.3 ? 'var(--warn)' : 'var(--bad)');
@@ -264,7 +265,7 @@ function updateHud(now) {
   let fallen = 0; for (let i = 0; i < 8; i++) fallen += S[ITEMS + i * ITEM_SIZE + 7] === 2 ? 1 : 0;
   if (meters.items) { setText(meters.items, fallen ? t('Web.ItemsDown', fallen) : t('Web.AllUpright')); meters.items.style.color = fallen ? 'var(--bad)' : ''; }
   setText($('objective'), S[K.Phase] === Phase.Finished ? t('Hud.Arrived') : t('Hud.Objective', t(`Section.${Sections[S[K.Where]]}`), Math.max(0, Math.round(S[K.Distance])), time(S[K.Time])));
-  const part = clamp(S[K.Pos] / 206, 0, 1) * 100; $('track').querySelector('i').style.width = `${part}%`; $('track').querySelector('svg').style.left = `${part}%`;
+  const part = clamp(S[K.Pos] / shape.goal, 0, 1) * 100; $('track').querySelector('i').style.width = `${part}%`; $('track').querySelector('svg').style.left = `${part}%`;
 
   const tilt = S[K.Tilt], state = S[K.Balance], turn = Math.atan2(S[K.UpY], S[K.UpX]) + (guardRole() ? 0 : houseYaw()) - cam.yaw, r = Math.min(37, tilt * 2.3);
   $('bubble').setAttribute('cx', (Math.sin(turn) * r).toFixed(1)); $('bubble').setAttribute('cy', (-Math.cos(turn) * r).toFixed(1));

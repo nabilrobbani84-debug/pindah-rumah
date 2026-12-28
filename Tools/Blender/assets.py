@@ -217,7 +217,7 @@ def bamboo(detail: int) -> Asset:
 
 
 def bridge(detail: int) -> Asset:
-    """SM_JembatanModul: satu modul 4 m selebar Level01::kBridgeHalfWidth x 2."""
+    """SM_JembatanModul: satu modul 4 m selebar LevelMap::kBridgeHalfWidth x 2."""
     half = 3.4
     parts = planks(WOOD_LIGHT, -2.0, 2.0, -half, half, -0.03, 0.06, 11, detail)
     parts += [box(WOOD, (0, y, -0.16), (4.0, 0.16, 0.2), _bevel(detail, 0.015)) for y in (-2.6, 0.0, 2.6)]

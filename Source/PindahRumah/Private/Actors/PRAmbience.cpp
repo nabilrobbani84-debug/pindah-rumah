@@ -338,7 +338,7 @@ void APRAmbience::UpdateVillagers(const APRGameState& State, float DeltaTime)
     const bool bWarn = View.Event != PRSim::EventType::None && !View.bEventStarted;
     for (int32 I = 0; I < Villagers.Num(); ++I)
     {
-        const double X = kVillagerSpots[I].X, Y = PRSim::Level01::PathY(X) + kVillagerSpots[I].Y;
+        const double X = kVillagerSpots[I].X, Y = State.GetViewLevel().PathY(X) + kVillagerSpots[I].Y;
         const double Distance = FMath::Abs(View.Pos.X - X);
         // Yang jauh tidak dianimasikan; di jarak itu gerakannya tidak terlihat.
         if (Distance > 45.0) { continue; }

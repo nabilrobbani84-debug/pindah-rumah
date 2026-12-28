@@ -41,7 +41,7 @@ struct Game
     std::vector<Bot> Bots;
     InterpolationBuffer Buffer;
     Snapshot View, Latest;
-    Level01 ViewLevel;
+    LevelMap ViewLevel;
     Figure Figures[kBodies];
     PlayerInput Inputs[kMaxPlayers];
     Walker Walkers[kMaxPlayers];
@@ -64,6 +64,7 @@ struct Game
 };
 
 Game* G = nullptr;
+LevelMap Dry; // level yang sedang digambar, dalam keadaan kering dan diam
 double S[kStateSize];
 double CueData[kCueSize * kMaxCues];
 int NumCues = 0;
@@ -80,7 +81,7 @@ void Put(double*& Out, const Vec3& V) { *Out++ = V.X; *Out++ = V.Y; *Out++ = V.Z
 double Toward(double From, double To, double Dt, double Speed) { return From + (To - From) * Clamp(Dt * Speed, 0.0, 1.0); }
 
 // Pemain yang berjalan bebas: percepatan halus dan tidak menembus rintangan, seperti CharacterMovement di Unreal.
-void StepWalker(Walker& W, const PlayerInput& In, const Level01& L)
+void StepWalker(Walker& W, const PlayerInput& In, const LevelMap& L)
 {
     const double Speed = 4.2 * L.Sample(W.Pos.X, W.Pos.Y).SpeedScale * (In.bBrace ? 0.45 : 1.0);
     W.Vel += (In.Move * Speed - W.Vel) * Clamp(kStep * 11.0, 0.0, 1.0);
@@ -93,8 +94,8 @@ void StepWalker(Walker& W, const PlayerInput& In, const Level01& L)
         const double Gap = O.Radius + 0.30, Dist = Away.Length2D();
         if (Dist < Gap && Dist > 1e-6) { W.Pos += Away * ((Gap - Dist) / Dist); }
     }
-    W.Pos.X = Clamp(W.Pos.X, -18.0, 226.0);
-    const double Mid = Level01::PathY(W.Pos.X);
+    W.Pos.X = Clamp(W.Pos.X, -18.0, L.Length() + 11.0);
+    const double Mid = L.PathY(W.Pos.X);
     W.Pos.Y = Clamp(W.Pos.Y, Mid - 17.0, Mid + 17.0);
 }
 
@@ -305,7 +306,7 @@ void AnimateGrandma(double Time, double Dt)
 bool AnimateVillager(int Index, double Dt)
 {
     const Snapshot& V = G->View;
-    const double X = kVillagerSpots[Index][0], Y = Level01::PathY(X) + kVillagerSpots[Index][1];
+    const double X = kVillagerSpots[Index][0], Y = G->ViewLevel.PathY(X) + kVillagerSpots[Index][1];
     if (std::fabs(V.Pos.X - X) > 60.0) { return false; }
     Figure& F = G->Figures[kMaxPlayers + 1 + Index];
     const bool bWarn = V.Event != EventType::None && !V.bEventStarted;
@@ -332,13 +333,17 @@ void WriteFigure(int Index, bool bVisible, double* Out)
     for (const Vec3(*V)[2] : {&P.Shoulder, &P.Elbow, &P.Hand, &P.Hip, &P.Knee, &P.Foot}) { Put(At, (*V)[0]); Put(At, (*V)[1]); }
 }
 
-void NewGame(double Seed, double Difficulty, double Skill, double Delay)
+LevelId ToLevel(int Level) { return static_cast<LevelId>(Level >= 0 && Level < kLevelCount ? Level : 0); }
+
+void NewGame(double Seed, int Level, double Difficulty, double Skill, double Delay)
 {
     delete G;
     MatchConfig C;
+    C.Level = ToLevel(Level);
     C.Seed = static_cast<std::uint64_t>(Seed);
     C.Difficulty = Clamp(Difficulty, 0.0, 1.0);
     G = new Game(C, Delay);
+    G->ViewLevel = Dry = LevelMap(C.Level);
     for (int I = 0; I < kMaxPlayers; ++I) { G->Bots.emplace_back(I, Skill, C.Seed); }
     NumCues = 0;
 }
@@ -367,9 +372,9 @@ void __wasm_call_ctors();
 void PR_EXPORT(pr_boot)() { __wasm_call_ctors(); }
 
 // Tanpa manusia, semua peran dijalankan bot (dipakai latar menu dan uji).
-void PR_EXPORT(pr_start)(double Seed, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
+void PR_EXPORT(pr_start)(double Seed, int Level, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
 {
-    NewGame(Seed, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Difficulty, Skill, 0.035);
     Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
     const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
     for (int I = 0; I < Team; ++I)
@@ -437,9 +442,9 @@ int PR_EXPORT(pr_party_slot)(int Slot, int Field)
 const char* PR_EXPORT(pr_party_name)(int Slot) { return ValidSlot(Slot) ? Party.GetSlots()[static_cast<size_t>(Slot)].Name.c_str() : ""; }
 
 // Mulai pertandingan dari isi lobi. Bot mengisi sampai Team orang; urutannya sama dengan APRGameMode::StartMatch.
-void PR_EXPORT(pr_party_begin)(double Seed, int Team, double Difficulty, double Skill, int Self)
+void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Team, double Difficulty, double Skill, int Self)
 {
-    NewGame(Seed, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Difficulty, Skill, 0.035);
     const auto& Members = Party.GetSlots();
     bool bGuard = false;
     int Count = 0;
@@ -488,9 +493,9 @@ const std::uint8_t* PR_EXPORT(pr_snapshot)() { Packet = G ? EncodeSnapshot(Captu
 int PR_EXPORT(pr_snapshot_len)() { return static_cast<int>(Packet.size()); }
 
 // ---- Main bersama, sisi tamu
-void PR_EXPORT(pr_guest)(int Slot)
+void PR_EXPORT(pr_guest)(int Slot, int Level)
 {
-    NewGame(1.0, 0.5, 0.8, 0.15);
+    NewGame(1.0, Level, 0.5, 0.8, 0.15);
     G->bGuest = true;
     G->Human = ValidSlot(Slot) ? Slot : 0;
 }
@@ -500,7 +505,7 @@ int PR_EXPORT(pr_receive)(int Length, double Now, double At, int GuardItem)
     if (!G || !G->bGuest || Length <= 0 || Length > static_cast<int>(sizeof(Text))) { return 0; }
     const std::vector<std::uint8_t> Bytes(reinterpret_cast<const std::uint8_t*>(Text), reinterpret_cast<const std::uint8_t*>(Text) + Length);
     Snapshot In;
-    if (!DecodeSnapshot(Bytes, In)) { return 0; }
+    if (!DecodeSnapshot(Bytes, In) || In.Level != Dry.Id()) { return 0; }
     G->Buffer.Push(In, Now);
     if (G->Buffer.Size() > 1 && In.Tick < G->Latest.Tick) { return 1; } // terlambat: cukup untuk interpolasi
     G->Latest = In;
@@ -571,7 +576,7 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
         V.Stability, V.Wetness, V.BridgeRoll, V.Repair, V.Fire,
         static_cast<double>(V.bCallout), static_cast<double>(V.bBoost), static_cast<double>(V.SnaggedPost), V.GrandmaComposure, static_cast<double>(V.GrandmaPoseState),
         V.GuardStun, static_cast<double>(V.GuardTarget), static_cast<double>(G->bGuest ? G->GuardItem : G->Sim.GetInterior().GetGuard().TargetItem), V.CartX, V.CartSide,
-        (V.Pos - Level01::GoalPosition()).Length2D(), RadToDeg(V.Rot.Tilt()), V.Pos.X, V.Pos.Y, V.Pos.Z,
+        (V.Pos - G->ViewLevel.GoalPosition()).Length2D(), RadToDeg(V.Rot.Tilt()), V.Pos.X, V.Pos.Y, V.Pos.Z,
         V.Rot.W, V.Rot.X, V.Rot.Y, V.Rot.Z, V.Vel.X, V.Vel.Y, V.Vel.Z,
         Me ? static_cast<double>(Me->Mode) : -1.0, static_cast<double>(NearGrip), static_cast<double>(MyGrip),
         MyGrip >= 0 ? V.Grips[MyGrip].Stamina : 1.0, MyGrip >= 0 ? V.Grips[MyGrip].Slip : 0.0, MyGrip >= 0 ? V.Grips[MyGrip].Load : 0.0,
@@ -634,26 +639,35 @@ double PR_EXPORT(pr_score)(int Index)
 // Medan pada cuaca saat ini: tinggi, jenis permukaan, kedalaman air. bBase memberi dasar sungai di bawah papan jembatan.
 double* PR_EXPORT(pr_sample)(double X, double Y, int bBase)
 {
-    static Level01 Dry;
-    const Level01& L = bBase || !G ? Dry : G->ViewLevel;
-    if (bBase && Level01::SectionAt(X) == Section::Bridge)
+    const LevelMap& L = bBase || !G ? Dry : G->ViewLevel;
+    if (bBase && L.SectionAt(X) == Section::Bridge)
     {
-        const double Mid = Level01::PathY(X), Edge = Level01::kBridgeHalfWidth + 0.02;
+        const double Mid = L.PathY(X), Edge = LevelMap::kBridgeHalfWidth + 0.02;
         if (std::fabs(Y - Mid) < Edge) { Y = Mid + (Y >= Mid ? Edge : -Edge); }
     }
     const TerrainSample T = L.Sample(X, Y);
     SampleData[0] = T.Height;
     SampleData[1] = static_cast<double>(T.Type);
     SampleData[2] = T.WaterDepth;
-    SampleData[3] = Level01::PathY(X);
+    SampleData[3] = L.PathY(X);
     return SampleData;
 }
-double PR_EXPORT(pr_path)(double X) { return Level01::PathY(X); }
-int PR_EXPORT(pr_obstacle_count)() { static const Level01 L; return static_cast<int>(L.GetObstacles().size()); }
+// Bentuk level: jumlah bagian, tujuan, panjang, lalu pasangan (awal, jenis) tiap bagian.
+void PR_EXPORT(pr_level)(int Level) { Dry = LevelMap(ToLevel(Level)); }
+double* PR_EXPORT(pr_stages)()
+{
+    static double Out[3 + 2 * (kMaxStages + 1)];
+    Out[0] = Dry.NumStages();
+    Out[1] = Dry.GoalX();
+    Out[2] = Dry.Length();
+    for (int I = 0; I < Dry.NumStages(); ++I) { Out[3 + I * 2] = Dry.StageFrom(I); Out[4 + I * 2] = static_cast<double>(Dry.StageKind(I)); }
+    return Out;
+}
+double PR_EXPORT(pr_path)(double X) { return Dry.PathY(X); }
+int PR_EXPORT(pr_obstacle_count)() { return static_cast<int>(Dry.GetObstacles().size()); }
 double* PR_EXPORT(pr_obstacle)(int Index)
 {
-    static const Level01 L;
-    const Obstacle& O = L.GetObstacles()[static_cast<size_t>(Index)];
+    const Obstacle& O = Dry.GetObstacles()[static_cast<size_t>(Index)];
     double* Out = SampleData;
     Put(Out, O.Base);
     *Out++ = O.Radius; *Out++ = O.Height; *Out++ = static_cast<double>(O.Kind);
