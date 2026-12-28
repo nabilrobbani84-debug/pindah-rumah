@@ -121,12 +121,36 @@ void HouseCarryingSystem::SnagPost(int Post, double Release)
     SnagAnchor = WorldPoint(PostLocal(Post, Tuning));
 }
 
+Vec3 HouseCarryingSystem::PostNow(int Post) const
+{
+    Vec3 P = PostLocal(Post, Tuning);
+    P.Z += Sag[static_cast<size_t>(Post)] * State.Ruin;
+    return P;
+}
+
+void HouseCarryingSystem::Collapse()
+{
+    if (State.Ruin > 0.0) { return; }
+    const Vec3 Up = State.Rot.Unrotate({0.0, 0.0, 1.0});
+    Vec3 Low{-Up.X, -Up.Y, 0.0};
+    Low = Low.Length2D() > 0.02 ? Low * (1.0 / Low.Length2D()) : Vec3{0.0, 1.0, 0.0};
+    for (int I = 0; I < kPostCount; ++I)
+    {
+        const Vec3 P = PostLocal(I, Tuning);
+        const double Side = Clamp(P.X / Tuning.HalfExtents.X * Low.X + P.Y / Tuning.HalfExtents.Y * Low.Y, -1.0, 1.0);
+        Sag[static_cast<size_t>(I)] = 0.68 + 0.24 * Side;
+    }
+    SnagIndex = -1;
+    State.Integrity = std::max(0.0, State.Integrity - Tuning.ToppleDamage);
+    SetRuin(1.0);
+}
+
 void HouseCarryingSystem::RegisterImpact(const Vec3& Point, double Speed, int ObstacleIndex)
 {
     if (Speed <= Tuning.ImpactThreshold) { return; }
     // Rumah biasanya mendarat di beberapa tiang sekaligus, jadi tiap tiang hanya menyumbang sebagian.
     const double Share = ObstacleIndex < 0 ? 0.35 : 1.0;
-    const double Damage = (Speed - Tuning.ImpactThreshold) * Tuning.ImpactDamage * Share;
+    const double Damage = State.Ruin > 0.0 ? 0.0 : (Speed - Tuning.ImpactThreshold) * Tuning.ImpactDamage * Share; // kerusakan roboh sudah dihitung
     State.Integrity = std::max(0.0, State.Integrity - Damage);
     Impacts.push_back({Point, Speed, Damage, ObstacleIndex});
 }
@@ -159,9 +183,11 @@ void HouseCarryingSystem::ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3
         C.Gait += GripVel.Length2D() * Dt * 2.0 * kPi / Tuning.StrideLength;
         const double Rough = Ground.Type == Surface::Mud || Ground.Type == Surface::RiverBed ? 1.5 : 1.0;
         const double Bob = Tuning.StepBob * Pace * Pace * Rough * (C.Input.bBrace ? 0.4 : 1.0) * std::sin(C.Gait + 2.1 * I);
+        const double Roll = Tuning.SwayLift * State.Sway * (C.Input.bBrace ? 0.5 : 1.0)
+            * (Local.Y / Tuning.HalfExtents.Y * std::sin(SwayPhase) + 0.5 * Local.X / Tuning.HalfExtents.X * std::sin(0.7 * SwayPhase + 1.0));
         const double Wanted = (C.LiftSmoothed < 0.0
             ? Lerp(Tuning.CarryHeight, RestHeight, -C.LiftSmoothed)
-            : Tuning.CarryHeight + Tuning.LiftRange * C.LiftSmoothed) + Bob;
+            : Tuning.CarryHeight + Tuning.LiftRange * C.LiftSmoothed) + Bob + Roll;
         // Beban baru dilepas setelah pegangan mencapai tinggi istirahat, supaya rumah tidak jatuh bebas.
         const double Engage = C.LiftSmoothed > -0.98 ? 1.0 : Clamp((Grip.Z - Ground.Height - RestHeight) / 0.08, 0.0, 1.0);
         const double Capacity = Tuning.MaxLiftForce * LiftBoost
@@ -212,7 +238,7 @@ void HouseCarryingSystem::ApplyContacts(const ITerrain& Terrain, const std::vect
     const double PostDamping = std::min(Tuning.ContactDamping, Stiffest), PostFriction = std::min(6000.0, Stiffest);
     for (int I = 0; I < kPostCount; ++I)
     {
-        const Vec3 Arm = State.Rot.Rotate(PostLocal(I, Tuning));
+        const Vec3 Arm = State.Rot.Rotate(PostNow(I));
         const Vec3 P = State.Pos + Arm;
         const Vec3 V = State.Vel + Cross(State.AngVel, Arm);
         const TerrainSample Ground = Terrain.Sample(P.X, P.Y);
@@ -333,6 +359,26 @@ void HouseCarryingSystem::Substep(double Dt, const ITerrain& Terrain, const std:
     }
 }
 
+void HouseCarryingSystem::UpdateSway(double Dt, const ITerrain& Terrain)
+{
+    int Holding = 0, Braced = 0;
+    double Limit = 0.0;
+    for (const Carrier& C : Carriers)
+    {
+        if (!C.IsActive()) { continue; }
+        ++Holding;
+        Braced += C.Input.bBrace ? 1 : 0;
+        Limit += Terrain.Sample(C.Foot.X, C.Foot.Y).SpeedScale;
+    }
+    SwayPhase += 2.0 * kPi / Tuning.SwayPeriod * Dt;
+    const double Pace = Holding > 0 ? State.Vel.Length2D() * Holding / (Tuning.WalkSpeed * std::max(0.1, Limit)) : 0.0;
+    double Rate = 0.0;
+    if (State.PostsOnGround >= 3 || Holding == 0) { Rate = -0.6; }
+    else if (Pace > Tuning.SwayPace) { Rate = (Pace - Tuning.SwayPace) / (0.95 - Tuning.SwayPace) / Tuning.SwayBuild * Tuning.ToppleRate; }
+    else { Rate = -(0.35 + 0.65 * (1.0 - Pace / Tuning.SwayPace) + 0.8 * Braced / Holding) / Tuning.SwayCalm; }
+    State.Sway = Clamp(State.Sway + Rate * Dt, 0.0, 1.0);
+}
+
 void HouseCarryingSystem::UpdateBalance(double Dt)
 {
     const double TiltDeg = RadToDeg(State.Rot.Tilt());
@@ -351,7 +397,7 @@ void HouseCarryingSystem::UpdateBalance(double Dt)
 
     State.Stability = Clamp(1.0 - std::max(TiltDeg / Tuning.SoftTiltDeg, Wobble / 0.9) - 0.15 * Uneven, 0.0, 1.0);
     State.Stress = Clamp(0.55 * TiltDeg / Tuning.SoftTiltDeg + 0.35 * Uneven + 0.4 * Wobble, 0.0, 1.0);
-    if (State.Stress > 0.7)
+    if (State.Stress > 0.7 && State.Ruin <= 0.0)
     {
         State.Integrity = std::max(0.0, State.Integrity - Tuning.StressDamage * (State.Stress - 0.7) / 0.3 * Dt);
     }
@@ -362,6 +408,11 @@ void HouseCarryingSystem::UpdateBalance(double Dt)
     else if (TiltDeg >= Tuning.CriticalTiltDeg) { State.Balance = BalanceState::Critical; }
     else if (TiltDeg >= Tuning.UnsteadyTiltDeg || Wobble > 0.35) { State.Balance = BalanceState::Unsteady; }
     else { State.Balance = BalanceState::Stable; }
+
+    // Miring kritis atau olengan penuh yang dibiarkan akhirnya merobohkan rumah. Menurunkannya ke tanah selalu menyelamatkan.
+    const bool bFalling = (State.Balance == BalanceState::Critical || State.Sway > 0.97) && !bResting && Loaded > 0 && State.Ruin <= 0.0;
+    const double Deep = Clamp((TiltDeg - Tuning.CriticalTiltDeg) / (Tuning.SoftTiltDeg - Tuning.CriticalTiltDeg), 0.0, 1.0);
+    State.Topple = Clamp(State.Topple + (bFalling ? Tuning.ToppleRate / Lerp(Tuning.ToppleSlow, Tuning.ToppleFast, Deep) : -Tuning.ToppleRecover) * Dt, 0.0, 1.0);
 }
 
 void HouseCarryingSystem::Step(double Dt, const ITerrain& Terrain, const std::vector<Obstacle>& Obstacles)
@@ -373,6 +424,7 @@ void HouseCarryingSystem::Step(double Dt, const ITerrain& Terrain, const std::ve
     const int Count = std::max(1, static_cast<int>(std::ceil(Dt / kSubstep - 1e-9)));
     for (int I = 0; I < Count; ++I) { Substep(Dt / Count, Terrain, Obstacles); }
     State.Accel = (State.Vel - VelBefore) * (1.0 / Dt);
+    UpdateSway(Dt, Terrain);
     UpdateBalance(Dt);
 }
 } // namespace PRSim

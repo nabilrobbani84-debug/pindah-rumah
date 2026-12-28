@@ -9,6 +9,7 @@ struct LeaderProxy
     bool bCareful = true;  // membaca kemiringan, kejadian, dan tenaga tim
     int WantGrip = -1;     // -1 berarti pegangan kosong terdekat
     bool bResting = false;
+    bool bCalming = false;
     int Hand = 0;
     bool bShout = false;
     bool bHigh = false;    // selalu mengangkat setinggi mungkin
@@ -70,6 +71,9 @@ private:
         double Speed = Far < 0.6 ? 0.0 : (Far < 4.0 ? std::max(0.2, Far / 4.0) : Pace);
         if (bCareful)
         {
+            if (S.Sway > 0.6) { bCalming = true; }
+            if (S.Sway < 0.2) { bCalming = false; }
+            if (bCalming) { Speed = std::min(Speed, 0.7); }
             if (S.Balance == BalanceState::Unsteady) { Speed *= 0.5; }
             if (S.Balance == BalanceState::Critical) { Speed = 0.0; }
             const EventType E = M.GetDirector().Current().Type;

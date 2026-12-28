@@ -2,7 +2,17 @@
 
 namespace PRSim
 {
-MatchSim::MatchSim(const MatchConfig& InConfig) : Config(InConfig), Level(InConfig.Level), House(InConfig.Carry), Director(InConfig.Seed)
+namespace
+{
+CarryTuning TuneFor(const MatchConfig& C)
+{
+    CarryTuning T = C.Carry;
+    T.ToppleRate *= Lerp(0.6, 1.4, Clamp(C.Difficulty, 0.0, 1.0));
+    return T;
+}
+}
+
+MatchSim::MatchSim(const MatchConfig& InConfig) : Config(InConfig), Level(InConfig.Level), House(TuneFor(InConfig)), Director(InConfig.Seed)
 {
     Level.SetWetness(Level.Def().BaseWetness);
     House.Reset(Config.StartX, Level.PathY(Config.StartX), Level.PathYaw(Config.StartX), Level);
@@ -366,6 +376,23 @@ void MatchSim::ResetToCheckpoint()
     Push(CueType::CheckpointReset, static_cast<int>(Level.StageKind(Checkpoint)));
 }
 
+// Rumah roboh. Semua yang sedang mengangkat terpental sebentar, lalu tim membangunnya kembali bersama.
+void MatchSim::Topple()
+{
+    ++Stats.Collapses;
+    RepairProgress = 0.0;
+    House.Collapse();
+    for (MatchPlayer& P : Players)
+    {
+        if (!P.IsActive() || P.Mode != PlayerMode::Carrying) { continue; }
+        House.Detach(P.Id);
+        P.Mode = PlayerMode::Down;
+        P.DownTime = 1.6;
+    }
+    Push(CueType::HouseCollapsed, 0, 0, 1.0, House.GetState().Pos);
+    SetPhase(MatchPhase::Broken);
+}
+
 void MatchSim::StepObjective(double Dt)
 {
     const HouseState& H = House.GetState();
@@ -379,12 +406,7 @@ void MatchSim::StepObjective(double Dt)
     // Menyeret rumah juga dihitung berangkat; tanpa ini tim yang kesulitan mengangkat tidak pernah bisa selesai.
     const bool bMovedAway = std::fabs(H.Pos.X - Config.StartX) > 1.0;
     if (Phase == MatchPhase::Preparing && (H.PostsOnGround == 0 || bMovedAway)) { SetPhase(MatchPhase::Carrying); }
-    if (Phase == MatchPhase::Carrying && H.Integrity <= 0.0)
-    {
-        ++Stats.Collapses;
-        RepairProgress = 0.0;
-        SetPhase(MatchPhase::Broken);
-    }
+    if (Phase == MatchPhase::Carrying && (H.Integrity <= 0.0 || (H.Topple >= 1.0 && Grace <= 0.0))) { Topple(); }
     if (Phase == MatchPhase::Broken)
     {
         int Hands = 0;
@@ -393,10 +415,12 @@ void MatchSim::StepObjective(double Dt)
             Hands += (P.IsActive() && P.Role == PlayerRole::Carrier && P.Mode != PlayerMode::Down && P.Input.bInteract
                       && (P.Pos - H.Pos).Length2D() < 6.0) ? 1 : 0;
         }
-        RepairProgress += Hands * Dt / 24.0;
+        RepairProgress = std::min(1.0, RepairProgress + Hands * Dt / 24.0);
+        House.SetRuin(1.0 - SmoothStep(0.0, 1.0, RepairProgress));
         if (RepairProgress >= 1.0)
         {
-            House.Repair(45.0);
+            House.SetRuin(0.0);
+            House.Repair(std::max(0.0, 45.0 - H.Integrity));
             Grace = 5.0;
             SetPhase(MatchPhase::Carrying);
         }

@@ -421,6 +421,10 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     if (M.GetSection() == Section::Bridge) { Pace = std::min(Pace, 0.72); }
     if (S.Balance == BalanceState::Critical) { Pace *= 0.2; Out.Input.bBrace = true; }
     else if (S.Balance == BalanceState::Unsteady) { Pace *= 0.6; }
+    // Rumah yang mulai oleng ditenangkan dulu dengan melambat.
+    if (S.Sway > 0.55) { bCalming = true; }
+    if (S.Sway < 0.2) { bCalming = false; }
+    if (bCalming) { Pace = std::min(Pace, 0.72); }
     const Carrier& Self = H.GetCarriers()[H.GripOf(Id)];
     if (Self.SlipMeter > Lerp(0.95, 0.45, Skill)) { Out.Input.bBrace = true; Pace *= 0.6; }
     const EventType E = M.GetDirector().Current().Type;

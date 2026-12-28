@@ -52,6 +52,7 @@ private:
     double WaitTime = 0.0;
     double HoldTime = 0.0; // menahan rumah sampai pemimpin yang terjatuh kembali
     bool bResting = false;
+    bool bCalming = false; // melambat sampai olengan reda
     BotCommand Last;
 };
 } // namespace PRSim

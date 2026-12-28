@@ -20,7 +20,7 @@ enum class CueType : unsigned char
 {
     PhaseChanged, SectionReached, EventWarning, EventStarted, EventEnded, HouseImpact, PlayerSlipped, PlayerSwept,
     CalloutStarted, CalloutSuccess, CalloutFailed, CheckpointReset, SnagReleased, Interior,
-    PostCaught, BuffaloUp
+    PostCaught, BuffaloUp, HouseCollapsed
 };
 
 // Kejadian sesaat untuk audio, VFX, dan UI. Keadaan yang harus bertahan ada di snapshot, bukan di sini.
@@ -122,6 +122,7 @@ private:
     void StepObjective(double Dt);
     void KnockDown(MatchPlayer& P, double Seconds, CueType Why);
     void ResetToCheckpoint();
+    void Topple();
     void RefreshMass();
     void Push(CueType T, int A = 0, int B = 0, double V = 0.0, const Vec3& P = Vec3()) { Cues.push_back({T, A, B, V, P}); }
 

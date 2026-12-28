@@ -48,8 +48,22 @@ struct CarryTuning
 
     double SoftTiltDeg = 14.0; // mulai ditahan torsi pengaman
     double MaxTiltDeg = 22.0;  // batas keras
-    double CriticalTiltDeg = 10.0;
+    // Di tanah datar tiang yang menyentuh tanah menahan rumah di bawah kira-kira 10 derajat. Tim yang hati-hati
+    // paling miring 6 derajat dan tim yang ceroboh 8 sampai 11, jadi batas kritisnya berada di antaranya.
+    double CriticalTiltDeg = 7.5;
     double UnsteadyTiltDeg = 5.0;
+    // Roboh: lama rumah bertahan pada miring kritis, dan pada SoftTiltDeg ke atas. Selalu cukup untuk bereaksi.
+    // Olengan: berjalan hampir secepat mungkin terus-menerus membuat rumah makin oleng. Melambat atau kuda-kuda meredakannya.
+    double SwayPace = 0.86;     // bagian laju penuh; di bawah ini olengan mereda
+    double SwayBuild = 12.0;    // s berlari penuh sampai olengan terbesar
+    double SwayCalm = 5.0;      // s berjalan santai sampai tenang kembali
+    double SwayLift = 0.28;     // m naik turunnya pegangan di sisi rumah pada olengan terbesar
+    double SwayPeriod = 2.5;    // s
+    double ToppleSlow = 2.8; // s
+    double ToppleFast = 1.2;
+    double ToppleRecover = 0.2; // per detik setelah kembali rata
+    double ToppleRate = 1.0;    // pengali menurut tantangan
+    double ToppleDamage = 20.0; // poin integritas
     double TiltAssist = 9000.0; // N*m/rad, selalu aktif agar rumah bisa dikendalikan
     double AngularDamping = 1.2;
     double LinearDamping = 0.15;
@@ -112,6 +126,9 @@ struct HouseState
     double Stability = 1.0;
     BalanceState Balance = BalanceState::Resting;
     int PostsOnGround = 0;
+    double Sway = 0.0;   // 0..1, olengan karena terburu-buru, angin, atau hantaman
+    double Topple = 0.0; // 0..1; pada 1 rumah roboh
+    double Ruin = 0.0;   // 0 tegak, 1 roboh dengan lantai hampir menyentuh tanah
 };
 
 struct ImpactEvent
@@ -149,6 +166,10 @@ public:
     void SnagPost(int Post, double Release = 0.34);
     void ReleaseSnag() { SnagIndex = -1; }
     int SnaggedPost() const { return SnagIndex; }
+    void AddSway(double Amount) { State.Sway = Clamp(State.Sway + Amount, 0.0, 1.0); }
+    // Robohkan rumah ke sisi yang sedang rendah. SetRuin menegakkannya kembali sedikit demi sedikit, dari 1 ke 0.
+    void Collapse();
+    void SetRuin(double Amount) { State.Ruin = Clamp(Amount, 0.0, 1.0); State.Topple = State.Sway = 0.0; }
     void Repair(double Amount) { State.Integrity = Clamp(State.Integrity + Amount, 0.0, 100.0); }
 
     void Step(double Dt, const ITerrain& Terrain, const std::vector<Obstacle>& Obstacles);
@@ -167,7 +188,9 @@ private:
     void ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3& Force, Vec3& Torque);
     void ApplyContacts(const ITerrain& Terrain, const std::vector<Obstacle>& Obstacles, Vec3& Force, Vec3& Torque);
     void RegisterImpact(const Vec3& Point, double Speed, int ObstacleIndex);
+    void UpdateSway(double Dt, const ITerrain& Terrain);
     void UpdateBalance(double Dt);
+    Vec3 PostNow(int Post) const; // kaki tiang, lebih pendek selama rumah roboh
 
     CarryTuning Tuning;
     HouseState State;
@@ -178,9 +201,11 @@ private:
     std::array<bool, kPostCount> PostTouching{};
     double StructureMass = 640.0;
     double LiftBoost = 1.0;
+    double SwayPhase = 0.0;
     Vec3 ExternalForce;
     int SnagIndex = -1;
     double SnagRelease = 0.34; // m
     Vec3 SnagAnchor;
+    std::array<double, kPostCount> Sag{}; // m, amblasnya tiap tiang saat roboh penuh
 };
 } // namespace PRSim
