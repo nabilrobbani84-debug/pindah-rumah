@@ -67,7 +67,7 @@ void APRPlayerController::SetupInputComponent()
     }
     if (UEnhancedInputComponent* Enhanced = Cast<UEnhancedInputComponent>(InputComponent))
     {
-        const UInputAction* Polled[] = {Input->Move, Input->Look, Input->LookStick, Input->Lift, Input->Brace, Input->Interact, Input->Push};
+        const UInputAction* Polled[] = {Input->Move, Input->Look, Input->LookStick, Input->Lift, Input->Turn, Input->Brace, Input->Interact, Input->Push};
         for (const UInputAction* Action : Polled) { Enhanced->BindActionValue(Action); }
         Enhanced->BindAction(Input->Interact, ETriggerEvent::Started, this, &APRPlayerController::OnInteract);
         Enhanced->BindAction(Input->Callout, ETriggerEvent::Started, this, &APRPlayerController::OnCallout);
@@ -187,7 +187,11 @@ void APRPlayerController::UpdateGameplayInput(float DeltaTime)
     const UEnhancedInputComponent* Enhanced = Cast<UEnhancedInputComponent>(InputComponent);
     const PRSim::NetPlayer* Me = GetMyView();
     if (!Enhanced || !Input || !Me || GetPRGameState()->Stage != EPRStage::Match) { bLifted = false; return; }
-    if (Me->Mode != PRSim::PlayerMode::Carrying) { bLifted = false; }
+    // Memegang rumah yang sedang terangkat berarti langsung ikut menahannya.
+    const bool bCarrying = Me->Mode == PRSim::PlayerMode::Carrying;
+    if (!bCarrying) { bLifted = false; }
+    else if (!bWasCarrying && GetPRGameState()->GetView().Balance != PRSim::BalanceState::Resting) { bLifted = true; }
+    bWasCarrying = bCarrying;
 
     const bool bBlocked = ShownPage != static_cast<int32>(EPRPage::None);
     FVector2D Stick = bBlocked ? FVector2D::ZeroVector : Enhanced->GetBoundActionValue(Input->Move).Get<FVector2D>();
@@ -211,7 +215,8 @@ void APRPlayerController::UpdateGameplayInput(float DeltaTime)
     Now.MoveY = static_cast<int8>(FMath::RoundToInt(FMath::Clamp(Move.Y, -1.0, 1.0) * 127.0));
     const bool bLiftHeld = !bBlocked && Enhanced->GetBoundActionValue(Input->Lift).Get<bool>();
     Now.Lift = bLiftHeld ? 127 : bLifted ? 0 : -127;
-    Now.Flags = static_cast<uint8>((bBrace ? 1 : 0) | (!bBlocked && Enhanced->GetBoundActionValue(Input->Interact).Get<bool>() ? 2 : 0) | (PushHold > 0.0f ? 4 : 0));
+    const float Turn = bBlocked ? 0.0f : Enhanced->GetBoundActionValue(Input->Turn).Get<float>();
+    Now.Flags = static_cast<uint8>((bBrace ? 1 : 0) | (!bBlocked && Enhanced->GetBoundActionValue(Input->Interact).Get<bool>() ? 2 : 0) | (PushHold > 0.0f ? 4 : 0) | (Turn < -0.3f ? 8 : Turn > 0.3f ? 16 : 0));
 
     SendTimer -= DeltaTime;
     const bool bEdge = Now.Flags != LastSent.Flags || Now.Lift != LastSent.Lift;

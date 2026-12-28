@@ -9,9 +9,9 @@ export function buildMarkers(scene, figures, house) {
   const flat = (color, opacity = 1, over = true) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: !over, depthWrite: false, side: T.DoubleSide });
   const own = new T.Mesh(new T.ConeGeometry(0.13, 0.26, 4).rotateX(Math.PI), flat(0xf7bd3e)); own.renderOrder = 21;
 
-  // Dua sudut panah di tanah, menunjuk ke arah yang diminta pemain.
+  // Dua sudut panah di tanah, menunjuk ke arah yang diminta pemain. Rumah boleh menutupinya.
   const shape = new T.Shape([[0.55, 0], [-0.1, 0.8], [-0.5, 0.8], [0.12, 0], [-0.5, -0.8], [-0.1, -0.8]].map(([x, y]) => new T.Vector2(x, y)));
-  const way = new T.Group(), wayMaterial = flat(0xf7bd3e, 0.7), chevron = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+  const way = new T.Group(), wayMaterial = flat(0xf7bd3e, 0.7, false), chevron = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);
   for (const x of [0, 0.75]) { const m = new T.Mesh(chevron, wayMaterial); m.position.x = x; m.renderOrder = 19; way.add(m); }
 
   // Panah ke atas di sudut yang harus dinaikkan.
@@ -22,7 +22,7 @@ export function buildMarkers(scene, figures, house) {
   const spot = new T.Vector3(), lowest = new T.Vector3(), center = new T.Vector3();
   let strength = 0;
   return {
-    update({ S, now, dt, live, carrier, move, colorSafe, calm }) {
+    update({ S, now, dt, live, carrier, move, colorSafe, calm, eye }) {
       own.visible = live && carrier;
       if (own.visible) { figures.head(S, Math.max(0, S[K.Human]), own.position); own.position.y += 0.62 + (calm ? 0 : 0.05 * Math.sin(now * 4)); own.rotation.y = now * 1.5; }
 
@@ -38,10 +38,11 @@ export function buildMarkers(scene, figures, house) {
 
       low.visible = live && carrier && S[K.Balance] >= 2;
       if (low.visible) {
-        house.getWorldPosition(center); lowest.y = 1e9;
-        for (const [x, y] of CORNERS) { spot.copy(at(x, y, -0.7)).applyQuaternion(house.quaternion).add(center); if (spot.y < lowest.y) lowest.copy(spot); }
+        house.getWorldPosition(center); let best = 1e9;
+        // Bila dua sudut hampir sama rendah, pilih yang dekat kamera supaya tidak tertutup rumah.
+        for (const [x, y] of CORNERS) { spot.copy(at(x, y, -0.7)).applyQuaternion(house.quaternion).add(center); const rank = spot.y + 0.03 * spot.distanceTo(eye); if (rank < best) { best = rank; lowest.copy(spot); } }
         const danger = S[K.Balance] === 3;
-        low.position.copy(lowest); low.position.x += (lowest.x - center.x) * 0.12; low.position.z += (lowest.z - center.z) * 0.12; low.position.y += calm ? 0.2 : 0.2 + 0.16 * Math.sin(now * (danger ? 11 : 6));
+        low.position.copy(lowest); low.position.x += (lowest.x - center.x) * 0.16; low.position.z += (lowest.z - center.z) * 0.16; low.position.y += calm ? 1.5 : 1.5 + 0.16 * Math.sin(now * (danger ? 11 : 6));
         low.rotation.y = now * 1.2; low.scale.setScalar(danger ? 1.25 : 0.9);
         lowMaterial.color.setHex(danger ? (colorSafe ? 0xff8f1f : 0xff6b57) : (colorSafe ? 0xffd34d : 0xf7bd3e));
       }

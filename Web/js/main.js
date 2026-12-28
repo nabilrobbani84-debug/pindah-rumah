@@ -483,7 +483,7 @@ function frame(stamp) {
   for (const cue of heardCues.splice(0)) onCue(cue);
   if (dt > 0) footsteps();
   moveCamera(dt, now);
-  view.house.update(S, now, stage === 'match' && guardRole()); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm }); view.world.update(S, now, dt, view.camera, housePos);
+  view.house.update(S, now, stage === 'match' && guardRole()); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.world.update(S, now, dt, view.camera, housePos);
 
   const { cloud, rain } = view.world.state, live = stage === 'match';
   tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0), 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);

@@ -35,6 +35,7 @@ bool FPRMatchCompletesTest::RunTest(const FString& Parameters)
             const PRSim::BotCommand Command = Bots[I].Think(1.0 / 60.0, Sim);
             Sim.SetInput(I, Command.Input);
             if (Command.Grab >= 0) { Sim.RequestGrab(I, Command.Grab); }
+            if (Command.bRelease) { Sim.RequestRelease(I); }
             if (Command.bCallout) { Sim.RequestCallout(I); }
         }
         Sim.Step(1.0 / 60.0);

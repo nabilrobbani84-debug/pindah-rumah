@@ -26,6 +26,8 @@ Semua halaman ditulis dengan Slate. Tampilannya **belum pernah dilihat di Unreal
 | Tim | Kiri atas | Peran dan keadaan tiap pemain |
 | Meter | Di samping keseimbangan | Rumah, nenek, tenaga sendiri |
 | Petunjuk | Tengah bawah | Tindakan yang bisa dilakukan sekarang |
+| Bahaya miring (versi web) | Tepi layar dan sudut rumah | Cahaya di sisi yang rendah dan panah di sudut yang harus dinaikkan, sewarna dengan kata keadaan |
+| Benturan (versi web) | Tengah atas | Nama rintangan yang tertabrak; meter rumah berkedip |
 
 Bagian tengah layar dibiarkan kosong, karena di sanalah rumah dan jalur berada.
 

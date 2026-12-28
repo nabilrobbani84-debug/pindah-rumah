@@ -2,6 +2,30 @@
 
 ## Belum dirilis
 
+### 28 Desember 2026
+
+Tonggak 1 dari `docs/TECHNICAL_ROADMAP.md`. Diuji di simulasi inti dan browser; bagian Unreal belum dikompilasi.
+
+**Ditambahkan**
+- Bot mengikuti pemain yang mengangkat: arah, laju, putaran, dan saat menurunkan. Mereka memilih pegangan yang membagi beban paling rata.
+- Memutar rumah di tempat: Z dan X, dua tombol sentuh, atau D-pad di Unreal.
+- Tanda bahaya miring di versi web: cahaya di tepi layar pada sisi yang rendah, panah di sudut yang harus dinaikkan, dan bunyi peringatan.
+- Benturan menyebut apa yang tertabrak, mengguncang kamera, dan membuat alat ukur rumah berkedip.
+- Kamera menoleh pelan ke arah jalur bila tidak disentuh. Bisa dimatikan di Setelan.
+- Petunjuk baru: menunggu semua rekan memegang, tenaga hampir habis, dan beristirahat.
+- `docs/`: audit, peta jalan, dan desain untuk versi Gotong Royong Challenge.
+
+**Diubah**
+- Rumah baru naik bila paling sedikit tiga orang mengangkat. Sebelumnya satu orang bisa mencungkil satu sudut dan menjatuhkan perabot.
+- Tim menunggu pemainnya di titik awal. Sebelumnya tim lima ke atas berangkat sendiri.
+- Memegang rumah yang sedang terangkat langsung ikut menahannya.
+- Protokol main bersama versi web naik ke versi 2. Halaman lama dan baru tidak saling melihat.
+
+**Diperbaiki**
+- Simpanan peramban yang rusak atau dari versi lama tidak lagi menghentikan gim di layar memuat.
+- Rumah tidak bisa lagi ditarik jauh ke belakang titik awal.
+- Rumah ringan tidak lagi bergetar satu milimeter saat diletakkan.
+
 ### 27 Desember 2026
 
 **Ditambahkan**

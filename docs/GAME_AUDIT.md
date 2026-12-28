@@ -107,18 +107,20 @@ Penghambatnya ada di GPU: padi dan rumput digambar penuh berapa pun jaraknya, da
 
 ## 9. Bug yang bisa diulang
 
+Tabel ini mencatat keadaan sebelum tonggak 1. Bagian lain dokumen ini juga menggambarkan versi itu. A1 sampai A6 dan A10 dijaga uji inti dan `Web/test.mjs`, A7 dijaga `Web/test.mjs`, A8 dan A9 diperiksa di browser.
+
 | # | Langkah | Yang terjadi | Status |
 |---|---|---|---|
-| A1 | Tim 5, pegang rumah, angkat, tahan S | Rumah tetap maju | Terbuka |
-| A2 | Tim 4, jangan memegang rumah | Rumah tidak pernah berangkat dan tidak ada penjelasan | Terbuka |
-| A3 | Tim 5, jangan memegang rumah | Bot menyeret rumah 6 menit tanpa selesai | Terbuka |
-| A4 | Tim 4, pegang dan angkat | Tiga barang jatuh sebelum berjalan | Terbuka |
-| A5 | Angkat, lalu tekan C di tengah jalan | Bot tetap mengangkat dan menyeret sisi pemain | Terbuka |
-| A6 | Coba memutar rumah | Tidak ada caranya | Terbuka |
-| A7 | Simpanan peramban berisi mutu gambar atau bahasa yang tidak dikenal | Gim berhenti di layar memuat, selamanya | Terbuka |
-| A8 | Tabrak batu atau pagar | Bunyi, debu, dan guncangan kecil; tidak jelas apa yang tertabrak | Terbuka |
-| A9 | Main hanya dengan papan ketik, tahan W | Kamera tidak mengikuti belokan, rumah keluar jalur | Terbuka |
-| A10 | Pindah pegangan ke tempat yang tidak biasa | Bot tidak menyesuaikan; satu sudut kosong dan terseret | Terbuka |
+| A1 | Tim 5, pegang rumah, angkat, tahan S | Rumah tetap maju | Diperbaiki |
+| A2 | Tim 4, jangan memegang rumah | Rumah tidak pernah berangkat dan tidak ada penjelasan | Diperbaiki |
+| A3 | Tim 5, jangan memegang rumah | Bot menyeret rumah 6 menit tanpa selesai | Diperbaiki |
+| A4 | Tim 4, pegang dan angkat | Tiga barang jatuh sebelum berjalan | Diperbaiki |
+| A5 | Angkat, lalu tekan C di tengah jalan | Bot tetap mengangkat dan menyeret sisi pemain | Diperbaiki |
+| A6 | Coba memutar rumah | Tidak ada caranya | Diperbaiki |
+| A7 | Simpanan peramban berisi mutu gambar atau bahasa yang tidak dikenal | Gim berhenti di layar memuat, selamanya | Diperbaiki |
+| A8 | Tabrak batu atau pagar | Bunyi, debu, dan guncangan kecil; tidak jelas apa yang tertabrak | Diperbaiki |
+| A9 | Main hanya dengan papan ketik, tahan W | Kamera tidak mengikuti belokan, rumah keluar jalur | Diperbaiki |
+| A10 | Pindah pegangan ke tempat yang tidak biasa | Bot tidak menyesuaikan; satu sudut kosong dan terseret | Diperbaiki |
 
 ## 10. Yang harus dijaga
 

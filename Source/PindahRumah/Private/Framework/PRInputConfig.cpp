@@ -19,6 +19,7 @@ void UPRInputConfig::Build()
     LookStick = MakeAction(TEXT("IA_LookStick"), EInputActionValueType::Axis2D);
     Lift = MakeAction(TEXT("IA_Lift"), EInputActionValueType::Boolean);
     Lower = MakeAction(TEXT("IA_Lower"), EInputActionValueType::Boolean);
+    Turn = MakeAction(TEXT("IA_Turn"), EInputActionValueType::Axis1D);
     Brace = MakeAction(TEXT("IA_Brace"), EInputActionValueType::Boolean);
     Interact = MakeAction(TEXT("IA_Interact"), EInputActionValueType::Boolean);
     Push = MakeAction(TEXT("IA_Push"), EInputActionValueType::Boolean);
@@ -48,6 +49,10 @@ void UPRInputConfig::Build()
     MapKey(Lower, EKeys::LeftControl);
     MapKey(Lower, EKeys::C);
     MapKey(Lower, EKeys::Gamepad_FaceButton_Right);
+    MapKey(Turn, EKeys::X);
+    MapKey(Turn, EKeys::Z, false, true);
+    MapKey(Turn, EKeys::Gamepad_DPad_Right);
+    MapKey(Turn, EKeys::Gamepad_DPad_Left, false, true);
     MapKey(Brace, EKeys::LeftShift);
     MapKey(Brace, EKeys::Gamepad_RightTrigger);
     MapKey(Interact, EKeys::E);

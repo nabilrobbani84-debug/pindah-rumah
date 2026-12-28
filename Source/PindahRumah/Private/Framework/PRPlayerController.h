@@ -73,6 +73,7 @@ private:
     int32 NearbyGrip = -1;
     int32 ShownPage = -1;
     bool bLifted = false;
+    bool bWasCarrying = false;
     bool bPauseMenu = false;
     bool bAutoLogged = false;
 };

@@ -23,6 +23,7 @@ public:
     UPROPERTY() TObjectPtr<UInputAction> LookStick;
     UPROPERTY() TObjectPtr<UInputAction> Lift;
     UPROPERTY() TObjectPtr<UInputAction> Lower;
+    UPROPERTY() TObjectPtr<UInputAction> Turn;
     UPROPERTY() TObjectPtr<UInputAction> Brace;
     UPROPERTY() TObjectPtr<UInputAction> Interact;
     UPROPERTY() TObjectPtr<UInputAction> Push;

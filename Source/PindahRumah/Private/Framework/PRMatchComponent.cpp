@@ -86,6 +86,7 @@ void UPRMatchComponent::SetInput(int32 Slot, const FPRInput& Input)
     Control.Input.bBrace = (Input.Flags & 1) != 0;
     Control.Input.bInteract = (Input.Flags & 2) != 0;
     Control.Input.bPush = (Input.Flags & 4) != 0;
+    Control.Input.Turn = ((Input.Flags & 16) != 0 ? 1.0 : 0.0) - ((Input.Flags & 8) != 0 ? 1.0 : 0.0);
     Control.LastInput = Clock;
 }
 
@@ -134,12 +135,13 @@ void UPRMatchComponent::StepOnce()
             const PRSim::BotCommand Command = Control.Bot->Think(StepSeconds, *Sim, Humans);
             Sim->SetInput(Slot, Command.Input);
             if (Command.Grab >= 0) { Sim->RequestGrab(Slot, Command.Grab); }
+            if (Command.bRelease) { Sim->RequestRelease(Slot); }
             if (Command.bCallout) { Sim->RequestCallout(Slot); }
         }
         else
         {
             // Pemain yang diam terlalu lama karena lag berhenti mendorong, tetapi tetap menahan rumah.
-            if (Clock - Control.LastInput > 1.0) { Control.Input.Move = PRSim::Vec3(); }
+            if (Clock - Control.LastInput > 1.0) { Control.Input.Move = PRSim::Vec3(); Control.Input.Turn = 0.0; }
             Sim->SetInput(Slot, Control.Input);
         }
     }

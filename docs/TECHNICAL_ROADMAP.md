@@ -16,7 +16,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 
 | # | Isi | Dianggap selesai bila | Status |
 |---|---|---|---|
-| 1 | **Inti kooperatif.** Bot mengikuti pemain, putar rumah, peringatan miring, umpan balik benturan, kamera mengikuti jalur, simpanan yang rusak tidak mematikan gim | Pemain tunggal menentukan arah, laju, putaran, dan berhentinya rumah; satu orang bersama bot menyelesaikan level di semua ukuran tim | Dikerjakan |
+| 1 | **Inti kooperatif.** Bot mengikuti pemain, putar rumah, peringatan miring, umpan balik benturan, kamera mengikuti jalur, simpanan yang rusak tidak mematikan gim | Pemain tunggal menentukan arah, laju, putaran, dan berhentinya rumah; satu orang bersama bot menyelesaikan level di semua ukuran tim | Selesai di browser (28 Desember 2026); bagian Unreal belum dikompilasi |
 | 2 | **Level dan mode pertama.** Level menjadi data, pilih mode dan level, Cerita dan Balap Waktu, dunia 2 Jalan Berlumpur, rekor pribadi, gamepad | Dua level selesai oleh bot dan pemimpin tiruan; rekor tersimpan | Belum mulai |
 | 3 | **Kemajuan.** XP, koin, tokoh dan kosmetik yang terbuka, pencapaian, tantangan harian | Aturan hadiah teruji; tidak ada yang bisa dibeli dengan uang | Belum mulai |
 | 4 | **Dunia 3 sampai 5.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir | Tiap dunia punya mekanik dan uji penyelesaian sendiri | Belum mulai |
@@ -36,6 +36,10 @@ Kinerja dijaga di setiap tonggak; tonggak 8 adalah pembuktiannya. Lint ditambahk
 | Input putar | `PRHouseCarrying`, `PRMatch`, jembatan, main bersama | Rumah berputar 45 derajat tanpa bergeser jauh, dan berhenti saat dilepas |
 | Pemimpin tiruan menyelesaikan level bersama bot | `TestMatch.cpp` | Tim 4 sampai 8 |
 | Sisi rendah ditandai di dunia dan tepi layar, benturan mengguncang dan menyebut sebabnya | `Web/js` | Uji browser |
+| Kamera menoleh ke jalur | `Web/js/main.js` | Tiga perjalanan penuh dengan papan ketik saja di browser |
+| Simpanan peramban diperiksa per nilai | `Web/js/prefs.js` | `Web/test.mjs` |
+
+Hasil: pemimpin tiruan menyelesaikan 80 dari 80 perjalanan (tim 4 sampai 8, gaya teliti dan ngebut). Pemain papan ketik otomatis di browser menyelesaikan 3 dari 3 tanpa menyentuh kamera, termasuk satu yang hanya maju dan mengikuti petunjuk layar. **Belum diuji:** orang sungguhan, ponsel sungguhan, dan kartu grafis asli.
 
 ## Kinerja
 

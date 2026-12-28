@@ -15,6 +15,20 @@ Diukur di Linux 4 inti dengan gcc 13 dan build rilis. Komputer pemain akan berbe
 
 Biaya simulasi server dengan demikian di bawah 1% waktu frame. Beban utama kemungkinan besar ada pada rendering.
 
+## Keseimbangan
+
+`pr_playtest` pada 28 Desember 2026, keterampilan bot 0,8, tantangan Biasa. Semua perjalanan sampai tujuan.
+
+| Gaya | Seed per tim | Bintang rata-rata, tim 4 sampai 8 | Skor | Waktu | Terpeleset |
+|---|---|---|---|---|---|
+| Semua bot | 12 | 3,9 sampai 4,8 | 8.727 sampai 9.360 | 193 sampai 216 dtk | 0 sampai 0,1 |
+| Pemimpin teliti | 8 | 4,3 sampai 4,9 | 8.772 sampai 9.455 | 193 sampai 225 dtk | 0 |
+| Pemimpin ngebut | 8 | 2,4 sampai 3,6 | 5.934 sampai 8.134 | 192 sampai 215 dtk | 10 sampai 12 |
+
+Pemimpin adalah pemain tiruan yang diikuti bot. Ngebut hampir tidak menghemat waktu dan banyak menjatuhkan barang, sesuai rancangan. Tim empat orang yang ngebut paling rugi: rumah tersisa 39%.
+
+Penyetelan `CarryTuning` pada tanggal itu: `TurnRate` 0,45 rad/dtk dan `ReadyLift` -0,9 ditambahkan. Redaman dan gesekan tiang dibatasi 8% massa per sublangkah supaya rumah ringan tidak bergetar; pada massa pertandingan batas ini tidak tercapai.
+
 ## Perlu diukur di Windows
 
 | Hal | Perintah | Sasaran |

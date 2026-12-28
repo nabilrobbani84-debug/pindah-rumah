@@ -36,6 +36,12 @@ Kapasitas 2.700 N dikali aba-aba (1,3) dan dikurangi kelelahan (sampai 0,55). Ma
 
 Tinggi target ikut berayun mengikuti langkah kaki dengan kuadrat kecepatan. Itulah sumber goyangan utama: berjalan lebih cepat selalu berarti lebih goyah.
 
+### Memutar dan mengangkat bersama
+
+- **Putar:** input putar menambah kecepatan menyinggung di pegangan, sebesar 0,45 rad/dtk dikali jaraknya dari titik berat. Rumah berputar di tempat, dan berhenti saat input dilepas.
+- **Angkat bersama:** selama rumah masih di tanah, pegangan baru naik bila paling sedikit tiga orang mengangkat. Satu orang tidak bisa lagi mencungkil satu sudut dan menjatuhkan perabot.
+- **Rumah dianggap di tanah** bila lima tiang menapak, atau tiga tiang menapak dan para pengangkat memikul kurang dari 35% beratnya.
+
 ### Batas dan pengaman
 
 | Pengaman | Nilai |
@@ -48,6 +54,8 @@ Tinggi target ikut berayun mengikuti langkah kaki dengan kuadrat kecepatan. Itul
 | Kecepatan putar maksimum | 1,6 rad/dtk |
 | Benturan yang tidak merusak | di bawah 0,45 m/dtk |
 | Benturan rintangan | hanya memutar arah hadap, tidak menggulingkan |
+| Redaman dan gesekan tiang | paling besar 8% massa per sublangkah |
+| Keluar dari ujung peta | dianggap tersesat, kembali ke titik aman |
 
 ### Pemulihan
 

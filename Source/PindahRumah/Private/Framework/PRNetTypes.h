@@ -96,5 +96,5 @@ struct FPRInput
     UPROPERTY() int8 MoveX = 0;
     UPROPERTY() int8 MoveY = 0;
     UPROPERTY() int8 Lift = 0;
-    UPROPERTY() uint8 Flags = 0; // 1 kuda-kuda, 2 interaksi, 4 dorong
+    UPROPERTY() uint8 Flags = 0; // 1 kuda-kuda, 2 interaksi, 4 dorong, 8 putar kiri, 16 putar kanan
 };

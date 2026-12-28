@@ -29,6 +29,8 @@ Dari detik ke detik: **baca** kemiringan, **sepakati** arah dan aba-aba, **berge
 
 Penjaga dipilih dari pemain yang meminta peran itu di lobi. Bot mengisi tempat kosong sampai tim berisi lima, dan menggantikan pemain yang terputus.
 
+Bot mengikuti pengangkat manusia: arah, laju, putaran, dan saat menurunkan. Bila ada beberapa orang yang memegang, permintaan mereka dirata-rata. Bot menunggu bila tidak ada orang yang memegang, dan hanya menentukan jalan sendiri bila semua pengangkat adalah bot.
+
 ## 4. Tokoh dan kemampuan
 
 Ada delapan tokoh: Baso, Besse, La Upe, I Tenri, La Beddu, I Mina, La Nakku, dan I Cinnong. Perbedaannya hanya penampilan, supaya tidak ada pilihan yang salah. Nama-nama ini masih perlu ditinjau penutur Bugis.
@@ -38,6 +40,7 @@ Ada delapan tokoh: Baso, Besse, La Upe, I Tenri, La Beddu, I Mina, La Nakku, dan
 | Bergerak | WASD | Stik kiri | Bebas 4,2 m/dtk; mengangkat paling cepat 1,5 m/dtk |
 | Angkat tinggi | Spasi | Tombol bawah | Menambah 0,28 m |
 | Turunkan | C atau Ctrl | Tombol kanan | Rumah turun pelan |
+| Putar rumah | Z dan X | D-pad kiri dan kanan | Berputar di tempat, sekitar 25 derajat per detik |
 | Kuda-kuda | Shift | Pelatuk kanan | Cengkeraman 1,35 kali, ayunan langkah 0,4 kali, kecepatan 0,55 kali |
 | Pegang, tahan, tolong | E | Tombol kiri | Tergantung peran dan sasaran |
 | Dorong | F atau klik kiri | Bahu kanan | Penjaga menggeser barang |
