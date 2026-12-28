@@ -42,6 +42,7 @@ export const sound = {
     source.buffer = buffer(id); level.gain.value = gain; source.connect(level).connect(effects); source.start();
   },
   click(strong = false) { this.ui(Sound.Click, strong ? 0.8 : 0.5); },
+  bought() { this.ui(Sound.Fanfare, 0.55); },
   update(camera, forward) {
     if (!context || context.state !== 'running') return;
     const l = context.listener, p = camera.position;

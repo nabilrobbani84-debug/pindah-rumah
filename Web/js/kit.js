@@ -11,7 +11,7 @@ export const mix = (a, b, t) => a + (b - a) * t;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const linear = (r, g, b) => new T.Color().setRGB(r, g, b, T.LinearSRGBColorSpace);
 
-const LOOKS = {
+export const LOOKS = {
   M_KayuTua: [0x63452f, 0.8, 0, 'woodOld'], M_KayuPapan: [0xa98560, 0.78, 0, 'wood'], M_Bambu: [0xcdbd78, 0.5, 0, 'bamboo'], M_Rumbia: [0x9c8867, 0.96, 0, 'thatch'],
   M_TanahLiat: [0xb0623c, 0.82, 0, 'ground'], M_Logam: [0xb4b6b8, 0.42, 0.55, null], M_Kain: [0xa81a2c, 0.9, 0, null], M_Daun: [0x5f9a37, 0.62, 0, 'leaf'],
   M_BatangKelapa: [0x7d6a55, 0.92, 0, 'stone'], M_Batu: [0x7b7c77, 0.88, 0, 'stone'], M_Bulu: [0xb8662a, 0.85, 0, null], M_BuluBebek: [0xe0d4b8, 0.85, 0, null],
@@ -45,6 +45,21 @@ export function assetParts(name) {
     geometry.userData.shared = true; // dipakai semua level, jadi tidak ikut dibuang
     return { material, geometry };
   }));
+}
+
+// Satukan beberapa bentuk menjadi satu, masing-masing [bentuk, warna, matriks]. Hasilnya cukup sekali gambar.
+export function merged(parts) {
+  const positions = [], normals = [], colors = [], index = [];
+  for (const [shape, color, place] of parts) {
+    const g = shape.clone(); if (place) g.applyMatrix4(place);
+    const start = positions.length / 3, { position, normal, color: shade } = g.attributes;
+    for (let i = 0; i < position.count; i++) { const k = shade ? shade.getX(i) : 1; positions.push(position.getX(i), position.getY(i), position.getZ(i)); normals.push(normal.getX(i), normal.getY(i), normal.getZ(i)); colors.push(color.r * k, color.g * k, color.b * k); }
+    for (let i = 0; i < (g.index?.count ?? position.count); i++) index.push(start + (g.index ? g.index.getX(i) : i));
+    g.dispose();
+  }
+  const out = new T.BufferGeometry();
+  for (const [name, values] of Object.entries({ position: positions, normal: normals, color: colors })) out.setAttribute(name, new T.Float32BufferAttribute(values, 3));
+  return out.setIndex(index);
 }
 
 export function assetObject(name, materials) {

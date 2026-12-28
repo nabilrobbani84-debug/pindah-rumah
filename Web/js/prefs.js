@@ -1,11 +1,13 @@
 // Pilihan dan rekor yang disimpan di peramban. Isinya bisa berasal dari versi lama atau rusak, jadi setiap nilai diperiksa.
-import { Levels } from './core.js';
+import { Levels, Modes, CHARACTERS, WearKinds, WEAR_PER_KIND, progress } from './core.js';
 
-const NUMBERS = { quality: [0, 2, true], volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, 7, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true], level: [0, Levels.length - 1, true], mode: [0, 1, true] };
+const NUMBERS = { quality: [0, 2, true], volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, CHARACTERS - 1, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true], level: [0, Levels.length - 1, true], mode: [0, Modes.length - 1, true] };
 const SWITCHES = ['shake', 'follow', 'colorSafe', 'captions', 'tutorial'];
 const within = (v, low, high) => Number.isFinite(v) && v >= low && v <= high;
 
-export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, level: 0, mode: 0, records: {} });
+export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, level: 0, mode: 0, records: {}, progress: {}, wear: WearKinds.map(() => 0) });
+// Nomor hari kalender menurut jam perangkat. Semua orang yang melihat tanggal yang sama mendapat tantangan yang sama.
+export const today = (now = new Date()) => Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
 
 // Rekor satu level: nilai Cerita per tantangan, bintang terbanyak, dan waktu Balap Waktu terbaik beserta besar timnya.
 export const emptyRecord = () => ({ story: {}, stars: 0, race: 0, raceTeam: 0 });
@@ -21,8 +23,12 @@ function readRecord(saved) {
 // Level pertama selalu terbuka; berikutnya butuh dua bintang di level sebelumnya.
 export const levelOpen = (records, level) => level === 0 || (records[Levels[level - 1]]?.stars ?? 0) >= 2;
 
-export function readPrefs(saved, base) {
-  const out = { ...base, records: Object.fromEntries(Levels.map((name) => [name, emptyRecord()])) };
+// Tokoh yang belum terbuka dan barang yang belum dimiliki tidak bisa dipakai lewat simpanan.
+export const canPlay = (mine, character) => progress.levelFor(mine.xp) >= progress.unlockLevel(character);
+const readWear = (saved, mine) => WearKinds.map((_, kind) => { const i = saved?.[kind]; return Number.isInteger(i) && i > 0 && i < WEAR_PER_KIND && progress.owns(mine, kind * WEAR_PER_KIND + i) ? i : 0; });
+
+export function readPrefs(saved, base, day = today()) {
+  const out = { ...base, records: Object.fromEntries(Levels.map((name) => [name, emptyRecord()])), wear: WearKinds.map(() => 0), progress: progress.repair(saved?.progress, day) };
   if (!saved || typeof saved !== 'object') return out;
   for (const [key, [low, high, whole]] of Object.entries(NUMBERS)) { const v = saved[key]; if (within(v, low, high) && (!whole || Number.isInteger(v))) out[key] = v; }
   for (const key of SWITCHES) if (typeof saved[key] === 'boolean') out[key] = saved[key];
@@ -34,6 +40,8 @@ export function readPrefs(saved, base) {
   if (!saved.records && saved.best) { const old = readRecord({ story: saved.best }), top = Math.max(0, ...Object.values(old.story)); out.records.Kampung = { ...old, stars: top >= 4500 ? 2 : top > 0 ? 1 : 0 }; }
   out.tier = Math.min(out.tier, out.unlocked);
   if (!levelOpen(out.records, out.level)) out.level = 0;
+  if (!canPlay(out.progress, out.character)) out.character = 0;
+  out.wear = readWear(saved.wear, out.progress);
   return out;
 }
 

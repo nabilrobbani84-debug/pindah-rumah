@@ -5,15 +5,22 @@ import { at, setTurn, yawTurn, assetObject, assetParts, linear, between, clamp }
 
 const FLOOR = -0.6, ITEM_ASSETS = ['SM_Lemari', 'SM_Kompor', 'SM_Meja', 'SM_Kursi', 'SM_Kursi', 'SM_AlatDapur', 'SM_Tempayan', 'SM_FotoKeluarga'];
 
-export function buildHouse(scene, materials) {
+// Warna atap menurut urutan di PRProgress.cpp. Urutan terakhir memakai corak sarung.
+const ROOFS = [0x9c8867, 0xa8462a, 0x3b3634, 0x6b8f3a, 0xe0a92f, 0xe04f7c], PLAID_ROOF = 5;
+export function roofMaterial(materials, textures) {
+  const material = materials.M_Rumbia.clone(), thatch = material.map, plaid = textures.plaid.clone(); plaid.repeat.set(0.45, 0.45);
+  return { material, paint(index) { material.color.set(ROOFS[index] ?? ROOFS[0]); material.map = index === PLAID_ROOF ? plaid : thatch; } };
+}
+
+export function buildHouse(scene, materials, textures) {
   const root = new T.Group(), roof = new T.Group();
   scene.add(root); root.add(roof);
   // Material tersendiri: warnanya menggelap saat rumah rusak, dan bagian atasnya bisa dipotong.
   const cut = new T.Plane(), wall = { ...materials };
   for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) wall[name] = materials[name].clone();
-  const wallClean = wall.M_KayuPapan.color.clone(), wallBroken = linear(0.1, 0.075, 0.06);
+  const cover = roofMaterial(materials, textures), wallClean = wall.M_KayuPapan.color.clone(), wallBroken = linear(0.1, 0.075, 0.06);
   root.add(assetObject('SM_Rumah_Tiang', wall), assetObject('SM_Rumah_Badan', wall));
-  roof.add(assetObject('SM_Rumah_Atap', { ...materials }));
+  roof.add(assetObject('SM_Rumah_Atap', { ...materials, M_Rumbia: cover.material }));
 
   const add = (parent, name, x, y, z, turn = 0, scale = null, set = wall) => { const o = assetObject(name, set); o.position.copy(at(x, y, z)); o.quaternion.copy(yawTurn(turn)); if (scale) o.scale.set(...scale); parent.add(o); return o; };
   for (const side of [-1, 1]) {
@@ -50,8 +57,9 @@ export function buildHouse(scene, materials) {
   const up = new T.Vector3(), spot = new T.Vector3();
   let cutting = null;
   return {
-    root,
-    update(S, time, inside) {
+    root, setRoof: cover.paint,
+    // live = ada orang yang bermain; di menu dan lemari penanda pegangan disembunyikan.
+    update(S, time, inside, live = true) {
       root.position.copy(at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
       setTurn(root.quaternion, S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]);
       roof.visible = !inside;
@@ -68,7 +76,7 @@ export function buildHouse(scene, materials) {
       lamp.intensity = fire > 0.01 ? (8 + 14 * fire) * (0.8 + 0.25 * Math.sin(time * 23)) : 0;
       flames.forEach((m, i) => { m.visible = fire > 0.01; const s = 0.6 + 1.5 * fire, f = 0.85 + 0.25 * Math.sin(time * (19 + i * 5) + i); m.scale.set(s, s * f, s); m.position.y = 0.66 + 0.28 * s * f; m.rotation.y = time * 3 + i; });
 
-      const free = S[K.Human] >= 0 && S[K.MyMode] === Mode.Free;
+      const free = live && S[K.Human] >= 0 && S[K.MyMode] === Mode.Free;
       marks.forEach((m, i) => { m.visible = free && S[GRIPS + i * GRIP_SIZE] < 0; m.scale.setScalar(S[K.NearGrip] === i ? 0.17 + 0.03 * Math.sin(time * 8) : 0.09); });
       const kind = S[K.GuardTarget];
       target.visible = inside && kind > 0;

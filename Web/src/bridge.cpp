@@ -4,7 +4,7 @@
 #include "PRSim/PRBody.h"
 #include "PRSim/PRBots.h"
 #include "PRSim/PRNet.h"
-#include "PRSim/PRSession.h"
+#include "PRSim/PRProgress.h"
 #include "PRSim/PRSynth.h"
 
 using namespace PRSim;
@@ -78,6 +78,14 @@ Session Party;
 char Text[1024]; // penyangga teks dan snapshot dari JavaScript
 std::vector<std::uint8_t> Packet;
 float AmbientBuffer[16384];
+
+// Kemajuan dibaca dan ditulis halaman sebagai larik int, dengan urutan anggota seperti di PRProgress.h.
+Progress Mine;
+TripReport Trip;
+Reward Gained;
+Figure Dolls[2]; // peraga: 0 untuk gambar kecil, 1 yang berdiri di depan rumah saat lemari dibuka
+double DollData[kBodySize];
+static_assert(sizeof(Progress) == 10 * sizeof(int) && sizeof(TripReport) == 19 * sizeof(int) && sizeof(Reward) == 8 * sizeof(int));
 
 void Put(double*& Out, const Vec3& V) { *Out++ = V.X; *Out++ = V.Y; *Out++ = V.Z; }
 
@@ -323,9 +331,8 @@ bool AnimateVillager(int Index, double Dt)
     return true;
 }
 
-void WriteFigure(int Index, bool bVisible, double* Out)
+void WriteFigure(const Figure& F, bool bVisible, double* Out)
 {
-    const Figure& F = G->Figures[Index];
     const BodyPose& P = F.Solver.GetPose();
     Out[0] = bVisible;
     Out[1] = P.Yaw;
@@ -624,10 +631,22 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
         }
         else if (I == kMaxPlayers) { AnimateGrandma(Now, Dt); }
         else { bVisible = AnimateVillager(I - kMaxPlayers - 1, Dt); }
-        WriteFigure(I, bVisible, At);
+        WriteFigure(G->Figures[I], bVisible, At);
     }
 }
 
+// Peraga di luar pertandingan: berdiri di tempat memakai pose yang sama dengan pemain.
+double* PR_EXPORT(pr_doll)(int Which, double X, double Y, double Z, double Yaw, int bWave, double Dt)
+{
+    Figure& F = Dolls[Which == 1];
+    BodyInput In;
+    In.Root = {X, Y, Z};
+    In.Yaw = Yaw;
+    In.bWave = bWave != 0;
+    F.Solver.Step(Dt, In);
+    WriteFigure(F, true, DollData);
+    return DollData;
+}
 double* PR_EXPORT(pr_state)() { return S; }
 double* PR_EXPORT(pr_cues)() { return CueData; }
 int PR_EXPORT(pr_cue_count)() { return NumCues; }
@@ -652,6 +671,25 @@ double PR_EXPORT(pr_race)(int Index)
     return Index >= 0 && Index < 5 ? Values[Index] : 0.0;
 }
 double PR_EXPORT(pr_medal)(int Level, int Index) { return Index >= 0 && Index < 3 ? GetLevelDef(ToLevel(Level)).Medals[Index] : 0.0; }
+
+// ---- Kemajuan pemain di perangkat ini. Aturannya di PRProgress; halaman hanya menyimpan dan menampilkan.
+int* PR_EXPORT(pr_progress)() { return reinterpret_cast<int*>(&Mine); }
+void PR_EXPORT(pr_progress_repair)(int Today) { Mine.Repair(Today); }
+int* PR_EXPORT(pr_trip)() { return reinterpret_cast<int*>(&Trip); }
+void PR_EXPORT(pr_report)(int Slot, int Tier, int People, int Day) { Trip = G && !G->bGuest ? MakeReport(G->Sim, Slot, Tier, People, Day) : TripReport(); }
+int* PR_EXPORT(pr_collect)(int Today) { Gained = Collect(Mine, Trip, Today); return reinterpret_cast<int*>(&Gained); }
+int PR_EXPORT(pr_owns)(int Wear) { return Mine.Owns(Wear); }
+int PR_EXPORT(pr_buy)(int Wear) { return Mine.Buy(Wear); }
+int PR_EXPORT(pr_price)(int Wear) { return WearPrice(Wear); }
+int PR_EXPORT(pr_unlock_level)(int Character) { return UnlockLevel(Character); }
+int PR_EXPORT(pr_level_for)(int Xp) { return LevelForXp(Xp); }
+int PR_EXPORT(pr_level_xp)(int Level) { return XpForLevel(Level); }
+int PR_EXPORT(pr_daily)(int Day, int Field)
+{
+    const DailyChallenge D = GetDaily(Day);
+    const int Values[] = {static_cast<int>(D.Level), D.Tier, D.Seed, static_cast<int>(D.Goal), D.Target};
+    return Field >= 0 && Field < 5 ? Values[Field] : 0;
+}
 
 // Medan pada cuaca saat ini: tinggi, jenis permukaan, kedalaman air. bBase memberi dasar sungai di bawah papan jembatan.
 double* PR_EXPORT(pr_sample)(double X, double Y, int bBase)

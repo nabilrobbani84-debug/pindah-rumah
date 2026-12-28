@@ -2,20 +2,22 @@
 // Satu halaman menjadi host dan menjalankan PRSimCore; halaman lain hanya mengirim input dan menampilkan snapshot.
 // Semua data dikirim sebagai "presence", yaitu keadaan terakhir tiap halaman. Pesan bisa hilang, jadi kejadian sesaat
 // diberi nomor urut dan diulang sampai diterima. Isi dari halaman lain tidak dipercaya dan selalu diperiksa.
-import { core, lobby, SessionPhase, JoinErrors, K, MAX_PLAYERS, Levels, Modes } from './core.js';
+import { core, lobby, SessionPhase, JoinErrors, K, MAX_PLAYERS, Levels, Modes, CHARACTERS, WEAR_PER_KIND } from './core.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 const SEND_EVERY = 0.05, IDLE_EVERY = 1, AWAY_AFTER = 3, GONE_AFTER = 3, HOST_LOST_AFTER = 8, OFFLINE_AFTER = 2;
 const list = (value, max) => (Array.isArray(value) ? value.slice(0, max) : []);
 const number = (value, low, high, other = low) => (Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : other);
 const whole = (value, low, high, other = low) => Math.trunc(number(value, low, high, other));
 const words = (value, max = 24) => (typeof value === 'string' ? [...value].slice(0, max).join('') : '');
 const short = (value) => Math.round(value * 100) / 100;
+const wearing = (value) => [0, 1].map((i) => whole(list(value, 2)[i], 0, WEAR_PER_KIND - 1)); // sarung dan tutup kepala
+const SHARED = ['seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'people']; // fakta perjalanan yang sama untuk semua orang
 
 export function makeParty(room, key) {
   let state = 'off'; // off, host, guest
-  let profile = { name: '', character: 0, guard: false }, setup = { tier: 1, team: 5, level: 0, mode: 0 };
-  let now = 0, offline = 0, sinceSend = 0, dirty = true, hidden = false, match = 0, score = null, events = [];
+  let profile = { name: '', character: 0, guard: false, wear: [0, 0] }, setup = { tier: 1, team: 5, level: 0, mode: 0, day: 0, roof: 0 };
+  let now = 0, offline = 0, sinceSend = 0, dirty = true, hidden = false, match = 0, score = null, facts = null, events = [];
   // Host
   const members = new Map(), refused = new Map();
   let cues = [], cueId = 0;
@@ -37,15 +39,15 @@ export function makeParty(room, key) {
     dirty = true;
     if (slot < 0) { refused.set(peer.peer, { error: -1 - slot, retry: now + 1 }); return null; }
     refused.delete(peer.peer);
-    const member = { peer: peer.peer, slot, name: lobby.slots().find((other) => other.slot === slot)?.name ?? '', input: -1, at: now, heard: now, missing: 0, away: false, done: list(peer.presence.do, 8).reduce((most, row) => Math.max(most, whole(row?.[0], 0, 1e9, 0)), 0) };
+    const member = { peer: peer.peer, slot, name: lobby.slots().find((other) => other.slot === slot)?.name ?? '', wear: wearing(me.w), input: -1, at: now, heard: now, missing: 0, away: false, done: list(peer.presence.do, 8).reduce((most, row) => Math.max(most, whole(row?.[0], 0, 1e9, 0)), 0) };
     members.set(peer.peer, member);
     if (lobby.phase() === SessionPhase.InMatch) { core.person(slot, true); events.push({ type: 'back', name: member.name }); }
     return member;
   }
   function hear(member, { me, in: moves, do: requests }) {
     if (lobby.phase() === SessionPhase.Lobby && me) {
-      const wish = `${whole(me.c, 0, 7)}${!!me.g}`;
-      if (member.wish !== wish) { member.wish = wish; lobby.character(member.slot, whole(me.c, 0, 7)); lobby.guard(member.slot, !!me.g); dirty = true; }
+      const character = whole(me.c, 0, CHARACTERS - 1), wear = wearing(me.w), wish = `${character}${!!me.g}${wear}`;
+      if (member.wish !== wish) { member.wish = wish; member.wear = wear; lobby.character(member.slot, character); lobby.guard(member.slot, !!me.g); dirty = true; }
     }
     const row = list(moves, 5), id = whole(row[0], 0, 1e9, -1);
     if (id >= 0 && id !== member.input) {
@@ -83,20 +85,21 @@ export function makeParty(room, key) {
     if (lobby.step(dt)) {
       dirty = true;
       if (lobby.phase() === SessionPhase.InMatch) {
-        match = whole(Math.random() * 1e9, 1, 1e9); score = null; cues = [];
+        match = whole(Math.random() * 1e9, 1, 1e9); score = facts = null; cues = [];
         for (const member of members.values()) member.heard = now + 5; // beri waktu memuat
         events.push({ type: 'start', slot: 0, ...setup, members: roster() });
       }
     }
     if (before !== lobby.phase() || second !== Math.ceil(lobby.countdown())) dirty = true;
   }
+  const slotWear = (slot) => (slot === 0 ? profile.wear : [...members.values()].find((member) => member.slot === slot)?.wear ?? [0, 0]);
   const slotPeer = (slot) => (slot === 0 ? self() : [...members.values()].find((member) => member.slot === slot)?.peer ?? '');
   function hostPresence() {
     const phase = lobby.phase(), running = phase === SessionPhase.InMatch;
     return {
       host: {
-        p: phase, c: Math.max(0, Math.ceil(lobby.countdown())), t: setup.tier, n: setup.team, l: setup.level, o: setup.mode, m: match, h: hidden, r: score,
-        s: lobby.slots().map((p) => [p.slot, slotPeer(p.slot), p.name, p.character, (running || phase === SessionPhase.Results ? p.isGuard : p.wantsGuard) ? 1 : 0, p.connected ? 1 : 0]),
+        p: phase, c: Math.max(0, Math.ceil(lobby.countdown())), t: setup.tier, n: setup.team, l: setup.level, o: setup.mode, d: setup.day, f: setup.roof, m: match, h: hidden, r: score, w: facts,
+        s: lobby.slots().map((p) => [p.slot, slotPeer(p.slot), p.name, p.character, (running || phase === SessionPhase.Results ? p.isGuard : p.wantsGuard) ? 1 : 0, p.connected ? 1 : 0, ...slotWear(p.slot)]),
         x: [...refused].slice(0, 8).map(([peer, { error }]) => [peer, error]),
       },
       game: match && phase >= SessionPhase.InMatch ? {
@@ -108,12 +111,17 @@ export function makeParty(room, key) {
 
   // ---- Tamu
   function readHost(host) {
-    const slots = list(host.s, MAX_PLAYERS).map((row) => ({ slot: whole(row?.[0], 0, 7), peer: words(row?.[1], 64), name: words(row?.[2]), character: whole(row?.[3], 0, 7), guard: !!row?.[4], connected: !!row?.[5] }));
+    const slots = list(host.s, MAX_PLAYERS).map((row) => ({ slot: whole(row?.[0], 0, 7), peer: words(row?.[1], 64), name: words(row?.[2]), character: whole(row?.[3], 0, CHARACTERS - 1), guard: !!row?.[4], connected: !!row?.[5], wear: wearing(row?.slice?.(6)) }));
     const error = list(host.x, 8).find((row) => row?.[0] === self());
-    return { phase: whole(host.p, 0, 3), countdown: whole(host.c, 0, 9), tier: whole(host.t, 1, 3), team: whole(host.n, 4, 8, 5), level: whole(host.l, 0, Levels.length - 1), mode: whole(host.o, 0, Modes.length - 1), match: whole(host.m, 0, 1e9), hidden: !!host.h, score: readScore(host.r), slots, error: error ? JoinErrors[whole(error[1], 1, 4)] : '' };
+    return { phase: whole(host.p, 0, 3), countdown: whole(host.c, 0, 9), tier: whole(host.t, 1, 3), team: whole(host.n, 4, 8, 5), level: whole(host.l, 0, Levels.length - 1), mode: whole(host.o, 0, Modes.length - 1), day: whole(host.d, 0, 1e6), roof: whole(host.f, 0, WEAR_PER_KIND - 1), facts: list(host.w, 32), match: whole(host.m, 0, 1e9), hidden: !!host.h, score: readScore(host.r), slots, error: error ? JoinErrors[whole(error[1], 1, 4)] : '' };
   }
   const readScore = (row) => (Array.isArray(row) && row.length === 14 ? { time: number(row[0], 0, 1e5), house: number(row[1], 0, 1e5), furniture: number(row[2], 0, 1e5), grandma: number(row[3], 0, 1e5), teamwork: number(row[4], 0, 1e5), total: number(row[5], 0, 1e6), stars: whole(row[6], 0, 5), next: !!row[7], seconds: number(row[8], 0, 1e5),
     race: { items: number(row[9], 0, 1e4), grandma: number(row[10], 0, 1e4), house: number(row[11], 0, 1e4), total: number(row[12], 0, 1e5), medal: whole(row[13], 0, 3) } } : null);
+  // Fakta perjalanan untuk slot sendiri: yang dipakai bersama, lalu hitungan terpeleset dan terseret per slot.
+  function readTrip({ facts: row, score: won, tier, level, mode, day, slots }) {
+    const own = (from) => whole(row[SHARED.length + from + joined], 0, 1e4), shared = Object.fromEntries(SHARED.map((name, i) => [name, whole(row[i], 0, 1e4)]));
+    return { ...shared, mode: mode === 1 ? 1 : 0, level, tier, day: mode === 2 ? day : 0, stars: won.stars, medal: mode === 1 ? won.race.medal : 0, score: won.total, guard: slots.find((p) => p.slot === joined)?.guard ? 1 : 0, slips: own(0), swept: own(MAX_PLAYERS) };
+  }
   function guestTick(dt) {
     const peer = room.peers().find((other) => other.peer === hostPeer), host = peer?.presence?.host;
     if (!host || typeof host !== 'object') {
@@ -127,7 +135,7 @@ export function makeParty(room, key) {
     if (joined >= 0 && info.phase === SessionPhase.InMatch && info.match !== match) {
       match = info.match; playing = true; shownScore = false; lastCode = ''; lastCue = -1; heard = now; sentAt.clear();
       core.startGuest(joined, info.level);
-      events.push({ type: 'start', slot: joined, tier: info.tier, team: info.team, level: info.level, mode: info.mode, members: roster() });
+      events.push({ type: 'start', slot: joined, tier: info.tier, team: info.team, level: info.level, mode: info.mode, day: info.day, roof: info.roof, members: roster() });
     }
     const game = peer.presence.game;
     if (playing && game && game.m === match && typeof game.s === 'string' && game.s !== lastCode) {
@@ -137,11 +145,11 @@ export function makeParty(room, key) {
       for (const row of fresh) if (row[0] > lastCue && lastCue >= 0) events.push({ type: 'cue', cue: { type: row[1], a: row[2], b: row[3], value: row[4], pos: row.slice(5) } });
       lastCue = Math.max(lastCue, 0, ...fresh.map((row) => row[0]));
     }
-    if (playing && info.phase === SessionPhase.Results && info.score && info.match === match && !shownScore) { shownScore = true; events.push({ type: 'results', score: info.score }); }
+    if (playing && info.phase === SessionPhase.Results && info.score && info.match === match && !shownScore) { shownScore = true; events.push({ type: 'results', score: info.score, trip: readTrip(info) }); }
     if (playing && info.phase < SessionPhase.InMatch) { playing = false; events.push({ type: 'lobby' }); }
   }
   function guestPresence() {
-    const patch = { to: hostPeer, me: { n: profile.name, c: profile.character, g: profile.guard, k: key } };
+    const patch = { to: hostPeer, me: { n: profile.name, c: profile.character, g: profile.guard, k: key, w: profile.wear } };
     if (playing) {
       sentAt.set(++inputId, core.clock); if (sentAt.size > 80) sentAt.delete(sentAt.keys().next().value);
       patch.in = [inputId, ...input]; patch.do = actions;
@@ -151,10 +159,10 @@ export function makeParty(room, key) {
   }
 
   function roster() {
-    if (state === 'host') { const running = lobby.phase() >= SessionPhase.InMatch; return lobby.slots().map((p) => ({ ...p, guard: running ? p.isGuard : p.wantsGuard, me: p.slot === 0, host: p.slot === 0 })); }
+    if (state === 'host') { const running = lobby.phase() >= SessionPhase.InMatch; return lobby.slots().map((p) => ({ ...p, guard: running ? p.isGuard : p.wantsGuard, me: p.slot === 0, host: p.slot === 0, wear: slotWear(p.slot) })); }
     return (info?.slots ?? []).map((p) => ({ ...p, me: p.slot === joined, host: p.peer === hostPeer }));
   }
-  function reset() { members.clear(); refused.clear(); cues = []; score = null; match = 0; info = null; joined = -1; playing = false; seen = false; lost = 0; actions = []; input = [0, 0, -1, 0]; dirty = true; }
+  function reset() { members.clear(); refused.clear(); cues = []; score = facts = null; match = 0; info = null; joined = -1; playing = false; seen = false; lost = 0; actions = []; input = [0, 0, -1, 0]; dirty = true; }
   function leave() { state = 'off'; reset(); publish({ v: VERSION, to: null, me: null, in: null, do: null, host: null, game: null }); }
 
   return {
@@ -162,7 +170,7 @@ export function makeParty(room, key) {
     get online() { return connected(); },
     get phase() { return state === 'host' ? lobby.phase() : info?.phase ?? SessionPhase.Lobby; },
     get countdown() { return state === 'host' ? Math.ceil(lobby.countdown()) : info?.countdown ?? 0; },
-    get setup() { return state === 'guest' && info ? { tier: info.tier, team: info.team, level: info.level, mode: info.mode } : setup; },
+    get setup() { return state === 'guest' && info ? { tier: info.tier, team: info.team, level: info.level, mode: info.mode, day: info.day, roof: info.roof } : setup; },
     get joined() { return state === 'host' || joined >= 0; },
     get error() { return state === 'guest' && joined < 0 ? info?.error ?? '' : ''; },
     get hostPeer() { return hostPeer; },
@@ -187,8 +195,9 @@ export function makeParty(room, key) {
     setProfile(next) { profile = { ...profile, ...next }; dirty = true; if (state === 'host') { lobby.character(0, profile.character); lobby.guard(0, profile.guard); } },
     setSetup(next) { setup = { ...setup, ...next }; dirty = true; },
     go() { dirty = true; return state === 'host' && lobby.go(0, setup.team); },
-    finish(result) { if (state !== 'host') return; score = [result.time, result.house, result.furniture, result.grandma, result.teamwork, result.total, result.stars, result.next ? 1 : 0, short(result.seconds), result.race.items, result.race.grandma, short(result.race.house), short(result.race.total), result.race.medal]; lobby.finish(); dirty = true; },
-    reopen() { if (state !== 'host') return; lobby.reopen(); match = 0; score = null; dirty = true; },
+    // trips[slot] = core.trip(slot) untuk setiap slot.
+    finish(result, trips) { if (state !== 'host') return; facts = [...SHARED.map((name) => trips[0][name]), ...trips.map((trip) => trip.slips), ...trips.map((trip) => trip.swept)]; score = [result.time, result.house, result.furniture, result.grandma, result.teamwork, result.total, result.stars, result.next ? 1 : 0, short(result.seconds), result.race.items, result.race.grandma, short(result.race.house), short(result.race.total), result.race.medal]; lobby.finish(); dirty = true; },
+    reopen() { if (state !== 'host') return; lobby.reopen(); match = 0; score = facts = null; dirty = true; },
     setHidden(value) { hidden = value; input = [0, 0, input[2], 0]; dirty = true; this.send(0); },
     move(x, y, lift, brace, interact, push, turn = 0) { input = [short(x), short(y), lift, (brace ? 1 : 0) | (interact ? 2 : 0) | (push ? 4 : 0) | (turn < 0 ? 8 : turn > 0 ? 16 : 0)]; },
     act(kind, value = -1) { actions = [...actions, [++actionId, kind, value]].slice(-6); dirty = true; }, // 1 pegang, 2 lepas, 3 aba-aba

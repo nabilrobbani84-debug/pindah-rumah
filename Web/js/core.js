@@ -8,7 +8,7 @@ export const Balance = ['Balance.Resting', 'Balance.Stable', 'Balance.Unsteady',
 export const Sections = ['Start', 'RiceField', 'Mud', 'Bridge', 'River', 'Village', 'Goal', 'Wallow', 'Slope', 'Roots', 'Pasture'];
 export const Levels = ['Kampung', 'Lumpur']; // urutan mode Cerita
 // Kunci teks nama dan penjelasan tiap mode, dan nama medali menurut urutan MatchMode dan Medal di PRScore.h.
-export const Modes = [['Mode.Story', 'Mode.StoryNote'], ['Mode.Race', 'Mode.RaceNote']];
+export const Modes = [['Mode.Story', 'Mode.StoryNote'], ['Mode.Race', 'Mode.RaceNote'], ['Mode.Daily', 'Mode.DailyNote']]; // harian memakai aturan Cerita
 export const Medals = ['', 'Medal.Bronze', 'Medal.Silver', 'Medal.Gold'];
 export const Cue = { PhaseChanged: 0, SectionReached: 1, EventWarning: 2, EventStarted: 3, EventEnded: 4, HouseImpact: 5, PlayerSlipped: 6, PlayerSwept: 7,
   CalloutStarted: 8, CalloutSuccess: 9, CalloutFailed: 10, CheckpointReset: 11, SnagReleased: 12, Interior: 13, PostCaught: 14, BuffaloUp: 15 };
@@ -17,6 +17,14 @@ export const Event = { None: 0, Chicken: 1, Ducks: 2, SuddenRain: 3, BridgeSway:
 export const Items = ['Cabinet', 'Stove', 'Table', 'ChairA', 'ChairB', 'Utensils', 'Jar', 'Photo'];
 export const Sound = { StepDirt: 0, StepMud: 1, StepWood: 2, StepWater: 3, WoodCreak: 4, BambooRub: 5, HouseImpact: 6, FurnitureThud: 7, Clatter: 8, Splash: 9,
   Chicken: 10, Duck: 11, Shout: 12, GrandmaGasp: 13, GrandmaPraise: 14, Warning: 15, Click: 16, Fanfare: 17, Buffalo: 18 };
+// Kemajuan: urutannya mengikuti PRProgress.h.
+export const CHARACTERS = 12, WearKinds = ['Sarong', 'Hat', 'Roof'], WEAR_PER_KIND = 6;
+export const WearNames = [['Wear.Sarong', 'Wear.Own', 'Wear.Sarong1', 'Wear.Sarong2', 'Wear.Sarong3', 'Wear.Sarong4', 'Wear.Sarong5'], ['Wear.Hat', 'Wear.Own', 'Wear.Hat1', 'Wear.Hat2', 'Wear.Hat3', 'Wear.Hat4', 'Wear.Hat5'], ['Wear.Roof', 'Wear.Own', 'Wear.Roof1', 'Wear.Roof2', 'Wear.Roof3', 'Wear.Roof4', 'Wear.Roof5']]; // nama jenis, lalu isinya
+export const Goals = ['Goal.Stars', 'Goal.Grandma', 'Goal.Items', 'Goal.Callouts', 'Goal.Fast', 'Goal.Intact'];
+export const Badges = [['Badge.FirstTrip', 'Badge.FirstTripNote'], ['Badge.GrandmaSafe', 'Badge.GrandmaSafeNote'], ['Badge.NothingFell', 'Badge.NothingFellNote'], ['Badge.Spotless', 'Badge.SpotlessNote'], ['Badge.Phoenix', 'Badge.PhoenixNote'], ['Badge.OneVoice', 'Badge.OneVoiceNote'], ['Badge.MudGym', 'Badge.MudGymNote'], ['Badge.RiverBath', 'Badge.RiverBathNote'], ['Badge.FiveStars', 'Badge.FiveStarsNote'], ['Badge.GoldMedal', 'Badge.GoldMedalNote'], ['Badge.GuardPerfect', 'Badge.GuardPerfectNote'], ['Badge.Together', 'Badge.TogetherNote'], ['Badge.Buffalo', 'Badge.BuffaloNote'], ['Badge.SevenDays', 'Badge.SevenDaysNote'], ['Badge.AllLevels', 'Badge.AllLevelsNote'], ['Badge.WellDressed', 'Badge.WellDressedNote']];
+const PROGRESS = ['xp', 'coins', 'trips', 'badges', 'owned', 'levels', 'dailies', 'lastDaily', 'lastGoal', 'dailyBest'];
+const TRIP = ['mode', 'level', 'tier', 'day', 'stars', 'medal', 'score', 'seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'guard', 'slips', 'swept', 'people'];
+const REWARD = ['xp', 'coins', 'levelBefore', 'levelAfter', 'badges', 'dailyFirst', 'goalMet', 'goalFirst'];
 // Indeks bagian kepala larik keadaan.
 export const K = { Tick: 0, Phase: 1, Where: 2, Balance: 3, Event: 4, Started: 5, Side: 6, Sky: 7, Time: 8, Integrity: 9, Stability: 10, Wetness: 11, BridgeRoll: 12,
   Repair: 13, Fire: 14, Callout: 15, Boost: 16, Snag: 17, Composure: 18, GrandmaPose: 19, GuardStun: 20, GuardTarget: 21, GuardItem: 22, CartX: 23, CartSide: 24,
@@ -73,6 +81,23 @@ export const lobby = {
   },
 };
 
+// Kemajuan pemain adalah objek biasa yang disimpan halaman; setiap perubahannya dihitung PRSimCore. Isinya bisa rusak, jadi selalu dirapikan dulu.
+const ints = (at, names) => new Int32Array(wasm.memory.buffer, at, names.length);
+const readInts = (at, names) => Object.fromEntries(Array.from(ints(at, names), (v, i) => [names[i], v]));
+const writeInts = (at, names, from) => ints(at, names).set(names.map((name) => (Number.isFinite(from?.[name]) ? Math.min(2e9, Math.max(-2e9, from[name])) : 0)));
+export const progress = {
+  repair(saved, today) { writeInts(wasm.pr_progress(), PROGRESS, saved); wasm.pr_progress_repair(today); return readInts(wasm.pr_progress(), PROGRESS); },
+  // Catat satu perjalanan. Mengembalikan kemajuan baru dan hadiahnya.
+  collect(saved, trip, today) { progress.repair(saved, today); writeInts(wasm.pr_trip(), TRIP, trip); const gain = readInts(wasm.pr_collect(today), REWARD); return { after: readInts(wasm.pr_progress(), PROGRESS), gain }; },
+  buy(saved, wear, today) { progress.repair(saved, today); return wasm.pr_buy(wear) ? readInts(wasm.pr_progress(), PROGRESS) : null; },
+  owns: (saved, wear) => wasm.pr_price(wear) === 0 || (wasm.pr_price(wear) > 0 && ((saved.owned >> wear) & 1) === 1),
+  price: (wear) => wasm.pr_price(wear),
+  levelFor: (xp) => wasm.pr_level_for(xp),
+  levelXp: (level) => wasm.pr_level_xp(level),
+  unlockLevel: (character) => wasm.pr_unlock_level(character),
+  daily(day) { const [level, tier, seed, goal, target] = [0, 1, 2, 3, 4].map((i) => wasm.pr_daily(day, i)); return { day, level, tier, seed, goal, target }; },
+};
+
 export const core = {
   clock: 0, // detik simulasi sejak pertandingan mulai
   start({ seed, level = 0, mode = 0, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, level, mode, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
@@ -97,6 +122,8 @@ export const core = {
   step() { core.clock += STEP; wasm.pr_step(core.clock); },
   // ahead = sisa waktu yang belum genap satu langkah.
   view(ahead, dt) { wasm.pr_view(core.clock + ahead, dt); state.set(doubles(wasm.pr_state(), STATE_SIZE)); return state; },
+  // Keadaan berisi satu tokoh saja, untuk buildFigures dengan count = 1.
+  doll(which, { x, y, z, yaw, wave = false }, dt) { const out = new Float64Array(BODIES + BODY_SIZE); out.set(doubles(wasm.pr_doll(which, x, y, z, yaw, wave ? 1 : 0, dt), BODY_SIZE), BODIES); return out; },
   state: () => state, // keadaan terakhir tanpa menghitung ulang; dipakai uji
   takeCues() {
     const count = wasm.pr_cue_count(), data = doubles(wasm.pr_cues(), count * 7), out = [];
@@ -108,6 +135,8 @@ export const core = {
   warning: (event) => text(wasm.pr_warning(event)),
   score: () => { const [time, house, furniture, grandma, teamwork, total, stars, next, seconds] = Array.from({ length: 9 }, (_, i) => wasm.pr_score(i)); return { time, house, furniture, grandma, teamwork, total, stars, next: !!next, seconds, race: core.race() }; },
   race() { const [items, grandma, house, total, medal] = Array.from({ length: 5 }, (_, i) => wasm.pr_race(i)); return { items, grandma, house, total, medal }; },
+  // Fakta perjalanan menurut pemain di slot ini, untuk progress.collect. day lebih dari 0 berarti tantangan harian.
+  trip(slot, { tier, people = 1, day = 0 }) { wasm.pr_report(slot, tier, people, day); return readInts(wasm.pr_trip(), TRIP); },
   medals: (level) => [0, 1, 2].map((i) => wasm.pr_medal(level, i)), // batas detik emas, perak, perunggu
   // base = true: dasar sungai di bawah papan jembatan, pada cuaca kering.
   sample(x, y, base = false) { const d = doubles(wasm.pr_sample(x, y, base ? 1 : 0), 3); return { height: d[0], type: d[1], water: d[2] }; },

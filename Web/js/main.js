@@ -1,9 +1,10 @@
 // Alur permainan: menu, pertandingan, input, kamera, HUD, dan hasil. Aturannya ada di PRSimCore.
 import texts from './strings.js';
-import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS, Levels, Modes, Medals } from './core.js';
+import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS, Levels, Modes, Medals, CHARACTERS, progress } from './core.js';
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
-import { defaults, readPrefs, keepRecord, levelOpen } from './prefs.js';
+import { makeCareer } from './career.js';
+import { defaults, readPrefs, keepRecord, levelOpen, canPlay, today } from './prefs.js';
 import { makeRecorder, loadGhost } from './ghost.js';
 import { makePad, moveFocus } from './gamepad.js';
 
@@ -13,8 +14,16 @@ const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(pref
 
 // ---- Pilihan yang disimpan di peramban ini
 let saved = null; try { saved = JSON.parse(localStorage.getItem('pindah-rumah') || 'null'); } catch { /* penyimpanan bisa diblokir */ }
-const prefs = readPrefs(saved, defaults({ coarse, calm }));
-const save = () => { try { localStorage.setItem('pindah-rumah', JSON.stringify(prefs)); } catch { /* tidak wajib */ } };
+const base = defaults({ coarse, calm }), prefs = readPrefs(saved, base);
+let stored = true; // false: peramban menolak menyimpan, dan pemain diberi tahu
+const save = () => { try { localStorage.setItem('pindah-rumah', JSON.stringify(prefs)); stored = true; } catch { stored = false; } };
+// Tab lain dari peramban yang sama ikut memperbarui rekor dan koin, supaya tidak saling menimpa.
+addEventListener('storage', (event) => {
+  if (event.key !== 'pindah-rumah' || !event.newValue) return;
+  let other; try { other = readPrefs(JSON.parse(event.newValue), base); } catch { return; }
+  prefs.progress = other.progress; prefs.records = other.records; prefs.unlocked = Math.max(prefs.unlocked, other.unlocked);
+  if (stage === 'menu') buildMenu();
+});
 const t = (key, ...values) => (texts[prefs.lang][key] ?? key).replace(/\{(\d)\}/g, (_, i) => values[i] ?? '');
 const setText = (element, value) => { if (element.textContent !== value) element.textContent = value; };
 const comma = (value) => (prefs.lang === 'id' ? value.replace('.', ',') : value);
@@ -22,34 +31,34 @@ const exact = (seconds) => comma(`${Math.floor(seconds / 60)}:${(Math.floor(seco
 const time = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 function fail(key, error) { console.error(error); $('loading').hidden = false; $('loading-text').textContent = t(key); $('bar').hidden = true; }
-const progress = (part) => new Promise((done) => { $('bar').firstElementChild.style.width = `${part}%`; requestAnimationFrame(() => setTimeout(done, 0)); });
+const loaded = (part) => new Promise((done) => { $('bar').firstElementChild.style.width = `${part}%`; requestAnimationFrame(() => setTimeout(done, 0)); });
 
 // ---- Muat grafis
 let T, kit, view;
 $('loading-text').textContent = t('Menu.Loading');
-await progress(25);
+await loaded(25);
 try { T = await import('three'); } catch (error) { fail('Web.LoadFailed', error); throw error; }
-await progress(50);
+await loaded(50);
 const canvas = $('view');
 try {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const [textures, kitModule, world, house, figures, markers] = await Promise.all(['./textures.js', './kit.js', './world.js', './house.js', './figures.js', './markers.js'].map((file) => import(file)));
+  const [textures, kitModule, world, house, figures, markers, studio] = await Promise.all(['./textures.js', './kit.js', './world.js', './house.js', './figures.js', './markers.js', './studio.js'].map((file) => import(file)));
   kit = kitModule;
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.localClippingEnabled = true;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.2, 900), maps = textures.makeTextures(), materials = kit.makeMaterials(maps);
-  await progress(70);
+  await loaded(70);
   const built = world.buildWorld(scene, renderer, maps, materials);
   core.showLevel(prefs.level); built.show(prefs.level);
-  await progress(90);
-  view = { renderer, scene, camera, world: built, house: house.buildHouse(scene, materials), figures: figures.buildFigures(scene, maps), swatch: figures.swatch };
-  view.markers = markers.buildMarkers(scene, view.figures, view.house.root); view.ghost = house.buildGhost(scene);
+  await loaded(90);
+  view = { renderer, scene, camera, world: built, house: house.buildHouse(scene, materials, maps), figures: figures.buildFigures(scene, maps), swatch: figures.swatch };
+  view.markers = markers.buildMarkers(scene, view.figures, view.house.root); view.ghost = house.buildGhost(scene); view.studio = studio.buildStudio(renderer, scene, maps, materials);
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
 // ---- Keadaan
-let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5 };
+let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0 };
 let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0];
-const RACE = 1, RACE_SEED = 7; // Balap Waktu selalu memakai benih yang sama, jadi waktu bisa dibandingkan
+const RACE = 1, DAILY = 2, RACE_SEED = 7; // Balap Waktu selalu memakai benih yang sama, jadi waktu bisa dibandingkan
 const OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart', 'Obstacle.Buffalo'];
 let shape = core.shape(), obstacles = core.obstacles(), riverSpan = null, recorder = null, ghost = null;
 const racing = () => stage === 'match' && match.mode === RACE;
@@ -68,25 +77,28 @@ function dress(members) {
   const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => !members.some((p) => p.character === i));
   order = Array.from({ length: MAX_PLAYERS }, (_, slot) => members.find((p) => p.slot === slot)?.character ?? free.shift() ?? slot);
   names = Array.from({ length: MAX_PLAYERS }, (_, slot) => members.find((p) => p.slot === slot)?.name ?? '');
+  fits = Array.from({ length: MAX_PLAYERS }, (_, slot) => members.find((p) => p.slot === slot)?.wear ?? [0, 0]);
 }
-// started = kejadian 'start' dari party.js; tanpa itu pertandingan dimainkan sendiri bersama bot.
+// Level, tantangan, dan tanggal untuk pilihan mode sekarang. Harian ditentukan tanggal, bukan pilihan pemain.
+function plan() { const daily = prefs.mode === DAILY ? progress.daily(today()) : null; return { mode: prefs.mode, level: daily?.level ?? prefs.level, tier: daily?.tier ?? prefs.tier, team: prefs.team, day: daily?.day ?? 0 }; }
+// next: 'menu', 'wardrobe', atau 'match'. started = kejadian 'start' dari party.js; tanpa itu pertandingan dimainkan sendiri bersama bot.
 function begin(next, started = null) {
   stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true; cam.touched = -9; lastMode = -1; lastBalance = 0; moving = [0, 0];
-  const human = next === 'match';
-  match = { level: started?.level ?? prefs.level, mode: started?.mode ?? (human ? prefs.mode : 0), tier: started?.tier ?? prefs.tier, team: started?.team ?? prefs.team };
-  const { level, mode, tier, team } = match, seed = mode === RACE ? RACE_SEED : Math.floor(Math.random() * 1e9);
-  dress(started ? started.members : human ? [{ slot: 0, character: prefs.character, name: '' }] : []);
+  const human = next === 'match', dressing = next === 'wardrobe'; if (!dressing) career.leave();
+  match = started ? { level: started.level, mode: started.mode, tier: started.tier, team: started.team, day: started.mode === DAILY ? started.day : 0 } : human ? plan() : { ...plan(), mode: 0, day: 0 };
+  const { level, mode, tier, team, day } = match, seed = mode === RACE ? RACE_SEED : day ? progress.daily(day).seed : Math.floor(Math.random() * 1e9);
+  dress(started ? started.members : [{ slot: dressing ? -1 : 0, character: prefs.character, name: '', wear: prefs.wear }]); // di lemari pemain digantikan peraga
   seats = '';
-  if (!started) { role = prefs.role; core.start({ seed, level, mode, team: human ? team : 6, human, guard: role === 'guard', difficulty: human ? TIERS[tier - 1] : 0.35, skill: 0.8 }); }
+  if (!started) { role = prefs.role; core.start({ seed, level, mode, team: human ? team : 6, human: human || dressing, guard: human && role === 'guard', difficulty: human ? TIERS[tier - 1] : 0.35, skill: 0.8 }); }
   else if (hosting()) core.startParty({ seed, level, mode, team, difficulty: TIERS[tier - 1], slot: started.slot });
   view.world.show(level); shape = core.shape(); obstacles = core.obstacles();
   const bridge = shape.find('Bridge'), river = shape.find('River'); riverSpan = river ? [(bridge ?? river).from + 4, river.to - 4] : null;
   recorder = human && mode === RACE ? makeRecorder() : null; ghost = recorder && loadGhost(Levels[level]);
-  view.figures.setLooks(order); view.world.reset(); core.takeCues(); $('notices').replaceChildren();
+  view.figures.setLooks(order, fits); view.house.setRoof(started ? started.roof : prefs.wear[2]); view.world.reset(); core.takeCues(); $('notices').replaceChildren();
   S = core.view(0, 0);
   if (started) role = (hosting() ? S[PLAYERS + started.slot * PLAYER_SIZE + 1] === 1 : started.members.find((p) => p.slot === started.slot)?.guard) ? 'guard' : 'carrier';
   cam.yaw = guardRole() && human ? 0.5 : 0.12; cam.pitch = guardRole() && human ? -46 : -23;
-  $('menu').hidden = human; $('hud').hidden = !human;
+  $('menu').hidden = human || dressing; $('wardrobe').hidden = !dressing; $('hud').hidden = !human;
   if (human) { sound.start(); sound.pause(false); canvas.focus({ preventScroll: true }); buildTouch(); } else { restStick(); if (document.pointerLockElement) document.exitPointerLock(); }
 }
 
@@ -252,7 +264,7 @@ const meters = {};
 function buildHud() {
   $('meters').replaceChildren(...['Hud.House', 'Hud.Grandma', ...(guardRole() ? [] : ['Hud.Stamina'])].map((key) => { const row = document.createElement('div'); row.className = 'meter'; const name = document.createElement('span'), box = document.createElement('div'), bar = document.createElement('i'); name.textContent = t(key); box.append(bar); row.append(name, box); meters[key] = bar; return row; }));
   if (guardRole()) { delete meters['Hud.Stamina']; meters.items = document.createElement('div'); $('meters').append(meters.items); } else delete meters.items;
-  seats = ''; $('pace').hidden = !racing();
+  seats = ''; $('pace').hidden = !racing() && !match.day; if (match.day) { setText($('pace'), t('Hud.Goal', career.goalText(progress.daily(match.day)))); $('pace').style.color = ''; }
   for (const old of $('track').querySelectorAll('b')) old.remove();
   for (const { from } of shape.stages.slice(1)) { const tick = document.createElement('b'); tick.style.left = `${(from / shape.goal) * 100}%`; $('track').append(tick); }
 }
@@ -326,7 +338,11 @@ function moveCamera(dt, now) {
   const { camera } = view, wide = innerWidth > 760, aspect = innerWidth / innerHeight;
   housePos.copy(kit.at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
   let distance, yaw = cam.yaw, pitch = cam.pitch, fov = 55;
-  if (stage !== 'match') {
+  if (stage === 'wardrobe') {
+    const look = career.view, { spot, yaw: facing } = view.studio; pivot.copy(look.roof ? housePos : spot); pivot.y += look.height; distance = look.distance; pitch = look.roof ? -17 : -5;
+    yaw = facing + Math.PI + (look.roof ? -0.42 : -0.12); cam.yaw += wrap(yaw - cam.yaw) * (cam.snap ? 1 : 1 - Math.exp(-4 * dt)); yaw = cam.yaw; if (!wide) distance *= 1.15;
+    if (wide) camera.setViewOffset(innerWidth, innerHeight, -Math.min(424, innerWidth * 0.46) / 2, 0, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.27, innerWidth, innerHeight);
+  } else if (stage !== 'match') {
     pivot.copy(housePos).setY(housePos.y + 0.3); distance = 14.5; yaw = 2.5 + (calm ? 0 : now * 0.045); pitch = -13;
     if (wide) camera.setViewOffset(innerWidth, innerHeight, -Math.min(424, innerWidth * 0.46) / 2, 0, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.32, innerWidth, innerHeight);
   } else {
@@ -374,23 +390,26 @@ $('restart').addEventListener('click', () => { closePause(); startMatch(); });
 $('leave').addEventListener('click', () => { if (together()) { rememberSession(''); party.leave(); } begin('menu'); closePause(); sound.pause(false); refreshParty(true); });
 document.addEventListener('click', (event) => { const open = event.target.closest('[data-open]'), close = event.target.closest('[data-close]'); if (open) { sound.start(); sound.click(); $(open.dataset.open).showModal(); } if (close) { sound.click(); close.closest('dialog').close(); } });
 
-function showResults(score) {
-  const race = match.mode === RACE, next = match.level + 1, wasOpen = next < Levels.length && levelOpen(prefs.records, next), record = keepRecord(prefs.records, { ...match, score });
-  const opened = !race && score.next && match.tier === prefs.unlocked && match.tier < 3; if (opened) prefs.unlocked++; save();
-  const hasNext = !race && next < Levels.length && levelOpen(prefs.records, next), levelNew = hasNext && !wasOpen;
+// trip = fakta perjalanan menurut pemain di halaman ini, untuk XP, koin, dan pencapaian.
+function showResults(score, trip) {
+  const race = match.mode === RACE, daily = match.day > 0, next = match.level + 1, wasOpen = next < Levels.length && levelOpen(prefs.records, next), best = prefs.progress.lastDaily === match.day ? prefs.progress.dailyBest : 0;
+  const record = daily ? { before: best, fresh: score.total > best } : keepRecord(prefs.records, { ...match, score });
+  career.reward(trip, match);
+  const opened = !race && !daily && score.next && match.tier === prefs.unlocked && match.tier < 3; if (opened) prefs.unlocked++; save();
+  const hasNext = !race && !daily && next < Levels.length && levelOpen(prefs.records, next), levelNew = hasNext && !wasOpen;
   if (race && record.fresh) recorder?.save(Levels[match.level]);
   if (document.pointerLockElement) document.exitPointerLock();
   $('stars').innerHTML = Array.from({ length: 5 }, (_, i) => `<svg viewBox="0 0 24 24" class="${i < score.stars ? 'on' : ''}" aria-hidden="true"><path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6Z"/></svg>`).join('');
   $('stars').hidden = race; $('medals').hidden = !race; if (race) showMedals(score.race.medal);
   const say = race ? [t('Results.Final', exact(score.race.total)), record.fresh ? t('Results.NewRecord') : t('Results.Record', exact(record.before))]
-    : [t('Results.Stars', score.stars, time(score.seconds)), record.before ? (record.fresh ? t('Results.NewRecord') : t('Results.Record', record.before.toLocaleString(locale()))) : '', levelNew ? t('Results.LevelOpen', t(`Level.${Levels[next]}`)) : '', opened ? t('Results.Unlocked') : score.next ? '' : t('Results.TryAgain')];
+    : [t('Results.Stars', score.stars, time(score.seconds)), record.before ? (record.fresh ? t('Results.NewRecord') : t('Results.Record', record.before.toLocaleString(locale()))) : '', levelNew ? t('Results.LevelOpen', t(`Level.${Levels[next]}`)) : '', opened ? t('Results.Unlocked') : score.next || daily ? '' : t('Results.TryAgain')];
   $('results-note').textContent = say.filter(Boolean).map((line) => line.replace(/ {2,}/g, ', ').replace(/([^.!])$/, '$1.')).join(' ');
   $('scores').replaceChildren(...(race ? [['Results.Time', exact(score.seconds)], ['Results.ItemsDown', plus(score.race.items)], ['Results.GrandmaFell', plus(score.race.grandma)], ['Results.HouseDamage', plus(score.race.house)], ['Results.Total', exact(score.race.total)]]
     : [['Results.Time', score.time], ['Results.House', score.house], ['Results.Furniture', score.furniture], ['Results.Grandma', score.grandma], ['Results.Teamwork', score.teamwork], ['Results.Total', score.total]].map(([key, value]) => [key, value.toLocaleString(locale())])).map(([key, value]) => { const row = document.createElement('tr'); if (key === 'Results.Total') row.className = 'total'; for (const text of [t(key), value]) { const cell = document.createElement('td'); cell.textContent = text; row.append(cell); } return row; }));
   $('next').hidden = !hasNext || guesting(); $('next').classList.toggle('main', levelNew); $('again').classList.toggle('main', !levelNew); if (hasNext) setText($('next'), t('Results.Next', t(`Level.${Levels[next]}`)));
   $('again').hidden = guesting(); setText($('to-menu'), t(together() ? 'Results.Lobby' : 'Web.ToMenu')); $('to-menu').classList.toggle('main', guesting());
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-  $('results').showModal();
+  $('results').showModal(); $('results').querySelector('.inner').scrollTop = 0;
 }
 const locale = () => (prefs.lang === 'id' ? 'id-ID' : 'en-GB'), plus = (seconds) => t('Results.Seconds', comma(seconds.toFixed(1)));
 function showMedals(won) {
@@ -403,13 +422,14 @@ $('to-menu').addEventListener('click', () => { $('results').close(); if (hosting
 function toMenu() { buildMenu(); begin('menu'); refreshParty(true); }
 $('results').addEventListener('cancel', (event) => event.preventDefault());
 
-function radio(name, value, face, checked, disabled = false) { const label = document.createElement('label'), input = document.createElement('input'), box = document.createElement('span'); label.className = 'option'; input.type = 'radio'; input.name = name; input.value = value; input.checked = checked; input.disabled = disabled; box.className = 'face'; box.append(...face); if (name === 'character') box.classList.add('person'); label.append(input, box); return label; }
+function radio(name, value, face, checked, disabled = false) { const label = document.createElement('label'), input = document.createElement('input'), box = document.createElement('span'); label.className = 'option'; input.type = 'radio'; input.name = name; input.value = value; input.checked = checked; input.disabled = disabled; box.className = 'face'; box.append(...face); label.append(input, box); return label; }
 function buildMenu() {
   document.documentElement.lang = prefs.lang; $('loading-text').textContent = t('Menu.Loading');
   for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
   for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t(element.dataset.label));
   for (const input of document.querySelectorAll('input[name=role]')) input.checked = input.value === prefs.role;
-  $('characters').replaceChildren(...Array.from({ length: 8 }, (_, i) => { const cloth = document.createElement('span'), [shirt, sarong] = view.swatch(i); cloth.className = 'cloth'; cloth.style.background = `linear-gradient(90deg, ${shirt} 50%, ${sarong} 50%)`; return radio('character', i, [cloth, t(`Character.${i}`)], i === prefs.character); }));
+  $('characters').replaceChildren(...Array.from({ length: CHARACTERS }, (_, i) => { const open = canPlay(prefs.progress, i), option = radio('character', i, [view.studio.picture('face', i), open ? t(`Character.${i}`) : t('Progress.Level', progress.unlockLevel(i))], i === prefs.character, !open); option.classList.add('pictured'); return option; }));
+  career.header();
   $('tiers').replaceChildren(...[1, 2, 3].map((i) => radio('tier', i, [t(`Tier.${i}`)], i === prefs.tier, i > prefs.unlocked)));
   buildLevels();
   $('nickname').value = prefs.name; $('nickname').placeholder = t(`Character.${prefs.character}`);
@@ -420,9 +440,9 @@ function buildMenu() {
 // Pilihan mode dan level beserta rekornya. Level yang masih terkunci menyebutkan cara membukanya.
 function buildLevels() {
   const small = (text) => { const e = document.createElement('small'); e.textContent = text; return e; };
-  $('modes').replaceChildren(...Modes.map(([name, note], i) => radio('mode', i, [t(name), small(t(note))], i === prefs.mode)));
+  $('modes').replaceChildren(...Modes.map(([name, note], i) => { const option = radio('mode', i, [t(name), ...(i === DAILY ? career.dailyNote() : [t(note)]).map(small)], i === prefs.mode); if (i === DAILY) option.classList.add('wide'); return option; }));
   $('levels').replaceChildren(...Levels.map((name, i) => { const open = levelOpen(prefs.records, i), mine = prefs.records[name], best = prefs.mode === RACE ? mine.race : mine.story[prefs.tier]; return radio('level', i, [t(`Level.${name}`), small(!open ? t('Web.LevelLocked', t(`Level.${Levels[i - 1]}`)) : best ? (prefs.mode === RACE ? t('Web.RaceRecord', exact(best), mine.raceTeam) : t('Results.Record', best.toLocaleString(locale()))) : t('Web.NoRecord'))], i === prefs.level, !open); }));
-  $('tiers-box').hidden = prefs.mode === RACE;
+  $('tiers-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY;
 }
 function buildKeys() {
   const rows = [['WASD', 'Web.KeyMove'], ['', 'Web.KeyLook'], ['E', 'Web.KeyGrab'], ['Space', 'Web.KeyLift'], ['C', 'Web.KeyLower'], ['Z X', 'Web.KeyTurn'], ['Shift', 'Web.KeyBrace'], ['Q', 'Web.KeyCallout'], ['F', 'Web.KeyPush'], ['Esc', 'Web.KeyPause']];
@@ -439,18 +459,24 @@ function buildSettings() {
 }
 function applyPrefs() { document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); sound.setVolume(prefs.volume); save(); }
 $('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'mode' || name === 'tier') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
-  if (name === 'level') requestAnimationFrame(() => setTimeout(() => { if (stage === 'menu') begin('menu'); }, 0)); // pilihan tampak dulu, baru latarnya dibangun
+  if (name === 'level' || name === 'mode' || name === 'character') requestAnimationFrame(() => setTimeout(() => { if (stage === 'menu') begin('menu'); }, 0)); // pilihan tampak dulu, baru latarnya dibangun
   if (together()) { party.setProfile({ character: prefs.character, guard: prefs.role === 'guard' }); if (hosting()) party.setSetup(setupOf()); choseAt = performance.now(); }
 });
 $('menu').addEventListener('submit', (event) => { event.preventDefault(); if (!together()) startMatch(); else if (hosting()) { sound.start(); sound.click(true); party.go(); refreshParty(true); } });
 function startMatch() { touch.on ||= coarse && !usingPad; begin('match'); buildHud(); sound.click(true); }
 
+// ---- Lemari: latarnya memperlihatkan tokoh sendiri di depan rumah
+$('wardrobe-open').addEventListener('click', () => { sound.start(); sound.click(); begin('wardrobe'); career.enter(); view.studio.dress(prefs.character, prefs.wear); $('wardrobe').querySelector('.scroll').scrollTop = 0; });
+function closeWardrobe() { sound.click(); begin('menu'); buildMenu(); if (together()) { party.setProfile(profile()); if (hosting()) party.setSetup(setupOf()); } refreshParty(true); $('wardrobe-open').focus({ preventScroll: true }); }
+$('wardrobe-close').addEventListener('click', closeWardrobe);
+addEventListener('keydown', (event) => { if (event.code === 'Escape' && stage === 'wardrobe' && !document.querySelector('dialog[open]')) closeWardrobe(); });
+
 // ---- Main bersama
 const heardCues = [];
 let choseAt = 0, partyShown = '', partyChecked = 0;
 const nickname = () => prefs.name || t(`Character.${prefs.character}`);
-const setupOf = () => ({ tier: prefs.tier, team: prefs.team, level: prefs.level, mode: prefs.mode });
-const profile = () => ({ name: nickname(), character: prefs.character, guard: prefs.role === 'guard' });
+const setupOf = () => ({ ...plan(), roof: prefs.wear[2] });
+const profile = () => ({ name: nickname(), character: prefs.character, guard: prefs.role === 'guard', wear: prefs.wear.slice(0, 2) });
 // Tab yang dimuat ulang kembali ke sesinya sendiri selama host masih ada. Kuncinya hanya menandai tab ini.
 const SESSION = 'pindah-rumah-sesi';
 let remembered = {}; try { remembered = JSON.parse(sessionStorage.getItem(SESSION) || '{}'); } catch { /* penyimpanan bisa diblokir */ }
@@ -473,7 +499,7 @@ function onParty(event) {
     if (guesting()) rememberSession(party.hostPeer);
     touch.on ||= coarse; begin('match', event); buildHud(); sound.click(true);
   } else if (event.type === 'cue') heardCues.push(event.cue);
-  else if (event.type === 'results') showResults(event.score);
+  else if (event.type === 'results') showResults(event.score, event.trip);
   else if (event.type === 'lobby') { for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); toMenu(); }
   else if (event.type === 'closed') { rememberSession(''); for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); toMenu(); $('friends-note').textContent = t('Error.Network'); $('friends').showModal(); }
   else if (stage === 'match') notice(t(event.type === 'left' ? 'Web.PartyLeft' : 'Web.PartyBack', event.name), event.type === 'left' ? 'bad' : 'good');
@@ -486,7 +512,7 @@ function refreshParty(force = false) {
   const shown = JSON.stringify([prefs.lang, partyStatus, inside && [party.state, party.phase, party.countdown, party.joined, party.error, party.setup], members, sessions, prefs.unlocked, now - choseAt < 1500]);
   if (!force && shown === partyShown) return; partyShown = shown;
 
-  $('party').hidden = !inside; $('teams-box').hidden = guesting(); setText($('friends-open'), t(inside ? 'Menu.Leave' : 'Menu.Multiplayer'));
+  $('party').hidden = $('wear-roof').hidden = !inside; $('teams-box').hidden = guesting(); setText($('friends-open'), t(inside ? 'Menu.Leave' : 'Menu.Multiplayer'));
   const counting = inside && party.phase === SessionPhase.Countdown;
   $('play').disabled = counting || guesting(); setText($('play'), counting ? t('Lobby.Countdown', party.countdown) : guesting() ? t('Web.PartyWaiting') : t(inside ? 'Lobby.Start' : 'Web.Play'));
   if (inside) {
@@ -494,16 +520,16 @@ function refreshParty(force = false) {
     setText($('party-title'), t('Web.PartySession', host?.name ?? '')); setText($('party-note'), hosting() ? t('Web.PartyHostNote') : party.error ? t(party.error) : party.joined ? '' : t('Web.PartyJoining')); $('party-note').hidden = !$('party-note').textContent;
     $('members').replaceChildren(...members.map((p) => { const row = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), note = document.createElement('span'); dot.style.background = view.swatch(p.character)[0]; name.textContent = p.host ? t('Lobby.HostName', p.name) : p.name; const look = t(`Character.${p.character}`); note.textContent = [p.me ? t('Web.You') : '', look === p.name ? '' : look, p.guard ? t('Role.Guard') : ''].filter(Boolean).join(', '); row.append(dot, name, note); return row; }));
     const mine = members.find((p) => p.me), { tier, team, level, mode } = party.setup, fresh = now - choseAt < 1500; // pilihan baru butuh sebentar sampai ke host
-    for (const input of $('characters').querySelectorAll('input')) { const value = Number(input.value); input.disabled = members.some((p) => !p.me && p.character === value); if (mine && !fresh) input.checked = value === mine.character; }
+    for (const input of $('characters').querySelectorAll('input')) { const value = Number(input.value); input.disabled = members.some((p) => !p.me && p.character === value) || !canPlay(prefs.progress, value); if (mine && !fresh) input.checked = value === mine.character; }
     for (const input of $('tiers').querySelectorAll('input')) { const value = Number(input.value); input.disabled = guesting() || value > prefs.unlocked; if (guesting()) input.checked = value === tier; }
     for (const [name, chosen] of [['level', level], ['mode', mode]]) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = guesting() || (name === 'level' && !levelOpen(prefs.records, value)); if (guesting()) input.checked = value === chosen; }
-    $('tiers-box').hidden = mode === RACE;
+    $('tiers-box').hidden = mode !== 0; $('levels-box').hidden = mode === DAILY;
     setText($('team-note'), t('Web.PartyTeam', members.length, Math.max(0, team - members.length)));
   } else {
-    for (const input of $('characters').querySelectorAll('input')) { input.disabled = false; input.checked = Number(input.value) === prefs.character; }
+    for (const input of $('characters').querySelectorAll('input')) { input.disabled = !canPlay(prefs.progress, Number(input.value)); input.checked = Number(input.value) === prefs.character; }
     for (const input of $('tiers').querySelectorAll('input')) { input.disabled = Number(input.value) > prefs.unlocked; input.checked = Number(input.value) === prefs.tier; }
     for (const name of ['level', 'mode']) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = name === 'level' && !levelOpen(prefs.records, value); input.checked = value === prefs[name]; }
-    $('tiers-box').hidden = prefs.mode === RACE;
+    $('tiers-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY;
     setText($('team-note'), t('Web.TeamNote', prefs.team - 1));
   }
   $('host-open').disabled = partyStatus !== 'ready';
@@ -531,10 +557,11 @@ function readPad(dt) {
     for (const code of input.pressed) press(code);
     return;
   }
-  const scope = dialog ?? $('menu'), focused = document.activeElement;
+  const dressing = stage === 'wardrobe', scope = dialog ?? $(dressing ? 'wardrobe' : 'menu'), focused = document.activeElement;
   if (input.way) moveFocus(scope, input.way);
-  else if (input.start) { if (dialog === $('pause')) closePause(); else if (!dialog) $('play').click(); }
+  else if (input.start) { if (dialog === $('pause')) closePause(); else if (!dialog && !dressing) $('play').click(); }
   else if (input.confirm) { if (scope.contains(focused) && focused !== scope) focused.click(); else moveFocus(scope, [0, 1]); }
+  else if (input.back && dressing && !dialog) closeWardrobe();
   else if (input.back && dialog) { if (dialog === $('pause')) closePause(); else dialog.querySelector('[data-close]')?.click(); }
 }
 
@@ -557,7 +584,7 @@ function frame(stamp) {
   for (const cue of heardCues.splice(0)) onCue(cue);
   if (dt > 0) footsteps();
   moveCamera(dt, now);
-  view.house.update(S, now, stage === 'match' && guardRole()); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
+  view.house.update(S, now, stage === 'match' && guardRole(), stage === 'match'); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
 
   const { cloud, rain } = view.world.state, live = stage === 'match';
   tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0), 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);
@@ -565,17 +592,19 @@ function frame(stamp) {
   creak -= dt;
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); }
+  view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.waving); view.studio.work();
   view.renderer.render(view.scene, view.camera);
   if (finishAt && core.clock > finishAt) {
     finishAt = 0;
     if (!live) begin('menu');
-    else if (!guesting()) { const score = core.score(); if (hosting()) party.finish(score); showResults(score); } // tamu menunggu skor dari host
+    else if (!guesting()) { const score = core.score(), { tier, day } = match, people = hosting() ? party.roster().filter((p) => p.connected).length : 1, trips = Array.from({ length: MAX_PLAYERS }, (_, slot) => core.trip(slot, { tier, people, day })); if (hosting()) party.finish(score, trips); showResults(score, trips[S[K.Human]]); } // tamu menunggu skor dari host
   }
   party?.send(clamp(real, 0, 0.5));
 }
 
+const career = makeCareer({ $, t, prefs, save, stored: () => stored, studio: view.studio, sound, amount: (value) => value.toLocaleString(locale()), clock: time, radio, changed(outfit) { view.studio.dress(prefs.character, outfit); view.house.setRoof(outfit[2]); } });
 buildMenu(); applyPrefs(); applyQuality(); begin('menu');
-await progress(100);
+await loaded(100);
 view.renderer.compile(view.scene, view.camera);
 $('loading').hidden = true; connectParty();
 requestAnimationFrame(frame);
