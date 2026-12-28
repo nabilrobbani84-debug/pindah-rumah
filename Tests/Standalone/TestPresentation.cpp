@@ -79,6 +79,11 @@ PR_TEST(Tutorial_MenjelaskanUjungTerseretDanRumahBelumLurus)
     const auto Key = [&S] { const char* K = TutorialKey(S, 0); return std::string(K ? K : ""); };
     Hold({3, 7, 9}); EXPECT_TRUE(Key() == "Tutorial.Front");
     Hold({0, 4, 8}); EXPECT_TRUE(Key() == "Tutorial.Rear");
+    // Di tanah: tunggu rekan, angkat bersama, atau pulihkan tenaga. Di udara: istirahat sebelum tenaga habis.
+    Hold({1, 5, 9}); S.Balance = BalanceState::Resting; EXPECT_TRUE(Key() == "Tutorial.Lift");
+    S.Players[5].bActive = true; EXPECT_TRUE(Key() == "Tutorial.Wait"); S.Players[5].bActive = false;
+    S.Grips[5].Stamina = 0.3; EXPECT_TRUE(Key() == "Tutorial.Recover");
+    S.Balance = BalanceState::Stable; EXPECT_TRUE(Key().empty()); S.Grips[5].Stamina = 0.1; EXPECT_TRUE(Key() == "Tutorial.Rest"); S.Grips[5].Stamina = 1.0;
     Hold({1, 5, 9}); EXPECT_TRUE(Key().empty());
     S.Pos.X = Level01::kGoalX; EXPECT_TRUE(Key() == "Tutorial.Lower");
     S.Rot = Quat::FromAxisAngle({0.0, 0.0, 1.0}, DegToRad(16)); EXPECT_TRUE(Key() == "Tutorial.Turn");

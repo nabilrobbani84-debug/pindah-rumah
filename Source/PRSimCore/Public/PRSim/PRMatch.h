@@ -36,6 +36,7 @@ struct PlayerInput
 {
     Vec3 Move; // dunia untuk pengangkat, lokal rumah untuk penjaga
     double Lift = 0.0;
+    double Turn = 0.0; // memutar rumah, -1 kiri sampai +1 kanan
     bool bBrace = false;
     bool bInteract = false;
     bool bPush = false;

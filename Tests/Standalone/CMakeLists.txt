@@ -35,7 +35,7 @@ target_link_libraries(pr_tests PRIVATE PRSimCore)
 enable_testing()
 # Dipecah per berkas agar ctest -j menjalankannya paralel.
 foreach(Shard Quat_ Rumah_ Angkat_ Posisi_ Gerak_ Keseimbangan_ Batas_ Pemulihan_ Turunkan_ Benturan_ Licin_ Stamina_ Tersangkut_ Input_ Determinisme_
-              Interior_ Nenek_ Level_ Director_ Skor_ Match_Bot Match_Tim Match_Pe Match_Aba Match_Rumah Match_Tiga Match_Menyeret
+              Interior_ Nenek_ Level_ Director_ Skor_ Match_Bot Match_Tim Match_Pemain Match_Pemimpin Match_Peg Match_Per Match_Aba Match_Rumah Match_Tiga Match_Menyeret
               Net_ NetEmpat NetDelapan NetBuruk NetPutus Sesi_
               Tubuh_ Suara_ Tutorial_)
   add_test(NAME ${Shard} COMMAND pr_tests ${Shard})

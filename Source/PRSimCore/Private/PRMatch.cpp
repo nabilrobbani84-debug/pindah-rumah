@@ -65,12 +65,13 @@ void MatchSim::RemovePlayer(int Id)
 
 void MatchSim::SetInput(int Id, const PlayerInput& Input)
 {
-    if (!FindPlayer(Id) || !Input.Move.IsFinite() || !std::isfinite(Input.Lift)) { return; }
+    if (!FindPlayer(Id) || !Input.Move.IsFinite() || !std::isfinite(Input.Lift) || !std::isfinite(Input.Turn)) { return; }
     PlayerInput& I = Players[Id].Input;
     I = Input;
     I.Move.Z = 0.0;
     I.Move = ClampLength(I.Move, 1.0);
     I.Lift = Clamp(I.Lift, -1.0, 1.0);
+    I.Turn = Clamp(I.Turn, -1.0, 1.0);
 }
 
 void MatchSim::SetFreePosition(int Id, const Vec3& Pos)
@@ -275,8 +276,9 @@ void MatchSim::StepWorld(double Dt)
         CarrierInput In;
         In.Move = P.Input.Move;
         In.Lift = Phase == MatchPhase::Broken ? -1.0 : P.Input.Lift;
+        In.Turn = P.Input.Turn;
         In.bBrace = P.Input.bBrace;
-        if (Phase == MatchPhase::Broken) { In.Move = Vec3(); }
+        if (Phase == MatchPhase::Broken) { In.Move = Vec3(); In.Turn = 0.0; }
         // Hewan di kaki: melangkah pelan (pasang kuda-kuda) aman, menerobos membuat langkah tersendat.
         if (Critters && !In.bBrace) { In.Move *= 0.55 + 0.35 * std::sin(SwayPhase * 3.0 + P.Id); }
         House.SetInput(P.Id, In);
@@ -340,7 +342,7 @@ void MatchSim::StepObjective(double Dt)
 
     // Keluar jauh dari jalur atau tercebur: beri waktu untuk pulih sendiri sebelum dikembalikan ke checkpoint.
     const double Off = std::fabs(H.Pos.Y - Level01::PathY(H.Pos.X));
-    const bool bLost = Off > 9.0 || (CurrentSection == Section::Bridge && Off > 2.2 && H.Pos.Z < 1.3);
+    const bool bLost = Off > 9.0 || H.Pos.X < -4.0 || H.Pos.X > Level01::kGoalX + 9.0 || (CurrentSection == Section::Bridge && Off > 2.2 && H.Pos.Z < 1.3);
     StuckTime = bLost ? StuckTime + Dt : 0.0;
     // Pengawas kemajuan: tim yang terus mendorong tanpa hasil juga ditolong. Istirahat tidak dihitung.
     bool bPushing = false;

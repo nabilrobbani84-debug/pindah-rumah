@@ -306,7 +306,16 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     if (P.Mode == PlayerMode::Free) { return "Tutorial.Grab"; }
     if (S.SnaggedPost >= 0) { return "Tutorial.Snag"; }
     if (std::fabs(S.Pos.X - Level01::kGoalX) < 2.5) { return std::fabs(WrapAngle(S.Rot.Yaw())) < DegToRad(10) ? "Tutorial.Lower" : "Tutorial.Turn"; }
-    if (S.Balance == BalanceState::Resting) { return "Tutorial.Lift"; }
+    int Carriers = 0, Holding = 0;
+    double Weakest = 1.0;
+    for (const NetPlayer& O : S.Players) { Carriers += O.bActive && O.Role == PlayerRole::Carrier ? 1 : 0; }
+    for (const NetGrip& G : S.Grips) { if (G.PlayerId >= 0) { ++Holding; Weakest = std::min(Weakest, G.Stamina); } }
+    if (S.Balance == BalanceState::Resting)
+    {
+        if (Weakest < 0.5) { return "Tutorial.Recover"; }
+        return Holding < Carriers ? "Tutorial.Wait" : "Tutorial.Lift";
+    }
+    if (Weakest < 0.2) { return "Tutorial.Rest"; }
     for (const NetGrip& G : S.Grips) { if (G.PlayerId == Slot && G.Slip > 0.45) { return "Tutorial.Slip"; } }
     // Bila satu ujung tidak dipegang, tiangnya terseret dan rumah hanya seperempat laju biasanya, padahal tampak stabil.
     int Front = 0, Rear = 0;

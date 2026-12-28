@@ -86,11 +86,12 @@ void HouseCarryingSystem::SetInput(int PlayerId, const CarrierInput& Input)
 {
     const int Grip = GripOf(PlayerId);
     // Input berasal dari klien: tolak NaN dan batasi besarannya.
-    if (Grip < 0 || !Input.Move.IsFinite() || !std::isfinite(Input.Lift)) { return; }
+    if (Grip < 0 || !Input.Move.IsFinite() || !std::isfinite(Input.Lift) || !std::isfinite(Input.Turn)) { return; }
     CarrierInput Safe = Input;
     Safe.Move.Z = 0.0;
     Safe.Move = ClampLength(Safe.Move, 1.0);
     Safe.Lift = Clamp(Safe.Lift, -1.0, 1.0);
+    Safe.Turn = Clamp(Safe.Turn, -1.0, 1.0);
     Carriers[Grip].Input = Safe;
 }
 
@@ -134,6 +135,10 @@ void HouseCarryingSystem::ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3
 {
     const int N = std::max(1, NumCarriers());
     const double PushGain = TotalMass() / (N * Tuning.PushResponse);
+    // Rumah diangkat bersama. Selama masih bertumpu di tanah, satu atau dua orang hanya bisa bersiap, tidak mengungkit satu sudut.
+    int Heaving = 0;
+    for (const Carrier& C : Carriers) { Heaving += C.IsActive() && C.Input.Lift > -0.7 ? 1 : 0; }
+    const double MostLift = State.PostsOnGround > 0 && Heaving < 3 ? Tuning.ReadyLift : 1.0;
 
     for (int I = 0; I < kGripCount; ++I)
     {
@@ -148,7 +153,7 @@ void HouseCarryingSystem::ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3
         C.Foot = {Grip.X, Grip.Y, Ground.Height};
 
         // Vertikal: pegas-peredam ke tinggi bahu. Beban terbagi sendiri menurut posisi dan medan.
-        C.LiftSmoothed += Clamp(C.Input.Lift - C.LiftSmoothed, -0.8 * Dt, 1.6 * Dt);
+        C.LiftSmoothed += Clamp(std::min(C.Input.Lift, MostLift) - C.LiftSmoothed, -0.8 * Dt, 1.6 * Dt);
         const double RestHeight = Tuning.GripZ - Tuning.PostBottomZ;
         const double Pace = Clamp(GripVel.Length2D() / Tuning.WalkSpeed, 0.0, 1.3);
         C.Gait += GripVel.Length2D() * Dt * 2.0 * kPi / Tuning.StrideLength;
@@ -167,7 +172,9 @@ void HouseCarryingSystem::ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3
         // Horizontal: dorong menuju kecepatan yang diminta, dibatasi daya cengkeram kaki.
         const double Traction = Ground.Traction * (C.Input.bBrace ? Tuning.BraceTraction : 1.0);
         const double Speed = Tuning.WalkSpeed * Ground.SpeedScale * (C.Input.bBrace ? 0.55 : 1.0);
-        const Vec3 Want = C.Input.Move * Speed;
+        // Memutar berarti berjalan menyusuri lingkaran di sekeliling rumah. Laju kaki totalnya tetap terbatas.
+        const Vec3 Around = Vec3{-Arm.Y, Arm.X, 0.0} * (C.Input.Turn * Tuning.TurnRate * Speed / Tuning.WalkSpeed);
+        const Vec3 Want = ClampLength(C.Input.Move * Speed + Around, Speed * 1.15);
         Vec3 Push{(Want.X - GripVel.X) * PushGain, (Want.Y - GripVel.Y) * PushGain, 0.0};
         const double Demand = Push.Length2D();
         const double Grippy = Tuning.MaxPushForce * Traction * Engage;
@@ -199,6 +206,10 @@ void HouseCarryingSystem::ApplyCarriers(double Dt, const ITerrain& Terrain, Vec3
 void HouseCarryingSystem::ApplyContacts(const ITerrain& Terrain, const std::vector<Obstacle>& Obstacles, Vec3& Force, Vec3& Torque)
 {
     State.PostsOnGround = 0;
+    // Redaman dan gesekan yang terlalu kaku untuk massa rumah membuatnya bergetar di tempat; batasi menurut panjang langkah.
+    // Pada berat rumah yang sebenarnya batas ini tidak berpengaruh.
+    const double Stiffest = 0.08 * TotalMass() / kSubstep;
+    const double PostDamping = std::min(Tuning.ContactDamping, Stiffest), PostFriction = std::min(6000.0, Stiffest);
     for (int I = 0; I < kPostCount; ++I)
     {
         const Vec3 Arm = State.Rot.Rotate(PostLocal(I, Tuning));
@@ -224,9 +235,9 @@ void HouseCarryingSystem::ApplyContacts(const ITerrain& Terrain, const std::vect
         if (!PostTouching[I]) { RegisterImpact(P, -V.Z, -1); }
         PostTouching[I] = true;
 
-        const double Normal = Clamp(Tuning.ContactStiffness * Pen - Tuning.ContactDamping * V.Z, 0.0, 30000.0);
+        const double Normal = Clamp(Tuning.ContactStiffness * Pen - PostDamping * V.Z, 0.0, 30000.0);
         const double Mu = Lerp(0.35, 0.7, Clamp(Ground.Traction, 0.0, 1.0));
-        const Vec3 Friction = ClampLength({-V.X * 6000.0, -V.Y * 6000.0, 0.0}, Mu * Normal);
+        const Vec3 Friction = ClampLength({-V.X * PostFriction, -V.Y * PostFriction, 0.0}, Mu * Normal);
         const Vec3 F{Friction.X, Friction.Y, Normal};
         Force += F;
         Torque += Cross(Arm, F);
@@ -325,13 +336,14 @@ void HouseCarryingSystem::Substep(double Dt, const ITerrain& Terrain, const std:
 void HouseCarryingSystem::UpdateBalance(double Dt)
 {
     const double TiltDeg = RadToDeg(State.Rot.Tilt());
-    double MinLoad = 1e9, MaxLoad = 0.0;
+    double MinLoad = 1e9, MaxLoad = 0.0, Carried = 0.0;
     int Loaded = 0;
     for (const Carrier& C : Carriers)
     {
         if (!C.IsActive()) { continue; }
         MinLoad = std::min(MinLoad, C.LoadN);
         MaxLoad = std::max(MaxLoad, C.LoadN);
+        Carried += C.LoadN;
         ++Loaded;
     }
     const double Uneven = (Loaded > 1 && MaxLoad > 1.0) ? (MaxLoad - MinLoad) / Tuning.MaxLiftForce : 0.0;
@@ -344,7 +356,9 @@ void HouseCarryingSystem::UpdateBalance(double Dt)
         State.Integrity = std::max(0.0, State.Integrity - Tuning.StressDamage * (State.Stress - 0.7) / 0.3 * Dt);
     }
 
-    if (State.PostsOnGround >= 5 && TiltDeg < Tuning.CriticalTiltDeg) { State.Balance = BalanceState::Resting; }
+    // Di tanah bergelombang rumah bisa bertumpu pada tiga tiang saja; yang menentukan adalah siapa yang memikul beratnya.
+    const bool bResting = State.PostsOnGround >= 5 || (State.PostsOnGround >= 3 && Carried < 0.35 * TotalMass() * kGravity);
+    if (bResting && TiltDeg < Tuning.CriticalTiltDeg) { State.Balance = BalanceState::Resting; }
     else if (TiltDeg >= Tuning.CriticalTiltDeg) { State.Balance = BalanceState::Critical; }
     else if (TiltDeg >= Tuning.UnsteadyTiltDeg || Wobble > 0.35) { State.Balance = BalanceState::Unsteady; }
     else { State.Balance = BalanceState::Stable; }

@@ -8,6 +8,100 @@ namespace
 constexpr int kGripOrder[kGripCount] = {0, 4, 3, 7, 9, 8, 1, 5, 2, 6};
 constexpr int kGripOrderThree[3] = {1, 5, 9};
 constexpr double kYieldRange = 3.0; // meter
+
+int CountBits(std::uint32_t V) { int N = 0; for (; V; V &= V - 1) { ++N; } return N; }
+
+// Pegangan yang menggantung di atas air dalam tidak bisa dipakai.
+bool IsReachable(const MatchSim& M, int Grip)
+{
+    const HouseCarryingSystem& H = M.GetHouse();
+    const Vec3 W = H.WorldPoint(HouseCarryingSystem::GripLocal(Grip, H.GetTuning()));
+    return M.GetLevel().Sample(W.X, W.Y).WaterDepth < 0.9;
+}
+
+struct Holders { std::uint32_t All = 0, Human = 0; int Carriers = 0; };
+Holders ReadHolders(const MatchSim& M, std::uint32_t Humans)
+{
+    Holders Out;
+    for (const MatchPlayer& P : M.GetPlayers()) { Out.Carriers += P.IsActive() && P.Role == PlayerRole::Carrier ? 1 : 0; }
+    for (int G = 0; G < kGripCount; ++G)
+    {
+        const Carrier& C = M.GetHouse().GetCarriers()[G];
+        if (!C.IsActive()) { continue; }
+        Out.All |= 1u << G;
+        if ((Humans >> C.PlayerId) & 1u) { Out.Human |= 1u << G; }
+    }
+    return Out;
+}
+}
+
+Bot::Lead Bot::ReadLead(const MatchSim& M, std::uint32_t Humans)
+{
+    Lead L;
+    for (const MatchPlayer& P : M.GetPlayers())
+    {
+        if (!P.IsActive() || P.Role != PlayerRole::Carrier || !((Humans >> P.Id) & 1u)) { continue; }
+        ++L.Present;
+        L.Down += P.Mode == PlayerMode::Down ? 1 : 0;
+        if (P.Mode != PlayerMode::Carrying) { continue; }
+        ++L.Holding;
+        L.Want.Move += P.Input.Move;
+        L.Want.Lift += P.Input.Lift;
+        L.Want.Turn += P.Input.Turn;
+        L.Want.bBrace |= P.Input.bBrace;
+    }
+    const double Part = 1.0 / std::max(1, L.Holding);
+    L.Want.Move *= Part;
+    L.Want.Lift *= Part;
+    L.Want.Turn *= Part;
+    return L;
+}
+
+double Bot::WorstShare(const HouseCarryingSystem& H, std::uint32_t Grips)
+{
+    // Pegas yang sama kaku di bawah papan rata membagi beban secara linear menurut posisi: w = a + b x + c y.
+    const Vec3 Center = H.CenterOfMassLocal();
+    double N = 0, X = 0, Y = 0, XX = 0, YY = 0, XY = 0;
+    const auto Each = [&](auto&& Do)
+    {
+        for (int G = 0; G < kGripCount; ++G)
+        {
+            if ((Grips >> G) & 1u) { const Vec3 P = HouseCarryingSystem::GripLocal(G, H.GetTuning()) - Center; Do(P.X, P.Y); }
+        }
+    };
+    Each([&](double PX, double PY) { N += 1; X += PX; Y += PY; XX += PX * PX; YY += PY * PY; XY += PX * PY; });
+    const double CA = XX * YY - XY * XY, CB = XY * Y - X * YY, CC = X * XY - XX * Y;
+    const double Det = N * CA + X * CB + Y * CC;
+    if (N < 3 || Det < 1e-6) { return 1e6; }
+    double Most = 0.0, Least = 0.0;
+    Each([&](double PX, double PY) { const double W = (CA + CB * PX + CC * PY) / Det; Most = std::max(Most, W); Least = std::min(Least, W); });
+    return Most - 4.0 * Least; // beban negatif berarti rumah pasti terguling ke sana
+}
+
+std::uint32_t Bot::BestFormation(const MatchSim& M, std::uint32_t Fixed, int Carriers)
+{
+    const HouseCarryingSystem& H = M.GetHouse();
+    std::uint32_t Usable = Fixed;
+    for (int G = 0; G < kGripCount; ++G) { if (IsReachable(M, G)) { Usable |= 1u << G; } }
+    std::uint32_t Best = 0;
+    double BestCost = 1e9;
+    for (std::uint32_t Set = 0; Set < (1u << kGripCount); ++Set)
+    {
+        if ((Set & Fixed) != Fixed || (Set & ~Usable) || CountBits(Set) != Carriers) { continue; }
+        // Bila bebannya sama rata, pilih kuda-kuda yang lebih lebar supaya rumah lebih sulit miring.
+        double X = 0, Y = 0, XX = 0, YY = 0, XY = 0;
+        for (int G = 0; G < kGripCount; ++G)
+        {
+            if (!((Set >> G) & 1u)) { continue; }
+            const Vec3 P = HouseCarryingSystem::GripLocal(G, H.GetTuning());
+            X += P.X; Y += P.Y; XX += P.X * P.X; YY += P.Y * P.Y; XY += P.X * P.Y;
+        }
+        const double A = XX / Carriers - X * X / (Carriers * Carriers), B = YY / Carriers - Y * Y / (Carriers * Carriers), C = XY / Carriers - X * Y / (Carriers * Carriers);
+        const double Narrow = 0.5 * (A + B) - std::sqrt(0.25 * (A - B) * (A - B) + C * C);
+        const double Cost = WorstShare(H, Set) - 0.01 * Narrow;
+        if (Cost < BestCost - 1e-9) { BestCost = Cost; Best = Set; }
+    }
+    return Best;
 }
 
 BotCommand Bot::Think(double Dt, const MatchSim& M, std::uint32_t Humans)
@@ -16,23 +110,25 @@ BotCommand Bot::Think(double Dt, const MatchSim& M, std::uint32_t Humans)
     if (!P) { return {}; }
     NextThink -= Dt;
     Last.Grab = -1;
+    Last.bRelease = false;
     Last.bCallout = false;
     if (NextThink > 0.0) { return Last; }
     NextThink = Lerp(0.35, 0.10, Skill);
     const double Amp = Lerp(0.45, 0.06, Skill);
     Noise = Noise * 0.8 + Vec3{Rng.Range(-Amp, Amp), Rng.Range(-Amp, Amp), 0.0} * 0.6;
 
+    const Lead L = ReadLead(M, Humans);
     switch (P->Mode)
     {
-    case PlayerMode::Carrying: Last = ThinkCarrier(M); break;
-    case PlayerMode::Free: Last = ThinkFree(M, Humans); break;
+    case PlayerMode::Carrying: Last = ThinkCarrier(M, L, Humans); break;
+    case PlayerMode::Free: Last = ThinkFree(M, L, Humans); break;
     case PlayerMode::Inside: Last = ThinkGuard(M); break;
     default: Last = {}; break;
     }
     return Last;
 }
 
-BotCommand Bot::ThinkFree(const MatchSim& M, std::uint32_t Humans) const
+BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t Humans) const
 {
     BotCommand Out;
     const MatchPlayer* P = M.FindPlayer(Id);
@@ -45,12 +141,7 @@ BotCommand Bot::ThinkFree(const MatchSim& M, std::uint32_t Humans) const
     }
     const HouseCarryingSystem& H = M.GetHouse();
     int Grip = Total <= 3 ? kGripOrderThree[Rank % 3] : kGripOrder[Rank % kGripCount];
-    // Pegangan yang menggantung di atas air dalam tidak bisa dipakai.
-    const auto Open = [&](int G)
-    {
-        const Vec3 W = H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning()));
-        return !H.GetCarriers()[G].IsActive() && M.GetLevel().Sample(W.X, W.Y).WaterDepth < 0.9;
-    };
+    const auto Open = [&](int G) { return !H.GetCarriers()[G].IsActive() && IsReachable(M, G); };
     // Pegangan kosong yang terdekat dari pemain sungguhan disisakan untuk pemain itu.
     std::uint32_t Reserved = 0;
     for (const MatchPlayer& O : M.GetPlayers())
@@ -65,6 +156,16 @@ BotCommand Bot::ThinkFree(const MatchSim& M, std::uint32_t Humans) const
             if (Dist < Best) { Best = Dist; Nearest = G; }
         }
         if (Nearest >= 0) { Reserved |= 1u << Nearest; }
+    }
+    // Semua pengangkat manusia sudah memilih tempat: bot mengisi sisa formasi yang paling seimbang terhadap mereka.
+    if (Leader.Present > 0 && Leader.Holding == Leader.Present)
+    {
+        const Holders Now = ReadHolders(M, Humans);
+        std::uint32_t Empty = BestFormation(M, Now.Human, Now.Carriers) & ~Now.All;
+        int Before = 0;
+        for (const MatchPlayer& O : M.GetPlayers()) { Before += O.IsActive() && O.Id < Id && O.Role == PlayerRole::Carrier && O.Mode == PlayerMode::Free ? 1 : 0; }
+        for (; Before > 0 && Empty; --Before) { Empty &= Empty - 1; }
+        for (int G = 0; G < kGripCount; ++G) { if (Empty & (1u << G)) { Grip = G; break; } }
     }
     const auto Usable = [&](int G) { return !((Reserved >> G) & 1u) && Open(G); };
     for (int I = 0; I < kGripCount && !Usable(Grip); ++I) { Grip = kGripOrder[I]; }
@@ -92,8 +193,91 @@ BotCommand Bot::ThinkFree(const MatchSim& M, std::uint32_t Humans) const
     return Out;
 }
 
-BotCommand Bot::ThinkCarrier(const MatchSim& M)
+// Mengikuti pengangkat manusia: arah, laju, putaran, angkat, dan kuda-kudanya. Bot hanya menambah keseimbangan.
+BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
 {
+    BotCommand Out;
+    const HouseCarryingSystem& H = M.GetHouse();
+    const HouseState& S = H.GetState();
+    const CarryTuning& T = H.GetTuning();
+    const int Grip = H.GripOf(Id);
+    Out.Input.Lift = -1.0;
+    Out.Input.bInteract = M.GetPhase() == MatchPhase::Broken;
+    if (Out.Input.bInteract) { return Out; }
+    const bool bGrounded = S.PostsOnGround >= 3; // di tanah tidak rata, rumah bisa bertumpu pada tiga tiang saja
+
+    if (L.Holding == 0)
+    {
+        // Pemimpin terjatuh: tahan rumah di tempat. Pemimpin pergi: turunkan dan tunggu.
+        if (L.Down > 0 && !bGrounded) { Out.Input.Lift = 0.0; Out.Input.bBrace = true; }
+        return Out;
+    }
+    const Holders Now = ReadHolders(M, Humans);
+    if (bGrounded && L.Holding == L.Present)
+    {
+        const std::uint32_t Best = BestFormation(M, Now.Human, Now.Carriers);
+        const bool bGoodEnough = CountBits(Now.All) >= Now.Carriers && WorstShare(H, Now.All) < 1.12 * WorstShare(H, Best);
+        if (Best && !bGoodEnough && !((Best >> Grip) & 1u)) { Out.bRelease = true; return Out; }
+    }
+    const bool bCallout = M.GetCalloutTime() > 0.0;
+    if (L.Want.Lift < -0.5 && !bCallout) { WaitTime = 0.0; return Out; }
+    // Tunggu rekan yang masih berjalan ke pegangannya, supaya rumah tidak terangkat sebelah.
+    WaitTime = bGrounded && CountBits(Now.All) < Now.Carriers ? WaitTime + Lerp(0.35, 0.10, Skill) : 0.0;
+    if (WaitTime > 0.0 && WaitTime < 5.0) { return Out; }
+
+    Vec3 Go = L.Want.Move;
+    // Rekan yang melihat rintangan tidak ikut mendorong ke arahnya. Pemimpin tetap bisa memaksa.
+    const Quat Yaw = Quat::FromYaw(S.Rot.Yaw());
+    for (const Obstacle& O : M.GetLevel().GetObstacles())
+    {
+        const Vec3 Rel = Yaw.Unrotate({O.Base.X - S.Pos.X, O.Base.Y - S.Pos.Y, 0.0});
+        if (O.Height <= 0.0 || std::fabs(Rel.X) > T.HalfExtents.X + 3.0 || std::fabs(Rel.Y) > T.HalfExtents.Y + 3.0) { continue; }
+        Vec3 Away = Vec3{Clamp(Rel.X, -T.HalfExtents.X, T.HalfExtents.X), Clamp(Rel.Y, -T.HalfExtents.Y, T.HalfExtents.Y), 0.0} - Vec3{Rel.X, Rel.Y, 0.0};
+        const double Dist = Away.Length2D(), Gap = Dist - O.Radius;
+        if (Dist < 1e-6 || Gap > 1.0) { continue; }
+        Away = Yaw.Rotate(Away * (1.0 / Dist));
+        const double Into = -Dot(Go, Away);
+        if (Into > 0.0) { Go += Away * (Into * Clamp(1.1 - Gap, 0.0, 1.0)); }
+    }
+    if (M.GetSection() == Section::Bridge)
+    {
+        const double Off = S.Pos.Y - Level01::PathY(S.Pos.X), Over = std::fabs(Off) - 0.45, Out1 = Off > 0.0 ? 1.0 : -1.0;
+        if (Over > 0.0) { Go.Y = Out1 * std::min(Go.Y * Out1, 0.0) - Out1 * std::min(0.35, Over * 0.8); }
+    }
+
+    // Tanpa perintah putar, rumah dihadapkan pelan ke arah jalan. Kuda-kuda berarti teliti: hadapnya tidak diubah.
+    double Spin = L.Want.Turn * T.TurnRate;
+    const Vec3 Facing = Yaw.Rotate({1.0, 0.0, 0.0});
+    const double Along = Dot(Go, Facing), Pace = Go.Length2D();
+    const double ToGoal = M.DistanceToGoal();
+    if (std::fabs(L.Want.Turn) < 0.1 && ToGoal < 2.2 && Pace < 0.2)
+    {
+        // Di atas umpak, tim merapikan letak rumah sendiri begitu pemimpin berhenti mendorong.
+        const Vec3 Left = Level01::GoalPosition() - S.Pos;
+        Go = ClampLength(Vec3{Left.X, Left.Y, 0.0} * 0.5, 0.3);
+        Spin = Clamp(-WrapAngle(S.Rot.Yaw()) * 0.8, -0.25, 0.25);
+    }
+    else if (std::fabs(L.Want.Turn) < 0.1 && !L.Want.bBrace && Pace > 0.4 && Along > 0.5 * Pace)
+    {
+        const double Want = ToGoal < 3.0 ? 0.0 : std::atan2(Go.Y, Go.X);
+        Spin = Clamp(WrapAngle(Want - S.Rot.Yaw()) * 0.8, -0.3, 0.3);
+    }
+
+    const Carrier& Self = H.GetCarriers()[static_cast<size_t>(Grip)];
+    Out.Input.bBrace = L.Want.bBrace || S.Balance == BalanceState::Critical || Self.SlipMeter > Lerp(0.95, 0.45, Skill);
+    Out.Input.Move = ClampLength(Go + Noise * std::min(1.0, Pace + 0.2), 1.0);
+    Out.Input.Turn = Clamp(Spin / T.TurnRate, -1.0, 1.0);
+
+    // Angkat seirama pemimpin, lalu sisi yang lebih rendah menambah sedikit.
+    const double Low = -(S.Rot.Rotate(HouseCarryingSystem::GripLocal(Grip, T)).Z - T.GripZ);
+    const double Base = bCallout ? 1.0 : std::max(L.Want.Lift, S.PostsOnGround > 0 ? 0.4 : 0.0);
+    Out.Input.Lift = Clamp(Base + Low * 2.5 * Skill + Noise.X * 0.4, -0.6, 1.0);
+    return Out;
+}
+
+BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Humans)
+{
+    if (L.Present > 0) { return Follow(M, L, Humans); }
     BotCommand Out;
     const HouseCarryingSystem& H = M.GetHouse();
     const HouseState& S = H.GetState();

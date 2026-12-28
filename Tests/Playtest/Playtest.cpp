@@ -1,10 +1,13 @@
-// Playthrough headless untuk penyeimbangan: pr_playtest <seed per ukuran tim> <skill 0..1> [batas detik simulasi]
+// Playthrough headless untuk penyeimbangan:
+// pr_playtest <seed per ukuran tim> <skill 0..1> [batas detik simulasi] [bot | teliti | ngebut]
+// "teliti" dan "ngebut" menjadikan pemain 0 pemimpin tiruan yang diikuti bot; bawaannya semua bot.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <future>
+#include <string>
 
-#include "PRSim/PRBots.h"
+#include "../Standalone/LeaderProxy.h"
 
 using namespace PRSim;
 
@@ -17,7 +20,7 @@ struct Result
     std::vector<int> Hist = std::vector<int>(300, 0);
 };
 
-static Result Play(int N, double Skill, int Seed, double Limit)
+static Result Play(int N, double Skill, int Seed, double Limit, std::string Style)
 {
     Result R;
     MatchConfig C;
@@ -25,13 +28,18 @@ static Result Play(int N, double Skill, int Seed, double Limit)
     MatchSim M(C);
     std::vector<Bot> Bots;
     for (int I = 0; I < N; ++I) { M.AddPlayer(I, I == N - 1 ? PlayerRole::Guard : PlayerRole::Carrier); Bots.emplace_back(I, Skill, C.Seed); }
+    const bool bLed = Style != "bot";
+    LeaderProxy Lead;
+    if (Style == "ngebut") { Lead.Pace = 1.0; Lead.bCareful = false; }
     for (; R.Ticks < 60 * Limit && M.GetPhase() != MatchPhase::Finished; ++R.Ticks)
     {
-        for (int I = 0; I < N; ++I)
+        if (bLed) { Lead.Drive(M, 0); }
+        for (int I = bLed ? 1 : 0; I < N; ++I)
         {
-            const BotCommand K = Bots[static_cast<size_t>(I)].Think(1.0 / 60, M);
+            const BotCommand K = Bots[static_cast<size_t>(I)].Think(1.0 / 60, M, bLed ? 1u : 0u);
             M.SetInput(I, K.Input);
             if (K.Grab >= 0) { M.RequestGrab(I, K.Grab); }
+            if (K.bRelease) { M.RequestRelease(I); }
             if (K.bCallout) { M.RequestCallout(I); }
         }
         const auto A = std::chrono::steady_clock::now();
@@ -70,11 +78,12 @@ int main(int Argc, char** Argv)
     const int Seeds = Argc > 1 ? std::atoi(Argv[1]) : 10;
     const double Skill = Argc > 2 ? std::atof(Argv[2]) : 0.8;
     const double Limit = Argc > 3 ? std::atof(Argv[3]) : 900.0;
-    std::printf("skill %.2f, %d seed/tim\n tim selesai waktu integ tilt_avg tilt_p95 tilt_max jatuh tegak nenek slip ambruk reset  skor bintang us/tick\n", Skill, Seeds);
+    const std::string Style = Argc > 4 ? Argv[4] : "bot";
+    std::printf("gaya %s, skill %.2f, %d seed/tim\n tim selesai waktu integ tilt_avg tilt_p95 tilt_max jatuh tegak nenek slip ambruk reset  skor bintang us/tick\n", Style.c_str(), Skill, Seeds);
     for (int N = 4; N <= 8; ++N)
     {
         std::vector<std::future<Result>> Jobs;
-        for (int S = 1; S <= Seeds; ++S) { Jobs.push_back(std::async(std::launch::async, Play, N, Skill, S, Limit)); }
+        for (int S = 1; S <= Seeds; ++S) { Jobs.push_back(std::async(std::launch::async, Play, N, Skill, S, Limit, Style)); }
         Result T;
         int Done = 0;
         for (auto& J : Jobs)

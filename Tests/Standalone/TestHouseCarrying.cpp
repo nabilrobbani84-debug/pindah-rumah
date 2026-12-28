@@ -187,12 +187,31 @@ PR_TEST(Tersangkut_LepasSetelahDiangkatTinggi)
     SetAll(H, {0, 0, 0}, 1); Run(H, T, 3);
     EXPECT_TRUE(H.SnaggedPost() == -1);
 }
+PR_TEST(Angkat_KurangDariTigaOrangHanyaBersiapTanpaMengungkit)
+{
+    FlatTerrain T;
+    for (const int Lifting : {1, 2, 3})
+    {
+        HouseCarryingSystem H; H.SetMassForCarriers(4); H.Reset(0, 0, 0, T);
+        const int Grips[4] = {0, 7, 3, 4}; for (int I = 0; I < 4; ++I) { H.Attach(I, Grips[I]); CarrierInput In; In.Lift = I < Lifting ? 1.0 : -1.0; H.SetInput(I, In); }
+        Run(H, T, 3);
+        if (Lifting < 3) { EXPECT_LT(RadToDeg(H.GetState().Rot.Tilt()), 0.5); EXPECT_TRUE(H.GetState().Balance == BalanceState::Resting); }
+        else { EXPECT_LT(H.GetState().PostsOnGround, 5); }
+    }
+}
+PR_TEST(Gerak_PutarBersamaMemutarDiTempat)
+{
+    FlatTerrain T; HouseCarryingSystem H = MakeCarried({0, 3, 4, 7}, T);
+    for (int P = 0; P < 4; ++P) { CarrierInput In; In.Turn = 1.0; H.SetInput(P, In); } Run(H, T, 2.5);
+    EXPECT_GT(RadToDeg(H.GetState().Rot.Yaw()), 35); EXPECT_LT(H.GetState().Pos.Length2D(), 0.2); EXPECT_LT(H.GetState().AngVel.Length(), 0.7);
+}
 PR_TEST(Input_NaNDanBerlebihDitolak)
 {
     FlatTerrain T; HouseCarryingSystem H = MakeCarried({0, 3, 4, 7}, T);
     CarrierInput Bad; Bad.Move = {NAN, 0, 0}; H.SetInput(0, Bad);
-    CarrierInput Big; Big.Move = {1000, 0, 0}; Big.Lift = 50; H.SetInput(1, Big);
-    EXPECT_NEAR(H.GetCarriers()[3].Input.Move.Length(), 1, 1e-9); EXPECT_NEAR(H.GetCarriers()[3].Input.Lift, 1, 1e-9);
+    CarrierInput Spun; Spun.Turn = NAN; H.SetInput(2, Spun); EXPECT_TRUE(H.GetCarriers()[4].Input.Turn == 0.0);
+    CarrierInput Big; Big.Move = {1000, 0, 0}; Big.Lift = 50; Big.Turn = -9; H.SetInput(1, Big);
+    EXPECT_NEAR(H.GetCarriers()[3].Input.Turn, -1, 1e-9); EXPECT_NEAR(H.GetCarriers()[3].Input.Move.Length(), 1, 1e-9); EXPECT_NEAR(H.GetCarriers()[3].Input.Lift, 1, 1e-9);
     Run(H, T, 1); EXPECT_TRUE(H.GetState().Pos.IsFinite());
     EXPECT_TRUE(!H.Attach(7, 0)); EXPECT_TRUE(!H.Attach(0, 1)); EXPECT_TRUE(!H.Attach(9, 99));
 }

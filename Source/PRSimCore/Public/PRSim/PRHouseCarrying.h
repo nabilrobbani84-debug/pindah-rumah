@@ -27,6 +27,7 @@ struct CarryTuning
 
     double CarryHeight = 1.25; // tinggi pegangan di atas tanah saat diangkat
     double LiftRange = 0.28;   // jangkauan naik/turun lewat input
+    double ReadyLift = -0.9;   // batas angkat selama kurang dari tiga orang ikut mengangkat
     double GripStiffness = 17000.0;
     double GripDamping = 2200.0;
     // Ayunan langkah: makin cepat berjalan makin goyang, jadi kecepatan selalu ditukar dengan kestabilan.
@@ -36,6 +37,7 @@ struct CarryTuning
     double MaxPushForce = 850.0;
     double WalkSpeed = 1.5;
     double PushResponse = 0.35; // s
+    double TurnRate = 0.45;     // rad/s saat seluruh tim memutar rumah
 
     double StaminaDrain = 1.0 / 70.0; // per detik pada beban penuh
     double StaminaRegen = 1.0 / 14.0;
@@ -66,6 +68,7 @@ struct CarrierInput
 {
     Vec3 Move;         // arah jalan di dunia, panjang 0..1
     double Lift = 0.0; // -1 turunkan, 0 tahan, +1 angkat tinggi
+    double Turn = 0.0; // memutar rumah: -1 ke kiri, +1 ke kanan
     bool bBrace = false;
 };
 
