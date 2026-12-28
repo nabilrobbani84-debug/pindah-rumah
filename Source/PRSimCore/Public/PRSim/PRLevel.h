@@ -49,6 +49,7 @@ struct LevelDef
     double Chasm = 1.3;        // m, dalamnya air atau jurang di samping jembatan
 };
 PRSIMCORE_API const LevelDef& GetLevelDef(LevelId Id);
+PRSIMCORE_API double PathCenter(const LevelDef& Def, double X); // tengah jalan di X
 
 class PRSIMCORE_API LevelMap final : public ITerrain
 {
@@ -78,6 +79,7 @@ public:
     // Titian yang tepinya jurang atau air dalam: setengah lebarnya, atau 0 di jalan biasa. Mid ikut bergeser bersama rakit.
     double DeckHalf(double X) const;
     double DeckMid(double X) const;
+    bool HasFooting(const Vec3& At) const; // pijakan pemegang rumah: bukan air dalam atau bibir titian
     double WindAt(double X) const; // N, angin khas bagian ini, di luar cuaca
     static double WaterLevel() { return -0.05; }
     static const char* SectionKey(Section S);

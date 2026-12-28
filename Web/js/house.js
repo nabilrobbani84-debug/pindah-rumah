@@ -82,7 +82,7 @@ export function buildHouse(scene, materials, textures) {
       flames.forEach((m, i) => { m.visible = fire > 0.01; const s = 0.6 + 1.5 * fire, f = 0.85 + 0.25 * Math.sin(time * (19 + i * 5) + i); m.scale.set(s, s * f, s); m.position.y = 0.66 + 0.28 * s * f; m.rotation.y = time * 3 + i; });
 
       const free = live && S[K.Human] >= 0 && S[K.MyMode] === Mode.Free;
-      marks.forEach((m, i) => { m.visible = free && S[GRIPS + i * GRIP_SIZE] < 0; m.scale.setScalar(S[K.NearGrip] === i ? 0.17 + 0.03 * Math.sin(time * 8) : 0.09); });
+      marks.forEach((m, i) => { m.visible = free && S[GRIPS + i * GRIP_SIZE] < 0 && S[GRIPS + i * GRIP_SIZE + 5] > 0; m.scale.setScalar(S[K.NearGrip] === i ? 0.17 + 0.03 * Math.sin(time * 8) : 0.09); });
       const kind = S[K.GuardTarget];
       target.visible = inside && kind > 0;
       if (target.visible) {

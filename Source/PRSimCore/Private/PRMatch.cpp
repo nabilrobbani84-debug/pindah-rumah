@@ -103,7 +103,8 @@ bool MatchSim::RequestGrab(int Id, int Grip)
     MatchPlayer& P = Players[Id];
     if (P.Role != PlayerRole::Carrier || P.Mode != PlayerMode::Free) { return false; }
     const Vec3 G = House.WorldPoint(HouseCarryingSystem::GripLocal(Grip, House.GetTuning()));
-    if ((G - P.Pos).Length2D() > kGrabReach || !House.Attach(Id, Grip)) { return false; }
+    // Pegangan tanpa pijakan ditolak: pemain akan langsung hanyut lagi, berulang-ulang.
+    if ((G - P.Pos).Length2D() > kGrabReach || !Level.HasFooting(G) || !House.Attach(Id, Grip)) { return false; }
     P.Mode = PlayerMode::Carrying;
     return true;
 }

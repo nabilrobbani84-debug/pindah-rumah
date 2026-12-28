@@ -577,13 +577,15 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
     if (G->bGuest) { ShowOwn(V, Dt); }
     const NetPlayer* Me = G->Human >= 0 ? &V.Players[G->Human] : nullptr;
     int NearGrip = -1, MyGrip = -1;
+    bool Footing[kGripCount];
+    for (int I = 0; I < kGripCount; ++I) { Footing[I] = G->ViewLevel.HasFooting(V.Pos + V.Rot.Rotate(HouseCarryingSystem::GripLocal(I, T))); }
     if (Me)
     {
         double Best = 1.6;
         for (int I = 0; I < kGripCount; ++I)
         {
             if (V.Grips[I].PlayerId == G->Human) { MyGrip = I; }
-            if (Me->Mode != PlayerMode::Free || Me->Role != PlayerRole::Carrier || V.Grips[I].PlayerId >= 0) { continue; }
+            if (Me->Mode != PlayerMode::Free || Me->Role != PlayerRole::Carrier || V.Grips[I].PlayerId >= 0 || !Footing[I]) { continue; }
             const double Dist = (V.Pos + V.Rot.Rotate(HouseCarryingSystem::GripLocal(I, T)) - Me->Pos).Length2D();
             if (Dist < Best) { Best = Dist; NearGrip = I; }
         }
@@ -608,7 +610,7 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
     std::copy(std::begin(Head), std::end(Head), S);
 
     double* Out = S + kGripsAt;
-    for (const NetGrip& N : V.Grips) { *Out++ = N.PlayerId; *Out++ = N.Stamina; *Out++ = N.Slip; *Out++ = N.Load; *Out++ = N.Lift; *Out++ = 0.0; }
+    for (int I = 0; I < kGripCount; ++I) { const NetGrip& N = V.Grips[I]; *Out++ = N.PlayerId; *Out++ = N.Stamina; *Out++ = N.Slip; *Out++ = N.Load; *Out++ = N.Lift; *Out++ = Footing[I]; }
     Out = S + kItemsAt;
     for (int I = 0; I < kItemCount; ++I)
     {

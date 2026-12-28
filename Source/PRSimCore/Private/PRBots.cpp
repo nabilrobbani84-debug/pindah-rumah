@@ -76,10 +76,7 @@ Vec3 WalkAround(const MatchSim& M, const Vec3& From, const Vec3& Goal)
 bool IsReachable(const MatchSim& M, int Grip)
 {
     const HouseCarryingSystem& H = M.GetHouse();
-    const Vec3 W = H.WorldPoint(HouseCarryingSystem::GripLocal(Grip, H.GetTuning()));
-    const double Half = M.GetLevel().DeckHalf(W.X);
-    if (Half > 0.0 && std::fabs(W.Y - M.GetLevel().DeckMid(W.X)) > Half - 0.12) { return false; }
-    return M.GetLevel().Sample(W.X, W.Y).WaterDepth < 0.9;
+    return M.GetLevel().HasFooting(H.WorldPoint(HouseCarryingSystem::GripLocal(Grip, H.GetTuning())));
 }
 
 // Tanda petir sudah menyala di dekat titik ini.

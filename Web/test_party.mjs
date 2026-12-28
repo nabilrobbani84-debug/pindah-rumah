@@ -63,7 +63,7 @@ class Player {
         this.stage = 'match'; this.slot = event.slot; this.finish = 0;
         // Tim yang wajar menyebar di sekeliling rumah. Bila semua di belakang, bagian depan terseret dan rumah jauh lebih lambat.
         const carriers = event.members.filter((p) => !p.guard && !p.isGuard).map((p) => p.slot); this.wantGrip = (carriers.length === 3 ? [1, 5, 9] : [0, 4, 3, 7, 9, 8, 1, 5])[carriers.indexOf(this.slot)] ?? -1;
-        if (party.state === 'host') { core.startParty({ seed: this.seed ?? 5, level: event.level, mode: event.mode, team: event.team, difficulty: 0.35, slot: event.slot }); this.start = event; }
+        if (party.state === 'host') { core.startParty({ seed: this.seed ?? 5, level: event.level, mode: event.mode, sky: event.sky, team: event.team, difficulty: 0.35, slot: event.slot }); this.start = event; }
       }
       if (event.type === 'lobby' || event.type === 'closed') this.stage = 'menu';
     }
@@ -83,12 +83,12 @@ class Player {
     else if (this.hands && mode === Mode.Free) {
       const [w, x, y, z] = S.slice(K.Rot, K.Rot + 4), turn = (v) => { const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty + S[K.Pos], v[1] + w * ty + z * tx - x * tz + S[K.Pos + 1]]; };
       let best = 1e9, way = [0, 0];
-      for (let g = 0; g < 10; g++) { if (S[GRIPS + g * GRIP_SIZE] >= 0) continue; const [gx, gy] = turn(core.grip(g)), d = Math.hypot(gx - S[o + 3], gy - S[o + 4]) + (this.wantGrip === g ? -50 : 0); if (d < best) { best = d; way = [gx - S[o + 3], gy - S[o + 4]]; } }
+      for (let g = 0; g < 10; g++) { if (S[GRIPS + g * GRIP_SIZE] >= 0 || !S[GRIPS + g * GRIP_SIZE + 5]) continue; const [gx, gy] = turn(core.grip(g)), d = Math.hypot(gx - S[o + 3], gy - S[o + 4]) + (this.wantGrip === g ? -50 : 0); if (d < best) { best = d; way = [gx - S[o + 3], gy - S[o + 4]]; } }
       const l = Math.hypot(...way) || 1; input = [way[0] / Math.max(1, l), way[1] / Math.max(1, l), -1, false, S[K.Phase] === Phase.Broken, false];
-      const taken = this.wantGrip >= 0 && S[GRIPS + this.wantGrip * GRIP_SIZE] >= 0;
+      const taken = this.wantGrip >= 0 && (S[GRIPS + this.wantGrip * GRIP_SIZE] >= 0 || !S[GRIPS + this.wantGrip * GRIP_SIZE + 5]);
       if (S[K.NearGrip] >= 0 && (S[K.NearGrip] === this.wantGrip || taken || this.wantGrip < 0) && this.press <= 0) { this.press = 0.4; act(1, S[K.NearGrip]); }
     } else if (this.hands && mode === Mode.Carrying) {
-      const x = S[K.Pos], far = S[K.Distance], ahead = Math.min(x + 5, core.shape().goal), dx = ahead - x, dy = core.path(ahead) - S[K.Pos + 1], l = Math.hypot(dx, dy) || 1, low = far < 0.6 ? -1 : 0, speed = far < 4 ? Math.max(0.25, far / 4) : 1;
+      const x = S[K.Pos], far = S[K.Distance], ahead = Math.min(x + 5, core.shape().goal), dx = ahead - x, aside = core.path(x) - S[K.Pos + 1], dy = core.path(ahead) - S[K.Pos + 1] + (Math.abs(aside) > 0.8 ? 4 * aside : 0), l = Math.hypot(dx, dy) || 1, low = far < 0.6 ? -1 : 0, speed = far < 4 ? Math.max(0.25, far / 4) : 1;
       const brace = (S[K.Event] && S[K.Started]) || S[K.Balance] === 3 || S[K.Slip] > 0.5;
       // Memutar rumah mengikuti jalan, dan meluruskannya di tujuan: ujung depan dan belakang bergeser berlawanan.
       const [w, qx, qy, qz] = S.slice(K.Rot, K.Rot + 4), yaw = Math.atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz)), want = far < 4 ? 0 : Math.atan2(core.path(x + 2) - core.path(x), 2);
@@ -104,7 +104,7 @@ function run(net, players, seconds, each = () => {}) { for (let t = 0; t < secon
 const got = (player, type) => player.log.filter((event) => event.type === type).length;
 function gather(net, count, options = {}) {
   const players = Array.from({ length: count }, (_, i) => new Player(net, i, `Pemain ${i}`, { guard: i === 1, ...options }));
-  assert.equal(players[0].party.open(players[0].profile, { tier: 1, team: options.team ?? 5, level: options.level ?? 0, mode: options.mode ?? 0, day: 20815, roof: 4 }), '');
+  assert.equal(players[0].party.open(players[0].profile, { tier: 1, team: options.team ?? 5, level: options.level ?? 0, mode: options.mode ?? 0, sky: options.sky ?? -1, day: 20815, roof: 4 }), '');
   run(net, players, 5, () => players.slice(1).every((p) => p.party.sessions().length === 1));
   for (const p of players.slice(1)) { const found = p.party.sessions(); assert.equal(found.length, 1); assert.equal(found[0].name, 'Pemain 0'); p.party.join(found[0].peer, p.profile); }
   const wait = run(net, players, 5, () => players.every((p) => p.party.joined && p.party.roster().length === count)); assert(wait < 4, `lobi baru lengkap setelah ${wait} dtk`);
@@ -115,8 +115,9 @@ const housePos = (p) => { const { K } = p.m; return [p.S[K.Pos], p.S[K.Pos + 1],
 
 // ---- Perjalanan penuh, semua orang, pada beberapa keadaan jaringan
 const report = [];
-for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 })], [5, new Net({ latency: 0.12, jitter: 0.06, loss: 0.15 })], [4, new Net({ latency: 0.08, jitter: 0.03, loss: 0.05 }), 1, 1], [4, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 }), 1, 2]]) {
-  const players = gather(net, count, { team: 4, level, mode }), [host, ...guests] = players;
+for (const [count, net, level = 0, mode = 0, sky = -1] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 })], [5, new Net({ latency: 0.12, jitter: 0.06, loss: 0.15 })], [4, new Net({ latency: 0.08, jitter: 0.03, loss: 0.05 }), 1, 1], [4, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 }), 1, 2],
+  [4, new Net({ latency: 0.08, jitter: 0.03, loss: 0.05 }), 2, 0, 4], [5, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 }), 3], [4, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 }), 4, 0, 6]]) {
+  const players = gather(net, count, { team: 4, level, mode, sky }), [host, ...guests] = players;
   assert(host.party.go()); run(net, players, 6, () => players.every((p) => p.stage === 'match'));
   assert(players.every((p) => p.stage === 'match'));
   const start = net.time, sent = net.sent, bytes = net.bytes, history = [], last = new Map(), own = new Map(); let worst = 0, jump = 0, slide = 0; const carried = new Set();
@@ -133,7 +134,7 @@ for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, ji
   });
   assert(guests.every((p) => got(p, 'results') === 1), `${count} pemain tidak sampai: x=${host.S[host.m.K.Pos].toFixed(1)}`);
   const score = host.m.core.score(); for (const p of guests) assert.equal(p.log.find((e) => e.type === 'results').score.total, score.total, 'skor harus sama di semua halaman');
-  for (const p of guests) { const e = p.log.find((x) => x.type === 'start'); assert.equal(e.level, level); assert.equal(e.mode, mode); assert.equal(p.m.core.shape().goal, host.m.core.shape().goal, 'medan tamu sama dengan host'); const mine = p.log.find((x) => x.type === 'results').score.race; assert.equal(mine.medal, score.race.medal); assert(Math.abs(mine.total - score.race.total) < 0.06); }
+  for (const p of guests) { const e = p.log.find((x) => x.type === 'start'); assert.equal(e.level, level); assert.equal(e.mode, mode); assert.equal(e.sky, sky); if (sky >= 0) assert.equal(p.S[p.m.K.Sky], sky, 'cuaca tamu sama dengan pilihan host'); assert.equal(p.m.core.shape().goal, host.m.core.shape().goal, 'medan tamu sama dengan host'); const mine = p.log.find((x) => x.type === 'results').score.race; assert.equal(mine.medal, score.race.medal); assert(Math.abs(mine.total - score.race.total) < 0.06); }
   // Penampilan, atap, tanggal, dan fakta perjalanan sampai ke tiap tamu; hadiahnya sama dengan yang dihitung host untuk slot itu.
   for (const p of guests) {
     const begun = p.log.find((x) => x.type === 'start'), won = p.log.find((x) => x.type === 'results').trip; assert.equal(begun.roof, 4); assert.equal(begun.day, 20815);
@@ -198,4 +199,4 @@ for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, ji
   run(net, [guest], 6, () => { host.room.presence({ v: VERSION, host: { p: any(), m: 7, s: random() < 0.5 ? any() : [any(), [1, 'tamu', any(), any(), any(), any()]], r: any(), x: any(), t: any() }, game: { m: 7, s: random() < 0.5 ? any() : btoa(String.fromCharCode(...Array.from({ length: 70 }, () => Math.floor(random() * 256)))), q: [any(), [any(), 1, 2, 3, 4, 5, 6, 7]], a: any(), i: any() } }); if (guest.S) assert(guest.S.every(Number.isFinite)); });
 }
 rmSync(new URL('web-test/', ROOT), { recursive: true, force: true });
-console.log(report.join('\n')); console.log('Main bersama lolos: 5 perjalanan penuh, main lagi, prediksi, putus dan kembali, batas lobi, data jahat.');
+console.log(report.join('\n')); console.log('Main bersama lolos: 8 perjalanan penuh, main lagi, prediksi, putus dan kembali, batas lobi, data jahat.');

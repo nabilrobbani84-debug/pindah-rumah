@@ -36,7 +36,7 @@ private:
         double Near = 1e9;
         for (int G = 0; G < kGripCount; ++G)
         {
-            if (H.GetCarriers()[G].IsActive()) { continue; }
+            if (H.GetCarriers()[G].IsActive() || !M.GetLevel().HasFooting(H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())))) { continue; }
             const double D = (H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())) - Me.Pos).Length2D() - (G == WantGrip ? 100.0 : 0.0);
             if (D < Near) { Near = D; Best = G; }
         }

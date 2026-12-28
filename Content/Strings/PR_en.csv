@@ -207,6 +207,7 @@
 "Tutorial.Slip","You're about to slip! Hold [Shift] to brace.",""
 "Tutorial.Bridge","Walk slowly and keep to the middle of the bridge.",""
 "Tutorial.Callout","The current drags the house. Press [Q], then everyone hold [Space] together.",""
+"Tutorial.Current","The current is dragging the house aside. Push sideways against it until you are back in the middle.",""
 "Tutorial.Snag","A post is caught on a root. Everyone hold [Space] until it frees.",""
 "Tutorial.Wallow","Wallows slow every step. Shift the house to the drier side.",""
 "Tutorial.Slope","The mud drags you downhill. Walk uphill against it, or hold [Shift].",""

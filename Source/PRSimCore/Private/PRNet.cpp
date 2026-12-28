@@ -366,7 +366,8 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     if (S.Where == Section::Ridge || S.Where == Section::Cape) { return "Tutorial.Wind"; }
     if (S.Where == Section::Beach || S.Where == Section::Dunes) { return "Tutorial.Sand"; }
     if (S.Where == Section::Tide) { return "Tutorial.Tide"; }
-    if (S.Where == Section::River) { return "Tutorial.Callout"; }
+    // Terseret ke tepi, rumah menyangkut di batu dan berjalan lurus tidak melepaskannya.
+    if (S.Where == Section::River) { return std::fabs(S.Pos.Y - PathCenter(GetLevelDef(S.Level), S.Pos.X)) > 1.6 ? "Tutorial.Current" : "Tutorial.Callout"; }
     if (S.Where == Section::Wallow) { return "Tutorial.Wallow"; }
     if (S.Where == Section::Slope) { return "Tutorial.Slope"; }
     const LevelDef& Def = GetLevelDef(S.Level);

@@ -12,15 +12,15 @@ export function buildStorm(scene, textures, burst) {
   // ---- Petir: batang bercabang yang tampak sekejap, dan satu cahaya langit per sambaran.
   const SEGMENTS = 40, rod = new T.CylinderGeometry(1, 1, 1, 6, 1, true), glowing = (color, opacity) => new T.MeshBasicMaterial({ color, transparent: true, opacity, fog: false, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending });
   const boltMaterial = glowing(0xffffff, 1), haloMaterial = glowing(0x5f86ff, 0.3), bolt = new T.InstancedMesh(rod, boltMaterial, SEGMENTS), halo = new T.InstancedMesh(rod, haloMaterial, SEGMENTS);
-  const burn = new T.Sprite(new T.SpriteMaterial({ map: textures.puff, color: 0xaec4ff, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending }));
+  const burn = new T.Sprite(new T.SpriteMaterial({ map: textures.puff, color: 0xaec4ff, transparent: true, fog: false, depthTest: false, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending }));
   for (const mesh of [bolt, halo]) { mesh.frustumCulled = false; mesh.renderOrder = 8; } halo.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(SEGMENTS * 16), 16);
   const shine = new T.Group(); shine.add(halo, bolt, burn); shine.visible = false; scene.add(shine);
   let boltLeft = 0, flash = 0, flashAt = -9, nextFar = 4;
   function strike(x, y, z, now, { height = 42, width = 0.11, bright = 1 } = {}) {
-    hide(bolt); hide(halo); let n = 0; burn.position.set(x, z + height * 0.02, y); burn.scale.setScalar(height * 0.17);
+    hide(bolt); hide(halo); let n = 0; burn.position.set(x, z + height * 0.02, y); burn.scale.setScalar(height * 0.13);
     const piece = (a, b, r) => { if (n >= SEGMENTS) return; bolt.setMatrixAt(n, between(m4, a, b, r)); halo.setMatrixAt(n++, between(m4, a, b, r * 3.6)); };
     const from = new T.Vector3(x + (Math.random() - 0.5) * height * 0.35, z + height, y + (Math.random() - 0.5) * height * 0.35), foot = new T.Vector3(x, z, y), last = from.clone(), next = new T.Vector3();
-    const branch = (start, reach) => { const a = start.clone(), b = a.clone(), way = Math.random() * 6.28; for (let k = 0; k < 4 && n < SEGMENTS; k++) { b.set(a.x + Math.cos(way) * reach * (0.6 + Math.random() * 0.8), a.y - reach * (0.5 + Math.random()), a.z + Math.sin(way) * reach * (0.6 + Math.random() * 0.8)); piece(a, b, width * 0.42 * (1 - k * 0.2)); a.copy(b); } };
+    const branch = (start, reach) => { const a = start.clone(), b = a.clone(), way = Math.random() * 6.28; for (let k = 0; k < 4; k++) { b.set(a.x + Math.cos(way) * reach * (0.6 + Math.random() * 0.8), a.y - reach * (0.5 + Math.random()), a.z + Math.sin(way) * reach * (0.6 + Math.random() * 0.8)); piece(a, b, width * 0.42 * (1 - k * 0.2)); a.copy(b); } };
     for (let i = 1; i <= 15; i++) {
       const t = i / 15, loose = height * 0.045 * (1 - t); next.lerpVectors(from, foot, t); if (i < 15) { next.x += (Math.random() - 0.5) * 2 * loose + (Math.random() - 0.5); next.z += (Math.random() - 0.5) * 2 * loose + (Math.random() - 0.5); }
       piece(last, next, width * mix(0.7, 1, t)); if (i % 3 === 1 && i < 13) branch(next, height * 0.05); last.copy(next);
@@ -35,7 +35,7 @@ export function buildStorm(scene, textures, burst) {
   for (let r = 0; r < RINGS; r++) for (let a = 0; a < AROUND; a++) { const b = (a + 1) % AROUND, p = r * AROUND; faces.push(p + a, p + b, p + AROUND + b, p + a, p + AROUND + b, p + AROUND + a); }
   disc.setAttribute('position', new T.BufferAttribute(places, 3).setUsage(T.DynamicDrawUsage)); disc.setAttribute('color', new T.BufferAttribute(tones, 4).setUsage(T.DynamicDrawUsage)); disc.setIndex(faces);
   const mark = new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false })); mark.frustumCulled = false; mark.renderOrder = 7; mark.visible = false; scene.add(mark);
-  let markAt = '', tone = new T.Color();
+  const tone = new T.Color(); let markAt = '';
   const nut = new T.Mesh(new T.IcosahedronGeometry(0.17, 2), new T.MeshStandardMaterial({ color: 0x5b6b25, roughness: 0.8 })); nut.scale.set(1, 1.2, 1); nut.castShadow = true; nut.visible = false; scene.add(nut);
   function hazard(S, now, colorSafe, calm) {
     const kind = S[K.Fall]; mark.visible = kind >= 0; nut.visible = false; if (!mark.visible) return;
@@ -97,7 +97,7 @@ export function buildStorm(scene, textures, burst) {
     reset() { boltLeft = flash = 0; nextFar = 4; shine.visible = mark.visible = nut.visible = boulder.visible = lane.visible = false; markAt = ''; },
     // stormy: badai petir sedang berlangsung. onFar(jarak) dipanggil saat petir jauh menyambar.
     update(S, now, dt, camera, focus, { rain, force, stormy, colorSafe, calm, onFar }) {
-      flash = Math.max(0, flash - dt * 3.4 * Math.max(0.2, flash)); if (boltLeft > 0) { boltLeft -= dt; const glow = clamp(boltLeft / 0.24, 0, 1); boltMaterial.opacity = glow; haloMaterial.opacity = 0.3 * glow; burn.material.opacity = 0.85 * glow; shine.visible = boltLeft > 0; }
+      flash = Math.max(0, flash - dt * 3.4 * Math.max(0.2, flash)); if (boltLeft > 0) { boltLeft -= dt; const glow = clamp(boltLeft / 0.24, 0, 1); boltMaterial.opacity = glow; haloMaterial.opacity = 0.3 * glow; burn.material.opacity = 0.6 * glow; shine.visible = boltLeft > 0; }
       if (stormy) { nextFar -= dt; if (nextFar <= 0 && S[K.Fall] !== Falling.Lightning) { nextFar = 6 + Math.random() * 6; const a = Math.random() * 6.28, far = 130 + Math.random() * 110; strike(camera.position.x + Math.cos(a) * far, camera.position.z + Math.sin(a) * far, -4, now, { height: 105, width: 0.42, bright: 0.45 }); onFar(far, camera.position.x + Math.cos(a) * 40, camera.position.z + Math.sin(a) * 40); } } else nextFar = Math.max(nextFar, 2.5);
       hazard(S, now, colorSafe, calm); roll(S, now, dt, colorSafe); blow(dt, now, camera, force); splash(dt, focus, rain);
     },

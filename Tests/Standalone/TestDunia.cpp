@@ -44,6 +44,25 @@ PR_TEST(Dunia_TitianSempitDanBerair)
         EXPECT_GT(Decks, 40);
     }
 }
+PR_TEST(Dunia_PeganganTanpaPijakanDitolak)
+{
+    // Rumah yang melenceng di titian menyisakan pegangan di atas air. Memegangnya dulu berarti hanyut berulang-ulang.
+    int Refused = 0;
+    for (const double Off : {-0.7, 0.0, 0.7})
+    {
+        int Held = 0;
+        for (int G = 0; G < kGripCount; ++G)
+        {
+            MatchConfig C; C.Level = LevelId::Sungai; C.bEvents = false; MatchSim M(C); M.AddPlayer(0, PlayerRole::Carrier); const double X = StageAt(M.GetLevel(), Section::Narrow) + 20;
+            HouseCarryingSystem& H = const_cast<HouseCarryingSystem&>(M.GetHouse()); H.Reset(X, M.GetLevel().DeckMid(X) + Off, 0, M.GetLevel());
+            const Vec3 At = H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())); M.SetFreePosition(0, At); const bool bOk = M.GetLevel().HasFooting(At);
+            EXPECT_TRUE(M.RequestGrab(0, G) == bOk); Held += bOk; Refused += !bOk; if (!bOk) { continue; }
+            for (int I = 0; I < 60; ++I) { M.Step(1.0 / 60); } EXPECT_TRUE(M.FindPlayer(0)->Mode == PlayerMode::Carrying);
+        }
+        EXPECT_GT(Held, 4); // selalu ada cukup pegangan untuk mengangkat
+    }
+    EXPECT_GT(Refused, 3);
+}
 PR_TEST(Dunia_RakitBergerakMenurutJam)
 {
     LevelMap L(LevelId::Sungai); const double X = StageAt(L, Section::Raft) + 18; double Lo = 9, Hi = -9, Left = 9, Right = -9, Step = 0, Prev = L.Sample(X, L.DeckMid(X)).Height;

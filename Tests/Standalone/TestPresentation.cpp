@@ -85,6 +85,7 @@ PR_TEST(Tutorial_MenjelaskanUjungTerseretDanRumahBelumLurus)
     S.Grips[5].Stamina = 0.3; EXPECT_TRUE(Key() == "Tutorial.Recover");
     S.Balance = BalanceState::Stable; EXPECT_TRUE(Key().empty()); S.Grips[5].Stamina = 0.1; EXPECT_TRUE(Key() == "Tutorial.Rest"); S.Grips[5].Stamina = 1.0;
     Hold({1, 5, 9}); EXPECT_TRUE(Key().empty());
+    S.Where = Section::River; S.Pos.Y = PathCenter(GetLevelDef(S.Level), S.Pos.X); EXPECT_TRUE(Key() == "Tutorial.Callout"); S.Pos.Y += 2.4; EXPECT_TRUE(Key() == "Tutorial.Current");
     S.Pos.X = GetLevelDef(S.Level).GoalX; EXPECT_TRUE(Key() == "Tutorial.Lower");
     S.Rot = Quat::FromAxisAngle({0.0, 0.0, 1.0}, DegToRad(16)); EXPECT_TRUE(Key() == "Tutorial.Turn");
 }

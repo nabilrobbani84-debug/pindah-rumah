@@ -179,12 +179,14 @@ int LevelMap::RootNear(double X, double Reach) const
     return Best;
 }
 
-double LevelMap::PathY(double X) const
+double PathCenter(const LevelDef& Def, double X)
 {
     double Y = 0.0;
-    for (const Bend& B : Data->Bends) { Y += B.Shift * SmoothStep(B.From, B.To, X); }
+    for (const Bend& B : Def.Bends) { Y += B.Shift * SmoothStep(B.From, B.To, X); }
     return Y;
 }
+
+double LevelMap::PathY(double X) const { return PathCenter(*Data, X); }
 
 int LevelMap::StageAt(double X) const
 {
@@ -215,6 +217,13 @@ double LevelMap::DeckHalf(double X) const
     default: return 0.0;
     }
 }
+bool LevelMap::HasFooting(const Vec3& At) const
+{
+    const double Half = DeckHalf(At.X);
+    if (Half > 0.0 && std::fabs(At.Y - DeckMid(At.X)) > Half - 0.12) { return false; }
+    return Sample(At.X, At.Y).WaterDepth < 0.9;
+}
+
 double LevelMap::DeckMid(double X) const
 {
     double Y = PathY(X);

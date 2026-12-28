@@ -177,6 +177,7 @@ void APRPlayerController::FindNearbyGrip()
         if (View.Grips[I].PlayerId >= 0) { continue; }
         const PRSim::Vec3 Grip = View.Pos + View.Rot.Rotate(PRSim::HouseCarryingSystem::GripLocal(I, PRSim::CarryTuning()));
         const double Distance = (Grip - Here).Length2D();
+        if (!GetPRGameState()->GetViewLevel().HasFooting(Grip)) { continue; }
         if (Distance < Best) { Best = Distance; NearbyGrip = I; }
     }
 }
