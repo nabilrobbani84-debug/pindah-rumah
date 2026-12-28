@@ -35,6 +35,8 @@ public:
     static std::uint32_t BestFormation(const MatchSim& M, std::uint32_t Fixed, int Carriers);
     // Bagian beban terbesar yang ditanggung satu orang pada formasi itu saat rumah rata. Besar sekali bila tidak seimbang.
     static double WorstShare(const HouseCarryingSystem& H, std::uint32_t Grips);
+    // Pegangan terisi yang membuat rumah berat sebelah dan sebaiknya pindah, atau -1.
+    static int Misplaced(const MatchSim& M, int Carriers);
 
 private:
     BotCommand ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Humans);

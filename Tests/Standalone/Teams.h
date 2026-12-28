@@ -19,7 +19,7 @@ struct Playthrough
         for (size_t I = 0; I < Bots.size(); ++I)
         {
             const BotCommand C = Bots[I].Think(1.0 / 60, Sim); const int Id = static_cast<int>(I);
-            Sim.SetInput(Id, C.Input); if (C.Grab >= 0) { Sim.RequestGrab(Id, C.Grab); } if (C.bCallout) { Sim.RequestCallout(Id); }
+            Sim.SetInput(Id, C.Input); if (C.Grab >= 0) { Sim.RequestGrab(Id, C.Grab); } if (C.bRelease) { Sim.RequestRelease(Id); } if (C.bCallout) { Sim.RequestCallout(Id); }
         }
         Sim.Step(1.0 / 60); MaxTilt = std::max(MaxTilt, RadToDeg(Sim.GetHouse().GetState().Rot.Tilt()));
         for (const Cue& C : Sim.GetCues()) { Slips += C.Type == CueType::PlayerSlipped; }

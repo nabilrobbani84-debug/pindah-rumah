@@ -11,6 +11,67 @@ constexpr double kYieldRange = 3.0; // meter
 
 int CountBits(std::uint32_t V) { int N = 0; for (; V; V &= V - 1) { ++N; } return N; }
 
+// Formasi dianggap berat sebelah bila pindah satu orang memangkas beban terberat sampai di bawah bagian ini.
+constexpr double kLopsided = 0.6;
+
+// Apakah garis lurus dari A ke B, di ruang rumah, melewati barisan tiangnya.
+bool CrossesHouse(const Vec3& A, const Vec3& B)
+{
+    double Near = 0.0, Far = 1.0;
+    const auto Slab = [&](double From, double To, double Half)
+    {
+        const double D = To - From;
+        if (std::fabs(D) < 1e-9) { return std::fabs(From) < Half; }
+        const double T0 = (-Half - From) / D, T1 = (Half - From) / D;
+        Near = std::max(Near, std::min(T0, T1));
+        Far = std::min(Far, std::max(T0, T1));
+        return Near < Far;
+    };
+    return Slab(A.X, B.X, 2.8) && Slab(A.Y, B.Y, 1.6);
+}
+
+// Titik berikutnya menuju Goal (ruang rumah) lewat jalur terpendek di luar barisan tiang: langsung, atau memutari sudut rumah.
+Vec3 WalkAround(const MatchSim& M, const Vec3& From, const Vec3& Goal)
+{
+    const HouseCarryingSystem& H = M.GetHouse();
+    const HouseState& S = H.GetState();
+    const Vec3 Here = S.Rot.Unrotate(From - S.Pos);
+    if (!CrossesHouse(Here, Goal)) { return H.WorldPoint(Goal); }
+    // Sudut berurutan mengelilingi rumah. Di jembatan, sudutnya ditarik masuk ke lantai jembatan.
+    constexpr int kCorners = 4;
+    Vec3 World[kCorners], Local[kCorners];
+    double Left[kCorners];
+    for (int I = 0; I < kCorners; ++I)
+    {
+        World[I] = H.WorldPoint({I == 0 || I == 3 ? 4.4 : -4.4, I < 2 ? 3.0 : -3.0, 0.0});
+        if (M.GetLevel().SectionAt(From.X) == Section::Bridge)
+        {
+            const double Mid = M.GetLevel().PathY(World[I].X), Edge = LevelMap::kBridgeHalfWidth - 0.35;
+            World[I].Y = Clamp(World[I].Y, Mid - Edge, Mid + Edge);
+        }
+        Local[I] = S.Rot.Unrotate(World[I] - S.Pos);
+        Left[I] = CrossesHouse(Local[I], Goal) ? 1e6 : (Goal - Local[I]).Length2D();
+    }
+    for (int Pass = 0; Pass < 2; ++Pass)
+    {
+        for (int I = 0; I < kCorners; ++I)
+        {
+            for (const int J : {(I + 1) % kCorners, (I + 3) % kCorners}) { Left[I] = std::min(Left[I], Left[J] + (Local[J] - Local[I]).Length2D()); }
+        }
+    }
+    int Next = -1, Nearest = 0;
+    double Least = 1e9;
+    for (int I = 0; I < kCorners; ++I)
+    {
+        const double Dist = (Local[I] - Here).Length2D();
+        if (Dist < (Local[Nearest] - Here).Length2D()) { Nearest = I; }
+        if (Dist < 0.5 || CrossesHouse(Here, Local[I]) || Dist + Left[I] >= Least) { continue; } // sudut yang sudah dicapai dilewati
+        Least = Dist + Left[I];
+        Next = I;
+    }
+    return World[Next >= 0 ? Next : Nearest];
+}
+
 // Pegangan yang menggantung di atas air dalam tidak bisa dipakai.
 bool IsReachable(const MatchSim& M, int Grip)
 {
@@ -76,6 +137,23 @@ double Bot::WorstShare(const HouseCarryingSystem& H, std::uint32_t Grips)
     double Most = 0.0, Least = 0.0;
     Each([&](double PX, double PY) { const double W = (CA + CB * PX + CC * PY) / Det; Most = std::max(Most, W); Least = std::min(Least, W); });
     return Most - 4.0 * Least; // beban negatif berarti rumah pasti terguling ke sana
+}
+
+int Bot::Misplaced(const MatchSim& M, int Carriers)
+{
+    const HouseCarryingSystem& H = M.GetHouse();
+    const std::uint32_t All = ReadHolders(M, 0u).All;
+    if (Carriers < 3 || CountBits(All) != Carriers) { return -1; }
+    double Least = kLopsided * WorstShare(H, All);
+    int Wrong = -1;
+    for (int G = 0; G < kGripCount; ++G)
+    {
+        if (!((All >> G) & 1u)) { continue; }
+        const std::uint32_t Best = BestFormation(M, All & ~(1u << G), Carriers);
+        const double Share = Best ? WorstShare(H, Best) : 1e9;
+        if (Share < Least) { Least = Share; Wrong = G; }
+    }
+    return Wrong;
 }
 
 std::uint32_t Bot::BestFormation(const MatchSim& M, std::uint32_t Fixed, int Carriers)
@@ -157,6 +235,17 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
         }
         if (Nearest >= 0) { Reserved |= 1u << Nearest; }
     }
+    // Tanpa pemimpin, orang terakhir mengisi celah yang membuat rumah seimbang bila tempat biasanya terpakai atau tidak cocok lagi.
+    if (Leader.Present == 0)
+    {
+        const std::uint32_t Held = ReadHolders(M, 0u).All;
+        if (CountBits(Held) == Total - 1 && Total >= 3)
+        {
+            const std::uint32_t Best = BestFormation(M, Held, Total);
+            const bool bFits = Open(Grip) && kLopsided * WorstShare(H, Held | (1u << Grip)) <= WorstShare(H, Best);
+            for (int G = 0; G < kGripCount && Best && !bFits; ++G) { if ((Best & ~Held) & (1u << G)) { Grip = G; } }
+        }
+    }
     // Semua pengangkat manusia sudah memilih tempat: bot mengisi sisa formasi yang paling seimbang terhadap mereka.
     if (Leader.Present > 0 && Leader.Holding == Leader.Present)
     {
@@ -173,19 +262,7 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
 
     const Vec3 L = HouseCarryingSystem::GripLocal(Grip, H.GetTuning());
     const Vec3 Target = H.WorldPoint(L);
-    // Berjalan memutar di luar denah rumah supaya tidak menembus tiang.
-    const Vec3 Here = H.GetState().Rot.Unrotate(P->Pos - H.GetState().Pos);
-    Vec3 Way = Target;
-    if (L.Y * Here.Y < 0.0 || (std::fabs(Here.Y) < 2.4 && std::fabs(L.Y) > 1.0))
-    {
-        Way = H.WorldPoint({Here.X < 0 ? -4.4 : 4.4, L.Y > 0 ? 3.0 : -3.0, 0.0});
-        if ((Way - P->Pos).Length2D() < 0.5) { Way = Target; }
-    }
-    if (M.GetLevel().SectionAt(P->Pos.X) == Section::Bridge)
-    {
-        const double Mid = M.GetLevel().PathY(Way.X), Edge = LevelMap::kBridgeHalfWidth - 0.35;
-        Way.Y = Clamp(Way.Y, Mid - Edge, Mid + Edge);
-    }
+    const Vec3 Way = WalkAround(M, P->Pos, L);
     const Vec3 D{Way.X - P->Pos.X, Way.Y - P->Pos.Y, 0.0};
     Out.Input.Move = ClampLength(D, 1.0);
     if ((Target - P->Pos).Length2D() < 1.4) { Out.Grab = Grip; }
@@ -294,6 +371,13 @@ BotCommand Bot::ThinkCarrier(const MatchSim& M, const Lead& L, std::uint32_t Hum
     const bool bAllHere = H.NumCarriers() >= Wanted || (WaitTime > 10.0 && H.NumCarriers() >= 3);
     if (MinStamina < 0.18) { bResting = true; }
     if (MinStamina > 0.85) { bResting = false; }
+    // Rekan yang kembali setelah terpeleset bisa memegang sisi yang salah. Turunkan rumah dulu, lalu ia pindah.
+    if (H.NumCarriers() >= Wanted && (S.PostsOnGround >= 3 || S.Balance != BalanceState::Stable))
+    {
+        const int Wrong = Misplaced(M, Wanted);
+        if (Wrong >= 0 && S.PostsOnGround < 3) { bResting = true; }
+        else if (Wrong >= 0 && Wrong == H.GripOf(Id)) { Out.Input.Lift = -1.0; Out.bRelease = true; return Out; }
+    }
 
     const Vec3 Goal = M.GetLevel().GoalPosition();
     const double ToGoal = Goal.X - S.Pos.X;
