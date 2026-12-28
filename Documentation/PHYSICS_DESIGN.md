@@ -49,12 +49,13 @@ Tinggi target ikut berayun mengikuti langkah kaki dengan kuadrat kecepatan. Itul
 | Pengaman | Nilai |
 |---|---|
 | Goyah mulai | 5° |
-| Bahaya mulai | 10° |
+| Bahaya mulai | 7,5° |
 | Torsi pengaman lunak | mulai 14° |
 | Batas keras | 22° |
 | Kecepatan linear maksimum | 4 m/dtk |
 | Kecepatan putar maksimum | 1,6 rad/dtk |
 | Benturan yang tidak merusak | di bawah 0,45 m/dtk |
+| Roboh pada miring bahaya | setelah 2,8 dtk; 1,2 dtk pada 14° ke atas |
 | Benturan rintangan | hanya memutar arah hadap, tidak menggulingkan |
 | Redaman dan gesekan tiang | paling besar 8% massa per sublangkah |
 | Keluar dari ujung peta | dianggap tersesat, kembali ke titik aman |
@@ -63,7 +64,7 @@ Tinggi target ikut berayun mengikuti langkah kaki dengan kuadrat kecepatan. Itul
 
 1. Torsi penegak kecil selalu aktif, jadi rumah kembali rata bila beban seimbang.
 2. Tim boleh menurunkan rumah kapan saja untuk memulihkan tenaga.
-3. Integritas habis: rumah ambruk, tim menahan E bersama untuk memperbaikinya, dan perjalanan berlanjut.
+3. Rumah roboh atau integritas habis: tim menahan E bersama untuk membangunnya lagi, dan perjalanan berlanjut.
 4. Rumah terlalu jauh dari jalur selama 6 detik, atau didorong 40 detik tanpa kemajuan: kembali ke titik aman terakhir.
 5. Tiang yang tersangkut lepas bila diangkat cukup tinggi, atau sendiri setelah kejadian berakhir. Akar beringin melepas tiang paling lama setelah 12 detik, jadi tidak pernah buntu.
 
@@ -76,7 +77,44 @@ Tinggi target ikut berayun mengikuti langkah kaki dengan kuadrat kecepatan. Itul
 | Akar beringin | Tiga akar melintang. Tiang yang rendah tersangkut, tiang yang diangkat tinggi lewat |
 | Padang kerbau | Tiga kerbau rebah di jalan. Aba-aba membuat yang di depan bangun dan minggir; kerbau yang tersenggol juga bangun |
 
-Cuacanya selalu basah dan mendung.
+Cuacanya sering hujan; lihat [Cuaca](#cuaca).
+
+### Keseimbangan gagal dan roboh
+
+- **Olengan (`Sway`):** laju di atas 86% kecepatan penuh menambah ayunan sampai penuh dalam 12 detik. Di bawah itu ayunan mereda dalam 5 detik, lebih cepat dengan kuda-kuda. Ayunan menaikturunkan pegangan di tiap sisi sampai 0,28 m.
+- **Hitungan roboh (`Topple`):** berjalan selama rumah di miring bahaya atau ayunan hampir penuh, dan pulih setelah rata. Pada 1, rumah roboh ke sisi yang sedang rendah.
+- **Setelah roboh (`Ruin`):** tiang amblas, lantai turun, semua pengangkat jatuh, integritas berkurang 20. `SetRuin` menegakkannya kembali mengikuti kemajuan perbaikan.
+- **Batas 7,5°** dipilih dari pengukuran: tim hati-hati paling miring sekitar 6°, tim ceroboh 8° sampai 11°.
+
+### Cuaca
+
+`WeatherSystem` memilih cuaca menurut iklim tiap level dan meramalkannya enam detik sebelumnya. Pengaruhnya masuk ke simulasi lewat empat jalan: kebasahan tanah, gaya angin pada dinding, pengali lelah dan pulih, serta petir.
+
+| Cuaca | Kebasahan paling tinggi | Angin | Lelah | Pulih |
+|---|---|---|---|---|
+| Cerah | 0 | 0 N | 1,00 | 1,00 |
+| Mendung | 0 | 0 N | 0,95 | 1,20 |
+| Gerimis | 0,65 | 0 N | 1,00 | 1,10 |
+| Hujan deras | 1,00 | 90 N | 1,05 | 1,00 |
+| Badai petir | 1,00 | 230 N | 1,05 | 1,00 |
+| Kabut | 0,30 | 0 N | 1,00 | 1,05 |
+| Angin kencang | 0 | 460 N | 1,00 | 1,00 |
+| Terik | 0 | 0 N | 1,45 | 0,75 |
+
+### Medan dunia 3 sampai 5
+
+| Bagian | Pengaruh |
+|---|---|
+| Titian sempit | Setengah lebar 2,95 m dan menyerong; di luarnya air dalam |
+| Arus deras | Menyeret ke samping, makin kuat saat hujan. Mendorong melawan arus selalu cukup untuk kembali ke tengah |
+| Rakit | Bergeser dan naik turun menurut `Tick`, jadi host dan tamu menghitung hal yang sama |
+| Tanjakan dan turunan | Menarik rumah ke bawah; kuda-kuda menahannya |
+| Punggungan dan tanjung | Angin mendorong rumah ke tepi |
+| Jembatan gantung | Bergoyang di atas jurang 9 m; yang jatuh kembali ke belakang rumah |
+| Pasir | Memperlambat langkah |
+| Tepi ombak | Air naik berkala dan mendorong ke samping |
+
+`LevelMap::HasFooting` menolak pegangan yang pijakannya di air dalam atau di bibir titian. Bot, pemain, dan server memakai pemeriksaan yang sama.
 
 ### Bot dan formasi
 

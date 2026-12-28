@@ -81,12 +81,17 @@ Hasil `node Web/test_party.mjs` pada jaringan tiruan, perjalanan penuh:
 | Orang | Level dan mode | Latensi | Hilang | Galat rumah terbesar | Lompatan terbesar per frame | Kiriman terbesar |
 |---|---|---|---|---|---|---|
 | 4 | Kampung Halaman, Cerita | 40 ms | 0% | 0,012 m | 0,026 m | 810 byte |
-| 8 | Kampung Halaman, Cerita | 60 ms | 5% | 0,029 m | 0,028 m | 996 byte |
-| 5 | Kampung Halaman, Cerita | 120 ms | 15% | 0,027 m | 0,041 m | 843 byte |
-| 4 | Jalan Berlumpur, Balap Waktu | 80 ms | 5% | 0,021 m | 0,028 m | 800 byte |
-| 4 | Jalan Berlumpur, Tantangan Harian | 60 ms | 5% | 0,019 m | 0,027 m | 805 byte |
+| 8 | Kampung Halaman, Cerita | 60 ms | 5% | 0,029 m | 0,027 m | 1.019 byte |
+| 5 | Kampung Halaman, Cerita | 120 ms | 15% | 0,027 m | 0,144 m | 866 byte |
+| 4 | Jalan Berlumpur, Balap Waktu | 80 ms | 5% | 0,019 m | 0,028 m | 803 byte |
+| 4 | Jalan Berlumpur, Tantangan Harian | 60 ms | 5% | 0,019 m | 0,027 m | 812 byte |
+| 4 | Penyeberangan Sungai, Cerita, badai petir | 80 ms | 5% | 0,021 m | 0,031 m | 821 byte |
+| 5 | Kampung Gunung, Cerita | 60 ms | 5% | 0,025 m | 0,034 m | 872 byte |
+| 4 | Kampung Pesisir, Cerita, angin kencang | 60 ms | 5% | 0,020 m | 0,048 m | 863 byte |
 
-Host memilih level dan mode; tamu membangun daratan yang sama. Versi protokol kini 4, dan halaman dengan versi berbeda tidak saling melihat.
+Pada baris ketiga, lompatan di atas 0,06 m terjadi dua kali dalam 210 detik, saat rumah berjalan biasa. Kemungkinan besar karena beberapa kiriman berturut-turut hilang; di jaringan dengan kehilangan sampai 5% lompatannya tetap di bawah 0,05 m.
+
+Host memilih level, mode, dan cuaca; tamu membangun daratan yang sama. Versi protokol kini 5, dan halaman dengan versi berbeda tidak saling melihat.
 
 Tamu mengirim sarung dan tutup kepalanya; host meneruskannya bersama warna atap dan nomor hari. Setelah tiba, host mengirim fakta perjalanan (barang jatuh, aba-aba, terpeleset per slot, dan lainnya), lalu tiap halaman menghitung hadiahnya sendiri dengan `PRProgress`. Host yang curang paling jauh hanya memberi temannya koin untuk penampilan.
 

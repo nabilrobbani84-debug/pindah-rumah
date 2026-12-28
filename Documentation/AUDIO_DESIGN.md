@@ -13,6 +13,8 @@ Semua suara disintesis kode (`PRSynth`) sebagai **placeholder**. Gelombangnya te
 | Perabot | Bunyi berat dan berkelontang | Massa barang dan intensitas |
 | Makhluk | Ayam, bebek, teriakan pemain | Kejadian dan aba-aba |
 | Nenek | Terkesiap, menjerit, dan memuji | Suasana hati, jatuh, dan pertolongan |
+| Cuaca | Guntur | Jarak sambaran: makin jauh makin terlambat dan makin pelan |
+| Bahaya | Rumah roboh, batu bergulir, ombak | Kejadian dan jarak |
 | Latar | Angin, hujan, sungai, burung | Cuaca dan jarak ke sungai |
 | Musik | Petikan sederhana | Ketegangan |
 | Antarmuka | Klik, peringatan, dan bunyi kemenangan | |

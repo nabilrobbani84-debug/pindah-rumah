@@ -19,7 +19,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 | 1 | **Inti kooperatif.** Bot mengikuti pemain, putar rumah, peringatan miring, umpan balik benturan, kamera mengikuti jalur, simpanan yang rusak tidak mematikan gim | Pemain tunggal menentukan arah, laju, putaran, dan berhentinya rumah; satu orang bersama bot menyelesaikan level di semua ukuran tim | Selesai di browser (28 Desember 2026); bagian Unreal belum dikompilasi |
 | 2 | **Level dan mode pertama.** Level menjadi data, pilih mode dan level, Cerita dan Balap Waktu, dunia 2 Jalan Berlumpur, rekor pribadi, gamepad | Dua level selesai oleh bot dan pemimpin tiruan; rekor tersimpan | Selesai di browser (28 Desember 2026); Unreal belum memuat level dan mode baru |
 | 3 | **Kemajuan.** XP, koin, tokoh dan kosmetik yang terbuka, pencapaian, tantangan harian | Aturan hadiah teruji; tidak ada yang bisa dibeli dengan uang | Selesai di browser (28 Desember 2026); Unreal belum menampilkan kemajuan |
-| 4 | **Dunia 3 sampai 5.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir | Tiap dunia punya mekanik dan uji penyelesaian sendiri | Belum mulai |
+| 4 | **Dunia 3 sampai 5, cuaca, dan rumah roboh.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir; delapan cuaca; rumah roboh bila keseimbangan gagal | Tiap dunia punya mekanik dan uji penyelesaian sendiri; cuaca dan roboh selalu didahului peringatan | Selesai di browser (28 Desember 2026); Unreal belum menggambar dunia, cuaca, dan roboh |
 | 5 | **Mode Tantangan dan Tanpa Akhir** | Seed yang sama menghasilkan rintangan yang sama | Belum mulai |
 | 6 | **Polesan gambar, suara, dan layar.** Material kayu, oklusi ambien, ekspresi, musik bernuansa Nusantara, menu utama baru | Perbandingan gambar sebelum dan sesudah; laju frame tidak turun | Belum mulai |
 | 7 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
@@ -71,13 +71,30 @@ Hasil: pemimpin tiruan menyelesaikan 80 dari 80 perjalanan (tim 4 sampai 8, gaya
 
 **Batasannya.** Kemajuan hanya ada di satu peramban, dan pemain yang paham bisa mengubah simpanannya sendiri. Itu tidak merugikan orang lain karena isinya hanya penampilan. Papan peringkat (tonggak 7) harus menghitung ulang di server.
 
+### Rincian tonggak 4
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| Delapan cuaca yang mengubah cara bermain, diramalkan dulu, dan bisa dipilih di mode Cerita | `PRWeather.h`, `PRWeather.cpp` | `TestCuaca.cpp`, delapan uji, termasuk semua cuaca di semua level |
+| Petir dan kelapa yang ditandai sebelum jatuh | `PRMatch.cpp` | Hanya menjatuhkan yang tidak menghindar atau tidak memasang kuda-kuda |
+| Rumah roboh karena miring kritis atau olengan, lalu dibangun bersama | `PRHouseCarrying.cpp` | `TestRoboh.cpp`, enam uji: selalu ada peringatan, bisa dicegah, bisa dibangun lagi |
+| Dunia Penyeberangan Sungai, Kampung Gunung, dan Kampung Pesisir | `PRLevel.cpp` | `TestDunia.cpp`: bot dan pemimpin tiruan sampai tujuan, tiap mekanik punya uji sendiri |
+| Pegangan tanpa pijakan tidak ditawarkan | `PRLevel.cpp`, `PRMatch.cpp` | Uji baru; dulu pemain bisa hanyut berulang-ulang di titian |
+| Gambar dunia, hujan, kilat, angin, kabut, puing, dan ombak | `land.js`, `storm.js`, `world.js`, `house.js` | Dilihat di browser untuk setiap dunia dan cuaca |
+| Suara guntur, rumah roboh, batu bergulir, dan ombak | `PRSynth.cpp` | Batas gelombang dan akhir hening diuji |
+| Main bersama membawa pilihan cuaca | `party.js` versi 5 | `Web/test_party.mjs`, delapan perjalanan penuh di lima dunia; dua jendela browser di Kampung Pesisir saat badai sampai layar hasil |
+
+Pemain papan ketik otomatis di browser menyelesaikan ketiga dunia baru dari awal sampai tujuan dalam 174 sampai 198 detik.
+
+**Belum diuji:** orang sungguhan, terutama apakah dunia baru terasa menantang tetapi adil. Kampung Gunung dengan empat orang perlu diperiksa lebih dulu.
+
 ## Kinerja
 
 | Hal | Sekarang (mutu tinggi) | Anggaran |
 |---|---|---|
-| Segitiga | sampai 882 ribu | 500 ribu |
-| Panggilan gambar | sampai 290 | 200 |
-| Unduhan pertama, terkompresi | sekitar 490 KB ditambah three.js | 1,5 MB |
+| Segitiga | sampai 884 ribu | 500 ribu |
+| Panggilan gambar | sampai 296 | 200 |
+| Unduhan pertama, terkompresi | sekitar 540 KB ditambah three.js | 1,5 MB |
 | Langkah simulasi | 0,01 ms | 0,2 ms |
 
 Kompresi tekstur belum dibutuhkan: semua tekstur dibuat dari rumus saat memuat. Bila nanti memakai berkas gambar, formatnya KTX2.

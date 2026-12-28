@@ -2,6 +2,26 @@
 
 ## Belum dirilis
 
+### 28 Desember 2026, tonggak 4
+
+Diuji di simulasi inti dan browser. Unreal belum menggambar dunia, cuaca, dan rumah roboh, dan penyesuaiannya belum dikompilasi.
+
+**Ditambahkan**
+- Tiga dunia baru: Penyeberangan Sungai (bambu, titian sempit, arus, rakit), Kampung Gunung (tanjakan, batu menggelinding, undakan, jembatan gantung), dan Kampung Pesisir (pasir, kelapa jatuh, ombak, angin).
+- Delapan cuaca dengan pengaruh sendiri: cerah, mendung, gerimis, hujan deras, badai petir, kabut, angin kencang, dan terik. Pergantiannya diramalkan enam detik sebelumnya. Di mode Cerita cuaca bisa dipilih.
+- Petir menyambar tempat yang ditandai lebih dulu, disertai kilat dan guntur. Kilatannya bisa dimatikan di Setelan.
+- Rumah bisa roboh bila terlalu miring atau terlalu lama dibawa berlari. Peringatannya muncul lebih dulu, dan tim bisa membangunnya lagi.
+- Empat suara baru dan dua pencapaian baru.
+- Petunjuk melawan arus saat rumah terseret ke tepi sungai.
+
+**Diubah**
+- Batas miring bahaya turun dari 10° ke 7,5°.
+- Hujan mendadak bukan lagi kejadian tersendiri; cuaca yang mengaturnya.
+- Protokol main bersama versi web naik ke versi 5. Teman harus memuat ulang halamannya.
+
+**Diperbaiki**
+- Pegangan yang menggantung di atas air dalam tidak lagi ditawarkan. Sebelumnya pemain bisa memegangnya, hanyut, lalu mengulanginya terus.
+
 ### 28 Desember 2026, tonggak 3
 
 Diuji di simulasi inti dan browser. Unreal belum menampilkan kemajuan, dan penyesuaiannya belum dikompilasi.

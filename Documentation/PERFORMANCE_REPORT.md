@@ -17,38 +17,57 @@ Biaya simulasi server dengan demikian di bawah 1% waktu frame. Beban utama kemun
 
 ## Keseimbangan
 
-`pr_playtest` pada 28 Desember 2026, tonggak 2: keterampilan bot 0,8, tantangan Biasa, 12 seed untuk tiap ukuran tim 4 sampai 8. Rentang di tabel adalah rata-rata tim terendah dan tertinggi.
+`pr_playtest` pada 28 Desember 2026, tonggak 4: keterampilan bot 0,8, tantangan Biasa, 12 seed untuk tiap ukuran tim 4 sampai 8. Rentang di tabel adalah rata-rata tim terendah dan tertinggi. Seluruhnya 2.550 dari 2.550 perjalanan sampai tujuan, termasuk keterampilan 0,25 dan 0,95.
 
-**Mode Cerita.** 360 dari 360 perjalanan sampai tujuan.
+**Mode Cerita.** 900 dari 900 perjalanan sampai tujuan. Kolom terakhir adalah rata-rata rumah roboh per perjalanan.
 
-| Level | Gaya | Bintang | Skor | Waktu | Terpeleset |
-|---|---|---|---|---|---|
-| Kampung Halaman | Semua bot | 4,5 sampai 4,8 | 9.060 sampai 9.390 | 195 sampai 221 dtk | 0,0 |
-| Kampung Halaman | Pemimpin teliti | 4,2 sampai 4,7 | 8.893 sampai 9.216 | 194 sampai 226 dtk | 0,0 |
-| Kampung Halaman | Pemimpin ngebut | 2,2 sampai 3,7 | 5.811 sampai 8.072 | 193 sampai 242 dtk | 9,9 sampai 11,9 |
-| Jalan Berlumpur | Semua bot | 4,1 sampai 5,0 | 8.564 sampai 9.583 | 172 sampai 187 dtk | 0,0 sampai 0,2 |
-| Jalan Berlumpur | Pemimpin teliti | 4,1 sampai 5,0 | 8.675 sampai 9.661 | 169 sampai 200 dtk | 0,0 |
-| Jalan Berlumpur | Pemimpin ngebut | 1,3 sampai 3,2 | 4.332 sampai 7.498 | 196 sampai 239 dtk | 15,5 sampai 18,2 |
+| Level | Gaya | Bintang | Skor | Waktu | Terpeleset | Roboh |
+|---|---|---|---|---|---|---|
+| Kampung Halaman | Semua bot | 3,8 sampai 4,8 | 8.635 sampai 9.384 | 208 sampai 234 dtk | 0,0 sampai 0,1 | 0,0 |
+| Kampung Halaman | Pemimpin teliti | 3,8 sampai 4,9 | 8.256 sampai 9.471 | 203 sampai 240 dtk | 0,0 | 0,0 sampai 0,2 |
+| Kampung Halaman | Pemimpin ngebut | 1,6 sampai 1,9 | 4.908 sampai 5.136 | 204 sampai 256 dtk | 8,4 sampai 10,1 | 0,7 sampai 2,4 |
+| Jalan Berlumpur | Semua bot | 3,8 sampai 4,4 | 8.503 sampai 9.145 | 177 sampai 189 dtk | 0,0 sampai 0,2 | 0,0 |
+| Jalan Berlumpur | Pemimpin teliti | 3,4 sampai 4,8 | 8.167 sampai 9.330 | 175 sampai 205 dtk | 0,0 sampai 0,1 | 0,0 |
+| Jalan Berlumpur | Pemimpin ngebut | 1,2 sampai 3,1 | 4.230 sampai 7.430 | 202 sampai 241 dtk | 17,3 sampai 24,3 | 0,0 sampai 0,9 |
+| Penyeberangan Sungai | Semua bot | 4,2 sampai 4,7 | 8.578 sampai 9.201 | 198 sampai 221 dtk | 0,0 sampai 0,2 | 0,0 sampai 0,2 |
+| Penyeberangan Sungai | Pemimpin teliti | 3,8 sampai 5,0 | 8.163 sampai 9.442 | 178 sampai 243 dtk | 0,0 sampai 0,8 | 0,0 sampai 1,4 |
+| Penyeberangan Sungai | Pemimpin ngebut | 2,2 sampai 2,9 | 6.025 sampai 6.916 | 170 sampai 231 dtk | 5,6 sampai 7,9 | 0,1 sampai 0,8 |
+| Kampung Gunung | Semua bot | 2,2 sampai 4,2 | 5.731 sampai 8.862 | 199 sampai 243 dtk | 0,0 sampai 0,2 | 0,0 sampai 1,0 |
+| Kampung Gunung | Pemimpin teliti | 2,8 sampai 3,0 | 6.651 sampai 7.380 | 182 sampai 200 dtk | 0,0 sampai 0,1 | 0,0 sampai 0,2 |
+| Kampung Gunung | Pemimpin ngebut | 1,3 sampai 1,7 | 4.338 sampai 5.004 | 177 sampai 208 dtk | 6,0 sampai 6,5 | 1,2 sampai 2,2 |
+| Kampung Pesisir | Semua bot | 3,8 sampai 4,3 | 8.228 sampai 9.055 | 170 sampai 188 dtk | 0,0 | 0,0 |
+| Kampung Pesisir | Pemimpin teliti | 3,2 sampai 3,7 | 7.521 sampai 8.143 | 170 sampai 192 dtk | 0,0 | 0,1 sampai 0,3 |
+| Kampung Pesisir | Pemimpin ngebut | 1,1 sampai 1,8 | 4.191 sampai 4.724 | 169 sampai 178 dtk | 0,1 sampai 0,3 | 1,9 sampai 3,8 |
 
-**Balap Waktu.** 360 dari 360 perjalanan sampai tujuan. Waktu akhir sudah termasuk hukuman.
+**Balap Waktu.** 900 dari 900 perjalanan sampai tujuan. Waktu akhir sudah termasuk hukuman.
 
 | Level | Gaya | Waktu akhir, tim 4 sampai 8 | Emas, perak, perunggu |
 |---|---|---|---|
-| Kampung Halaman | Semua bot | 178 sampai 208 dtk | 3:25, 4:00, 5:00 |
-| Kampung Halaman | Pemimpin teliti | 182 sampai 205 dtk | 3:25, 4:00, 5:00 |
-| Kampung Halaman | Pemimpin ngebut | 200 sampai 240 dtk | 3:25, 4:00, 5:00 |
-| Jalan Berlumpur | Semua bot | 163 sampai 204 dtk | 3:00, 3:35, 4:35 |
-| Jalan Berlumpur | Pemimpin teliti | 161 sampai 201 dtk | 3:00, 3:35, 4:35 |
-| Jalan Berlumpur | Pemimpin ngebut | 227 sampai 272 dtk | 3:00, 3:35, 4:35 |
+| Kampung Halaman | Semua bot | 187 sampai 213 dtk | 3:25, 4:00, 5:00 |
+| Kampung Halaman | Pemimpin teliti | 182 sampai 202 dtk | 3:25, 4:00, 5:00 |
+| Kampung Halaman | Pemimpin ngebut | 261 sampai 328 dtk | 3:25, 4:00, 5:00 |
+| Jalan Berlumpur | Semua bot | 163 sampai 207 dtk | 3:00, 3:35, 4:35 |
+| Jalan Berlumpur | Pemimpin teliti | 161 sampai 185 dtk | 3:00, 3:35, 4:35 |
+| Jalan Berlumpur | Pemimpin ngebut | 228 sampai 279 dtk | 3:00, 3:35, 4:35 |
+| Penyeberangan Sungai | Semua bot | 174 sampai 190 dtk | 2:52, 3:25, 4:20 |
+| Penyeberangan Sungai | Pemimpin teliti | 153 sampai 176 dtk | 2:52, 3:25, 4:20 |
+| Penyeberangan Sungai | Pemimpin ngebut | 217 sampai 245 dtk | 2:52, 3:25, 4:20 |
+| Kampung Gunung | Semua bot | 187 sampai 268 dtk | 3:15, 3:50, 4:55 |
+| Kampung Gunung | Pemimpin teliti | 170 sampai 220 dtk | 3:15, 3:50, 4:55 |
+| Kampung Gunung | Pemimpin ngebut | 241 sampai 267 dtk | 3:15, 3:50, 4:55 |
+| Kampung Pesisir | Semua bot | 171 sampai 212 dtk | 3:15, 3:50, 4:55 |
+| Kampung Pesisir | Pemimpin teliti | 173 sampai 217 dtk | 3:15, 3:50, 4:55 |
+| Kampung Pesisir | Pemimpin ngebut | 239 sampai 258 dtk | 3:15, 3:50, 4:55 |
 
-Pemimpin adalah pemain tiruan yang diikuti bot. Ngebut hampir tidak menghemat waktu dan banyak menjatuhkan barang, sesuai rancangan. Tim empat orang yang ngebut paling rugi, terutama di Jalan Berlumpur: rumah tersisa 20%.
+Pemimpin adalah pemain tiruan yang diikuti bot. Ngebut hampir tidak menghemat waktu, lebih sering merobohkan rumah, dan banyak menjatuhkan barang, sesuai rancangan.
 
-**Keterampilan 0,25 dan 0,95.** 240 dari 240 perjalanan (24 seed) dan 60 dari 60 (6 seed) sampai tujuan. Sebelum perbaikan bot pada tanggal yang sama, tim empat berketerampilan 0,25 bisa macet selamanya di jembatan atau sungai.
+**Yang perlu diperhatikan:** Kampung Gunung dengan tim empat orang paling berat. Bot berketerampilan 0,8 rata-rata meraih 2,25 bintang dan roboh sekali per perjalanan; pada keterampilan 0,25 hanya 1,4 bintang. Perlu dicoba orang sungguhan sebelum diubah.
 
 Penyetelan `CarryTuning`:
 
 - Tonggak 1: `TurnRate` 0,45 rad/dtk dan `ReadyLift` -0,9 ditambahkan. Redaman dan gesekan tiang dibatasi 8% massa per sublangkah supaya rumah ringan tidak bergetar; pada massa pertandingan batas ini tidak tercapai.
 - Tonggak 2: `HighLiftDrain` 0,8 ditambahkan. Tanpa itu, mengangkat tinggi terus-menerus tidak ada ruginya dan akar beringin tidak berarti.
+- Tonggak 4: batas bahaya turun dari 10° ke 7,5°, karena tiang yang menapak menahan rumah di bawah sekitar 10° sehingga batas lama hampir tidak pernah tercapai. Olengan (`Sway...`) dan hitungan roboh (`Topple...`) ditambahkan. Tim yang hati-hati tetap hampir tidak pernah roboh.
 
 ## Beban gambar versi web
 
@@ -56,14 +75,18 @@ Jendela 480 x 270, pilot otomatis dari awal sampai tujuan. Ini jumlah kerja untu
 
 | Level | Mutu | Segitiga | Panggilan gambar |
 |---|---|---|---|
-| Kampung Halaman | Tinggi | 613 sampai 882 ribu | 208 sampai 238 |
-| Jalan Berlumpur | Tinggi | 530 sampai 786 ribu | 194 sampai 290 |
+| Kampung Halaman | Tinggi | 617 sampai 884 ribu | 215 sampai 253 |
+| Jalan Berlumpur | Tinggi | 534 sampai 788 ribu | 199 sampai 293 |
+| Penyeberangan Sungai | Tinggi | 472 sampai 649 ribu | 180 sampai 217 |
+| Kampung Gunung | Tinggi | 574 sampai 768 ribu | 173 sampai 218 |
+| Kampung Pesisir | Tinggi | 497 sampai 590 ribu | 175 sampai 182 |
 | Jalan Berlumpur | Sedang | 510 sampai 724 ribu | 193 sampai 288 |
-| Jalan Berlumpur | Rendah | 308 sampai 478 ribu | 100 sampai 195 |
+| Jalan Berlumpur, badai petir | Tinggi | 535 sampai 790 ribu | 201 sampai 296 |
+| Jalan Berlumpur, badai petir | Rendah | 311 sampai 481 ribu | 105 sampai 201 |
 
-Tajuk pohon kini digambar sekali per pohon; sebelumnya Jalan Berlumpur mencapai 543 panggilan. Berganti level delapan kali tidak menambah geometri atau tekstur di memori.
+Tajuk pohon kini digambar sekali per pohon; sebelumnya Jalan Berlumpur mencapai 543 panggilan. Berganti level lima belas kali melewati kelima dunia tidak menambah geometri atau tekstur di memori.
 
-Tabel ini diukur ulang setelah tonggak 3. Tokoh baru dan pakaian menambah sekitar sepuluh ribu segitiga. Mengganti pakaian 108 kali di Lemari juga tidak menambah geometri atau tekstur. Gambar kecil di menu dibuat satu per frame.
+Tabel ini diukur ulang setelah tonggak 4, kecuali baris mutu Sedang. Badai petir menambah paling banyak enam panggilan gambar. Tokoh baru dan pakaian menambah sekitar sepuluh ribu segitiga. Mengganti pakaian 108 kali di Lemari juga tidak menambah geometri atau tekstur. Gambar kecil di menu dibuat satu per frame.
 
 ## Perlu diukur di Windows
 

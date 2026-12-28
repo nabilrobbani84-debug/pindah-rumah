@@ -59,13 +59,13 @@ Kamera menoleh pelan mengikuti jalur saat pemain berjalan dan tidak sedang memut
 
 ## Membaca bahaya
 
-Kemiringan punya tiga tahap: stabil, goyah (5 derajat), dan bahaya (10 derajat). Tiap tahap terlihat di tiga tempat sekaligus: penanda di sudut yang rendah, warna di tepi layar pada arah yang sama, dan bunyi kayu. Benturan mengguncang kamera sesuai kerasnya dan menyebut apa yang tertabrak.
+Kemiringan punya tiga tahap: stabil, goyah (5 derajat), dan bahaya (7,5 derajat). Tiap tahap terlihat di tiga tempat sekaligus: penanda di sudut yang rendah, warna di tepi layar pada arah yang sama, dan bunyi kayu. Benturan mengguncang kamera sesuai kerasnya dan menyebut apa yang tertabrak.
 
 ## Mode
 
 | Mode | Isi | Tonggak |
 |---|---|---|
-| Cerita **(ada)** | Dunia berurutan, dua bintang membuka yang berikutnya. Dua dari lima dunia sudah ada | 2 |
+| Cerita **(ada)** | Dunia berurutan, dua bintang membuka yang berikutnya. Kelima dunia sudah ada | 2 |
 | Balap Waktu **(ada)** | Level yang sudah terbuka, tanpa kejadian acak, bayangan waktu terbaik | 2 |
 | Tantangan Harian **(ada)** | Level, rintangan, dan satu sasaran dari tanggal; sama untuk semua orang | 3 |
 | Tantangan | Aturan khusus per hari, misalnya hujan terus atau tanpa kuda-kuda | 5 |
@@ -78,6 +78,9 @@ Di Balap Waktu, barang jatuh menambah 5 detik, nenek jatuh 5 detik, nenek pingsa
 |---|---|---|---|
 | Kampung Halaman | 3:25 | 4:00 | 5:00 |
 | Jalan Berlumpur | 3:00 | 3:35 | 4:35 |
+| Penyeberangan Sungai | 2:52 | 3:25 | 4:20 |
+| Kampung Gunung | 3:15 | 3:50 | 4:55 |
+| Kampung Pesisir | 3:15 | 3:50 | 4:55 |
 
 ## Dunia
 
@@ -85,11 +88,41 @@ Di Balap Waktu, barang jatuh menambah 5 detik, nenek jatuh 5 detik, nenek pingsa
 |---|---|---|---|---|
 | 1 | Kampung Bugis **(ada)** | Belajar memegang dan berjalan serempak | Ayam, gerobak, pagar | Pagi cerah, sawah hijau |
 | 2 | Jalan Berlumpur **(ada)** | Licin; laju dan kuda-kuda menentukan | Kubangan, akar, kerbau yang rebah di jalan | Mendung, tanah merah |
-| 3 | Penyeberangan Sungai | Jembatan sempit; rumah harus diputar agar muat | Jembatan bergoyang, arus, rakit | Kabut pagi, bambu |
-| 4 | Kampung Gunung | Tanjakan dan turunan; beban pindah ke sisi bawah | Batu menggelinding, tangga sawah | Sore keemasan, awan rendah |
-| 5 | Kampung Pesisir | Pasir memperlambat, angin mendorong dinding rumah | Perahu, ombak pasang, angin kencang | Langit luas, layar perahu |
+| 3 | Penyeberangan Sungai **(ada)** | Titian sempit; rumah harus diputar agar muat | Rumpun bambu, titian miring, arus deras, rakit yang bergeser | Kabut pagi, bambu |
+| 4 | Kampung Gunung **(ada)** | Tanjakan menarik mundur, turunan menarik maju | Batu menggelinding, undakan sawah, punggungan berangin, jembatan gantung di atas jurang | Pinus, sawah bertingkat, air terjun |
+| 5 | Kampung Pesisir **(ada)** | Pasir memperlambat, angin mendorong dinding rumah | Kelapa jatuh, ombak berkala, tanjung berangin, perahu di pantai | Terik, laut, pinisi dan bagang |
 
-Kampung Halaman memuat contoh lumpur, jembatan, dan sungai. Dunia 1 akan dipersingkat menjadi tutorial setelah dunia 2 dan 3 ada.
+Kampung Halaman memuat contoh lumpur, jembatan, dan sungai. Dunia 1 akan dipersingkat menjadi tutorial setelah diuji orang sungguhan.
+
+Kampung Gunung dengan tim empat orang adalah tantangan terberat saat ini: bot rata-rata hanya meraih dua bintang.
+
+## Cuaca
+
+Cuaca berganti sepanjang jalan dan selalu diramalkan enam detik sebelumnya di layar. Di mode Cerita pemain juga bisa memilih satu cuaca tetap. Balap Waktu selalu memakai cuaca khas dunianya supaya adil.
+
+| Cuaca | Pengaruh pada permainan |
+|---|---|
+| Cerah | Tidak ada |
+| Mendung | Tenaga pulih lebih cepat |
+| Gerimis | Tanah pelan-pelan licin |
+| Hujan deras | Tanah sangat licin, sungai naik, angin ringan |
+| Badai petir | Seperti hujan deras, ditambah angin dan sambaran petir |
+| Kabut | Jarak pandang pendek; lampu minyak menyala di sepanjang jalan |
+| Angin kencang | Mendorong dinding rumah; kuda-kuda menahannya |
+| Terik | Lebih cepat lelah dan lebih lambat pulih; tanah cepat kering |
+
+**Petir adil.** Tempat sambarannya ditandai lingkaran di tanah sebelum jatuh. Menjauh atau memasang kuda-kuda menyelamatkan pemain. Kelapa jatuh memakai aturan yang sama.
+
+**Kilatan aman.** Paling cepat satu kilatan per 1,2 detik, dan bisa dimatikan di Setelan.
+
+## Rumah roboh
+
+Rumah roboh karena dua sebab, dan keduanya memberi waktu untuk bereaksi:
+
+1. **Terlalu miring.** Melewati batas bahaya memulai hitungan mundur 1,2 sampai 2,8 detik, makin miring makin singkat.
+2. **Terlalu terburu-buru.** Berlari terus membuat rumah mengayun makin besar. Berjalan santai atau kuda-kuda meredakannya.
+
+Peringatan "Hampir roboh!" muncul bersama cincin merah di penunjuk keseimbangan. Bila tetap roboh, tiang patah, puing terlempar, semua pengangkat jatuh, dan rumah kehilangan 20 poin keutuhan. Perjalanan tidak berakhir: tim menahan E bersama untuk membangunnya lagi.
 
 ## Kemajuan
 
