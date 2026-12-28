@@ -1,27 +1,29 @@
 // Langit, cahaya, cuaca, percikan, dan hewan lewat. Daratannya dibangun land.js, satu level pada satu waktu.
 import * as T from 'three';
-import { core, K, Event } from './core.js';
+import { core, K, Event, Weathers } from './core.js';
 import { randomFrom } from './textures.js';
 import { at, yawTurn, mix, clamp, linear, assetInstances, matrix } from './kit.js';
 import { buildLand, makeStock } from './land.js';
+import { buildStorm } from './storm.js';
 
 function buildSky() {
-  const uniforms = { cloud: { value: 0 }, time: { value: 0 }, sun: { value: new T.Vector3(-0.45, 0.62, -0.5).normalize() }, horizon: { value: new T.Color() } };
+  const uniforms = { cloud: { value: 0 }, gloom: { value: 0 }, mist: { value: 0 }, heat: { value: 0 }, flash: { value: 0 }, time: { value: 0 }, sun: { value: new T.Vector3(-0.45, 0.62, -0.5).normalize() }, horizon: { value: new T.Color() } };
   const material = new T.ShaderMaterial({
     uniforms, side: T.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 dir; void main(){ dir = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 dir; uniform float cloud, time; uniform vec3 sun, horizon;
+    fragmentShader: `varying vec3 dir; uniform float cloud, gloom, mist, heat, flash, time; uniform vec3 sun, horizon;
       float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 11.7; a *= .5; } return s; }
       void main(){ vec3 d = normalize(dir); float h = max(d.y, 0.);
-        vec3 zenith = mix(vec3(.09,.30,.72), vec3(.30,.35,.40), cloud);
+        vec3 zenith = mix(mix(vec3(.09,.30,.72), vec3(.34,.50,.70), heat), mix(vec3(.30,.35,.40), vec3(.075,.095,.125), gloom), cloud);
         vec3 c = mix(horizon, zenith, pow(smoothstep(0., .75, h), .62));
-        float s = max(dot(d, sun), 0.); c += vec3(1.,.72,.38) * (pow(s, 8.) * .22 + pow(s, 700.) * 9.) * (1. - cloud * .92);
+        float s = max(dot(d, sun), 0.); c += vec3(1.,.72,.38) * (pow(s, 8.) * (.22 + .5 * heat) + pow(s, mix(700., 260., heat)) * 9.) * (1. - cloud * .92) * (1. - mist);
         vec2 q = d.xz / (h + .16) * 1.15 + time * .006;
         float n = fbm(q) * .72 + fbm(q * 2.7 + 4.) * .28, cover = smoothstep(mix(.52, .22, cloud), mix(.76, .58, cloud), n) * smoothstep(.015, .16, h);
-        vec3 puff = mix(vec3(1.02,.98,.92), vec3(.44,.47,.50), cloud) * (.86 + .3 * fbm(q * 2.2 - .15));
-        c = mix(c, puff, cover * .9); gl_FragColor = vec4(c, 1.);
+        vec3 puff = mix(vec3(1.02,.98,.92), mix(vec3(.44,.47,.50), vec3(.17,.19,.225), gloom), cloud) * (.86 + .3 * fbm(q * 2.2 - .15));
+        c = mix(c, puff, cover * .9 * (1. - .75 * heat * (1. - cloud))); c = mix(c, horizon, mist * (1. - .35 * h));
+        c += flash * vec3(.62,.70,1.) * (.35 + .9 * n); gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -91,8 +93,8 @@ export function buildWorld(scene, renderer, textures, materials) {
   const hay = new T.Mesh(stock.crown, stock.plain(0xd0ab4a, 0.98, textures.thatch)); hay.position.y = 1.02; hay.scale.set(0.78, 0.62, 0.5); hay.castShadow = true; cart.add(hay);
   cart.visible = false; scene.add(cart);
 
-  // Hujan sebagai garis tipis di sekitar kamera.
-  const DROPS = 1100, drops = new Float32Array(DROPS * 6), falling = Array.from({ length: DROPS }, () => [random() * 26 - 13, random() * 16 - 7, random() * 26 - 13]);
+  // Hujan sebagai garis tipis di sekitar kamera, miring mengikuti angin.
+  const DROPS = 1500, drops = new Float32Array(DROPS * 6), falling = Array.from({ length: DROPS }, () => [random() * 26 - 13, random() * 16 - 7, random() * 26 - 13]);
   const rain = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0xcfdde4, transparent: true, opacity: 0.42, fog: false }));
   rain.geometry.setAttribute('position', new T.BufferAttribute(drops, 3).setUsage(T.DynamicDrawUsage)); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
 
@@ -110,12 +112,18 @@ export function buildWorld(scene, renderer, textures, materials) {
   const flocks = ['SM_Ayam', 'SM_Bebek'].map((name) => { const group = assetInstances(name, materials, Array.from({ length: 7 }, () => matrix(new T.Vector3(), undefined, 0))); group.children.forEach((m) => { m.frustumCulled = false; }); group.visible = false; scene.add(group); return group; });
   let animals = [], animalsOut = false;
 
-  const state = { cloud: 0, rain: 0, wet: 0 }, clear = new T.Color(0xc4e2ee), dull = new T.Color(0x98a3a8), horizon = new T.Color(), shadowSpot = new T.Vector3(), m4 = new T.Matrix4(), v4 = new T.Vector3(), one = new T.Vector3(1, 1, 1), still = new T.Quaternion(), warm = linear(1, 0.86, 0.66), cool = linear(0.8, 0.88, 0.96);
+  const state = { cloud: 0, rain: 0, wet: 0, fog: 0, gloom: 0, heat: 0, gale: 0, stormy: false }, looks = Weathers.map((_, i) => { const w = core.weather(i); return { cloud: w.cloud, rain: w.rain, fog: w.fog, gloom: w.lightning ? 1 : w.rain > 0.9 ? 0.45 : 0, heat: w.drain > 1.2 ? 1 : 0, lightning: w.lightning }; });
+  const clear = new T.Color(0xc4e2ee), dull = new T.Color(0x98a3a8), black = new T.Color(0x46525b), milky = new T.Color(0xc6d1d1), dusty = new T.Color(0xf1dcae), glare = linear(1, 0.8, 0.52), noon = linear(1, 0.93, 0.8), horizon = new T.Color(), shadowSpot = new T.Vector3(), m4 = new T.Matrix4(), v4 = new T.Vector3(), one = new T.Vector3(1, 1, 1), still = new T.Quaternion(), warm = linear(1, 0.86, 0.66), cool = linear(0.8, 0.88, 0.96);
 
-  let land = null, shownLevel = -1, density = 1;
+  const storm = buildStorm(scene, textures, (...args) => api.burst(...args));
+  let land = null, shownLevel = -1, density = 1, fresh = true, bright = 0;
 
   const api = {
     state, sun,
+    flashes: true, colorSafe: false, calm: false, // pilihan pemain
+    onThunder: () => {},
+    // Petir menyambar tempat yang sudah ditandai.
+    strike(x, y, z, now) { storm.strike(x, y, z, now); },
     // Bangun daratan level yang sedang dipakai simulasi (core.start atau core.showLevel harus sudah dipanggil).
     show(level) {
       if (level === shownLevel) return false;
@@ -128,38 +136,41 @@ export function buildWorld(scene, renderer, textures, materials) {
       for (let i = 0; i < count && p.live.length < 60; i++) p.live.push({ x, y: z, z: y, vx: (Math.random() * 2 - 1) * speed, vy: (0.5 + Math.random()) * speed, vz: (Math.random() * 2 - 1) * speed, life: 0.4 + Math.random() * 0.4, size: size * (0.6 + Math.random() * 0.7) });
     },
     setDensity(value) { density = value; land?.setDensity(value); },
-    reset() { animals = []; animalsOut = false; state.cloud = land?.clouded ?? 0; state.rain = 0; for (const f of flocks) f.visible = false; },
+    reset() { animals = []; animalsOut = false; fresh = true; for (const f of flocks) f.visible = false; storm.reset(); },
     // S = larik keadaan simulasi.
     update(S, time, dt, camera, focus) {
-      const sky_ = S[K.Sky], wantCloud = [0, 0.55, 0.75, 1][sky_], wantRain = [0, 0, 0.45, 1][sky_], ease = (a, b, k) => a + (b - a) * Math.min(1, dt * k);
-      state.cloud = ease(state.cloud, wantCloud, 0.6); state.rain = ease(state.rain, wantRain, 0.8); state.wet = S[K.Wetness];
-      const c = state.cloud;
-      sun.intensity = mix(3.5, 0.8, c); sun.color.copy(warm).lerp(cool, c);
-      hemisphere.intensity = mix(0.55, 0.85, c); scene.environmentIntensity = mix(0.5, 0.45, c);
-      horizon.copy(clear).lerp(dull, c); scene.fog.color.copy(horizon); scene.fog.density = mix(0.0042, 0.0115, c);
-      sky.uniforms.horizon.value.copy(horizon); sky.uniforms.cloud.value = c; sky.uniforms.time.value = time;
+      const aim = looks[S[K.Sky]], ease = (a, b, k) => (fresh ? b : a + (b - a) * Math.min(1, dt * k));
+      for (const name of ['cloud', 'fog', 'gloom', 'heat']) state[name] = ease(state[name], aim[name], 0.6);
+      state.rain = ease(state.rain, aim.rain, 0.8); state.wet = S[K.Wetness]; state.stormy = aim.lightning; state.gale = ease(state.gale, clamp(Math.abs(S[K.Wind]) / 460, 0, 1), 3); fresh = false;
+      const { cloud: c, fog, gloom, heat } = state; bright = api.flashes ? storm.flash * (api.calm ? 0.35 : 1) : 0;
+      sun.intensity = mix(3.5, 0.8, c) * (1 - 0.5 * gloom) + 0.9 * heat + 2.4 * bright; sun.color.copy(warm).lerp(glare, heat * 0.7).lerp(cool, c);
+      hemisphere.intensity = mix(0.55, 0.85, c) * (1 - 0.3 * gloom) + 0.15 * heat + 3.2 * bright; hemisphere.color.set(0xcfe2ff).lerp(noon, heat); scene.environmentIntensity = mix(0.5, 0.45, c) * (1 - 0.35 * gloom);
+      horizon.copy(clear).lerp(dull, c).lerp(black, gloom * 0.72).lerp(milky, fog * (1 - gloom) * 0.85).lerp(dusty, heat * 0.6); scene.fog.color.copy(horizon); scene.fog.density = mix(0.0042, 0.0115, c) + 0.026 * fog + 0.002 * gloom;
+      sky.uniforms.horizon.value.copy(horizon); sky.uniforms.cloud.value = c; sky.uniforms.gloom.value = gloom; sky.uniforms.mist.value = clamp(fog * 1.1 - 0.12, 0, 0.96); sky.uniforms.heat.value = heat; sky.uniforms.flash.value = bright; sky.uniforms.time.value = time;
       sky.mesh.position.copy(camera.position); mountains.group.position.set(camera.position.x, 0, camera.position.z);
-      for (const { material, haze } of mountains.materials) material.color.setRGB(0.12, 0.24, 0.3).lerp(horizon, clamp(haze + c * 0.25, 0, 0.96));
+      for (const { material, haze } of mountains.materials) material.color.setRGB(0.12, 0.24, 0.3).lerp(horizon, clamp(haze + c * 0.25 + fog * 0.7, 0, 1));
       land.groundMaterial.color.setScalar(mix(1, 0.62, state.wet)); land.groundMaterial.roughness = mix(0.96, 0.42, state.wet);
       const gusty = S[K.Event] === Event.Gust && S[K.Started] > 0;
-      wind.value += dt * (gusty ? 2.6 : 1); gust.value = ease(gust.value, 0.1 + 0.12 * c + (gusty ? 0.3 : 0), 2);
-      land.update(S, time, dt, camera, focus, gusty);
+      const gale = Math.max(state.gale, gusty ? 0.75 : 0), force = Math.max(gale, 0) * (gusty && Math.abs(S[K.Wind]) < 100 ? -S[K.Side] : Math.sign(S[K.Wind]) || 1);
+      wind.value += dt * (1 + 2.1 * gale); gust.value = ease(gust.value, 0.1 + 0.12 * c + 0.36 * gale, 2);
+      land.update(S, time, dt, camera, focus, gale, clamp(fog * 0.95 + gloom * 0.8 + (c - 0.6) * 0.6, 0, 1));
+      storm.update(S, time, dt, camera, focus, { rain: state.rain, force, stormy: state.stormy, colorSafe: api.colorSafe, calm: api.calm, onFar: (far, x, y) => api.onThunder(far, x, y) });
 
       // Bayangan mengikuti rumah, dibulatkan ke kisi supaya tepinya tidak berkedip.
       shadowSpot.set(Math.round(focus.x * 2) / 2, 0, Math.round(focus.z * 2) / 2);
       sun.target.position.copy(shadowSpot); sun.position.copy(shadowSpot).addScaledVector(sky.uniforms.sun.value, 48);
 
-      cart.visible = S[K.CartX] > 0;
+      cart.visible = S[K.CartX] > 0 && S[K.Event] !== Event.Boulder;
       if (cart.visible) { const x = S[K.CartX], y = core.path(x) + S[K.CartSide] * 2.6; cart.position.copy(at(x, y, core.height(x, y))); cart.quaternion.copy(yawTurn(1.2)); }
 
       const active = Math.round(DROPS * state.rain);
       rain.visible = active > 4;
       if (rain.visible) {
         for (let i = 0; i < active; i++) {
-          const d = falling[i]; d[0] += 1.6 * dt; d[1] -= 17 * dt; d[2] += 0.8 * dt;
-          if (d[1] < -7) { d[0] = Math.random() * 26 - 13; d[1] = 9; d[2] = Math.random() * 26 - 13; }
+          const d = falling[i], slant = force * 10; d[0] += 1.6 * dt; d[1] -= 17 * dt; d[2] += (0.8 + slant) * dt;
+          if (d[1] < -7 || Math.abs(d[2]) > 16) { d[0] = Math.random() * 26 - 13; d[1] = d[1] < -7 ? 9 : Math.random() * 16 - 7; d[2] = Math.random() * 26 - 13; }
           const x = camera.position.x + d[0], y = camera.position.y + d[1], z = camera.position.z + d[2];
-          drops.set([x, y, z, x - 0.05, y + 0.55, z - 0.025], i * 6);
+          const long = 0.45 + 0.25 * state.rain; drops.set([x, y, z, x - 0.09 * long, y + long, z - (0.05 + slant / 17) * long], i * 6);
         }
         rain.geometry.setDrawRange(0, active * 2); rain.geometry.attributes.position.needsUpdate = true;
       }

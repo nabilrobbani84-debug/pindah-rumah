@@ -16,8 +16,11 @@ constexpr int kVillagers = 8, kBodies = kMaxPlayers + 1 + kVillagers;
 // Letak penonton per level: X, dan jarak ke samping jalur.
 constexpr double kVillagerSpots[kLevelCount][kVillagers][2] = {
     {{16.0, 4.6}, {40.0, -4.4}, {90.0, 4.4}, {129.0, -4.5}, {158.0, 4.8}, {176.0, -5.0}, {193.0, 4.8}, {207.0, 6.5}},
-    {{12.0, 4.8}, {33.0, -5.4}, {54.0, 6.2}, {75.0, 5.2}, {92.0, -5.4}, {122.5, 5.2}, {166.0, -5.0}, {176.0, 6.2}}};
-constexpr int kGripsAt = 50, kItemsAt = 110, kPlayersAt = 190, kBodiesAt = 250, kBodySize = 56, kStateSize = kBodiesAt + kBodies * kBodySize;
+    {{12.0, 4.8}, {33.0, -5.4}, {54.0, 6.2}, {75.0, 5.2}, {92.0, -5.4}, {122.5, 5.2}, {166.0, -5.0}, {176.0, 6.2}},
+    {{12.0, 4.8}, {26.0, -5.2}, {44.0, 5.2}, {57.0, -5.0}, {58.5, 5.2}, {163.0, -5.0}, {168.0, 5.4}, {177.0, -6.2}},
+    {{12.0, 4.8}, {30.0, -5.0}, {56.5, 5.0}, {87.0, -5.0}, {113.0, 5.2}, {145.0, -5.2}, {162.0, 5.4}, {199.0, 6.2}},
+    {{12.0, 4.8}, {32.0, -5.4}, {50.0, -5.4}, {53.0, 5.6}, {89.0, -5.2}, {121.0, 5.4}, {138.0, -5.6}, {173.0, 6.2}}};
+constexpr int kGripsAt = 80, kItemsAt = 140, kPlayersAt = 220, kBodiesAt = 280, kBodySize = 56, kStateSize = kBodiesAt + kBodies * kBodySize;
 constexpr int kCueSize = 7, kMaxCues = 64;
 
 struct Figure
@@ -85,7 +88,7 @@ TripReport Trip;
 Reward Gained;
 Figure Dolls[2]; // peraga: 0 untuk gambar kecil, 1 yang berdiri di depan rumah saat lemari dibuka
 double DollData[kBodySize];
-static_assert(sizeof(Progress) == 10 * sizeof(int) && sizeof(TripReport) == 19 * sizeof(int) && sizeof(Reward) == 8 * sizeof(int));
+static_assert(sizeof(Progress) == 10 * sizeof(int) && sizeof(TripReport) == 20 * sizeof(int) && sizeof(Reward) == 8 * sizeof(int));
 
 void Put(double*& Out, const Vec3& V) { *Out++ = V.X; *Out++ = V.Y; *Out++ = V.Z; }
 
@@ -346,7 +349,8 @@ void WriteFigure(const Figure& F, bool bVisible, double* Out)
 
 LevelId ToLevel(int Level) { return static_cast<LevelId>(Level >= 0 && Level < kLevelCount ? Level : 0); }
 
-void NewGame(double Seed, int Level, int Mode, double Difficulty, double Skill, double Delay)
+// Sky: cuaca pilihan pemain, atau -1 supaya berganti sepanjang jalan.
+void NewGame(double Seed, int Level, int Mode, int Sky, double Difficulty, double Skill, double Delay)
 {
     delete G;
     MatchConfig C;
@@ -354,6 +358,7 @@ void NewGame(double Seed, int Level, int Mode, double Difficulty, double Skill, 
     C.Mode = Mode == 1 ? MatchMode::TimeAttack : MatchMode::Story;
     C.Seed = static_cast<std::uint64_t>(Seed);
     C.Difficulty = Clamp(Difficulty, 0.0, 1.0);
+    C.Sky = Sky >= 0 && Sky < kWeatherCount ? Sky : -1;
     G = new Game(C, Delay);
     G->ViewLevel = Dry = LevelMap(C.Level);
     for (int I = 0; I < kMaxPlayers; ++I) { G->Bots.emplace_back(I, Skill, C.Seed); }
@@ -384,9 +389,9 @@ void __wasm_call_ctors();
 void PR_EXPORT(pr_boot)() { __wasm_call_ctors(); }
 
 // Tanpa manusia, semua peran dijalankan bot (dipakai latar menu dan uji).
-void PR_EXPORT(pr_start)(double Seed, int Level, int Mode, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
+void PR_EXPORT(pr_start)(double Seed, int Level, int Mode, int Sky, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
 {
-    NewGame(Seed, Level, Mode, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Sky, Difficulty, Skill, 0.035);
     Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
     const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
     for (int I = 0; I < Team; ++I)
@@ -454,9 +459,9 @@ int PR_EXPORT(pr_party_slot)(int Slot, int Field)
 const char* PR_EXPORT(pr_party_name)(int Slot) { return ValidSlot(Slot) ? Party.GetSlots()[static_cast<size_t>(Slot)].Name.c_str() : ""; }
 
 // Mulai pertandingan dari isi lobi. Bot mengisi sampai Team orang; urutannya sama dengan APRGameMode::StartMatch.
-void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Mode, int Team, double Difficulty, double Skill, int Self)
+void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Mode, int Sky, int Team, double Difficulty, double Skill, int Self)
 {
-    NewGame(Seed, Level, Mode, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Sky, Difficulty, Skill, 0.035);
     const auto& Members = Party.GetSlots();
     bool bGuard = false;
     int Count = 0;
@@ -507,7 +512,7 @@ int PR_EXPORT(pr_snapshot_len)() { return static_cast<int>(Packet.size()); }
 // ---- Main bersama, sisi tamu
 void PR_EXPORT(pr_guest)(int Slot, int Level)
 {
-    NewGame(1.0, Level, 0, 0.5, 0.8, 0.15);
+    NewGame(1.0, Level, 0, -1, 0.5, 0.8, 0.15);
     G->bGuest = true;
     G->Human = ValidSlot(Slot) ? Slot : 0;
 }
@@ -566,6 +571,7 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
     Snapshot& V = G->View;
     G->ViewLevel.SetWetness(V.Wetness);
     G->ViewLevel.SetBridgeRoll(V.BridgeRoll);
+    G->ViewLevel.SetClock(V.Clock);
     for (int I = 0; I < G->ViewLevel.NumHerd(); ++I) { G->ViewLevel.SetHerdAway(I, V.Herd[I]); }
     const CarryTuning T;
     if (G->bGuest) { ShowOwn(V, Dt); }
@@ -593,7 +599,10 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
         V.Rot.W, V.Rot.X, V.Rot.Y, V.Rot.Z, V.Vel.X, V.Vel.Y, V.Vel.Z,
         Me ? static_cast<double>(Me->Mode) : -1.0, static_cast<double>(NearGrip), static_cast<double>(MyGrip),
         MyGrip >= 0 ? V.Grips[MyGrip].Stamina : 1.0, MyGrip >= 0 ? V.Grips[MyGrip].Slip : 0.0, MyGrip >= 0 ? V.Grips[MyGrip].Load : 0.0,
-        LocalUp.X, LocalUp.Y, static_cast<double>(G->Human), V.Herd[0], V.Herd[1], V.Herd[2]};
+        LocalUp.X, LocalUp.Y, static_cast<double>(G->Human), V.Herd[0], V.Herd[1], V.Herd[2],
+        static_cast<double>(V.Forecast), V.Wind, G->ViewLevel.Wash(), V.Topple, V.Sway,
+        V.Phase == MatchPhase::Broken ? 1.0 - SmoothStep(0.0, 1.0, V.Repair) : 0.0,
+        V.Falling.IsActive() ? static_cast<double>(V.Falling.Kind) : -1.0, V.Falling.Pos.X, V.Falling.Pos.Y, V.Falling.Pos.Z, V.Falling.Left};
     static_assert(kMaxHerd == 3);
     static_assert(sizeof(Head) / sizeof(double) <= kGripsAt);
     std::copy(std::begin(Head), std::end(Head), S);
@@ -695,9 +704,9 @@ int PR_EXPORT(pr_daily)(int Day, int Field)
 double* PR_EXPORT(pr_sample)(double X, double Y, int bBase)
 {
     const LevelMap& L = bBase || !G ? Dry : G->ViewLevel;
-    if (bBase && L.SectionAt(X) == Section::Bridge)
+    if (bBase && L.DeckHalf(X) > 0.0 && L.SectionAt(X) != Section::Ridge) // punggungan adalah tanah, bukan papan
     {
-        const double Mid = L.PathY(X), Edge = LevelMap::kBridgeHalfWidth + 0.02;
+        const double Mid = L.DeckMid(X), Edge = L.DeckHalf(X) + 0.02;
         if (std::fabs(Y - Mid) < Edge) { Y = Mid + (Y >= Mid ? Edge : -Edge); }
     }
     const TerrainSample T = L.Sample(X, Y);
@@ -718,14 +727,27 @@ double* PR_EXPORT(pr_stages)()
     for (int I = 0; I < Dry.NumStages(); ++I) { Out[3 + I * 2] = Dry.StageFrom(I); Out[4 + I * 2] = static_cast<double>(Dry.StageKind(I)); }
     return Out;
 }
-// Hiasan medan untuk digambar. Jenis 0 kubangan (X, jarak, setengah panjang, setengah lebar), 1 akar (X), 2 kerbau (X, jarak, jarak setelah menyingkir).
-int PR_EXPORT(pr_feature_count)(int Kind) { const LevelDef& D = Dry.Def(); return static_cast<int>(Kind == 0 ? D.Puddles.size() : Kind == 1 ? D.Roots.size() : D.Herd.size()); }
+// Titian di X: tengahnya, yang ikut bergeser bersama rakit, dan setengah lebarnya (0 di jalan biasa).
+double PR_EXPORT(pr_deck)(double X, int bHalf) { const LevelMap& L = G ? G->ViewLevel : Dry; return bHalf ? Dry.DeckHalf(X) : L.DeckMid(X); }
+double PR_EXPORT(pr_elevation)(double X) { return Dry.Elevation(X); }
+// Ukuran level: 0 dalamnya air atau jurang di samping titian, 1 panjang satu ruas rakit.
+double PR_EXPORT(pr_measure)(int Index) { return Index == 0 ? Dry.Def().Chasm : LevelMap::kPontoon; }
+// Sifat satu jenis cuaca: 0 awan, 1 hujan, 2 kabut, 3 angin, 4 pengali lelah, 5 petir.
+double PR_EXPORT(pr_weather)(int Index, int Field)
+{
+    const WeatherDef& W = GetWeatherDef(static_cast<Weather>(Index));
+    const double Values[] = {W.Cloud, W.Rain, W.Fog, W.Wind, W.Drain, static_cast<double>(W.bLightning)};
+    return Index >= 0 && Index < kWeatherCount && Field >= 0 && Field < 6 ? Values[Field] : 0.0;
+}
+// Hiasan medan untuk digambar. Jenis 0 kubangan (X, jarak, setengah panjang, setengah lebar), 1 akar (X), 2 kerbau (X, jarak, jarak setelah menyingkir), 3 undakan (X).
+int PR_EXPORT(pr_feature_count)(int Kind) { const LevelDef& D = Dry.Def(); return static_cast<int>(Kind == 0 ? D.Puddles.size() : Kind == 1 ? D.Roots.size() : Kind == 2 ? D.Herd.size() : D.Steps.size()); }
 double* PR_EXPORT(pr_feature)(int Kind, int Index)
 {
     const LevelDef& D = Dry.Def();
     const size_t I = static_cast<size_t>(Index);
     if (Kind == 0) { const Puddle& P = D.Puddles[I]; SampleData[0] = P.X; SampleData[1] = P.Offset; SampleData[2] = P.HalfX; SampleData[3] = P.HalfY; }
     else if (Kind == 1) { SampleData[0] = D.Roots[I]; }
+    else if (Kind == 3) { SampleData[0] = D.Steps[I]; }
     else { const Beast& B = D.Herd[I]; SampleData[0] = B.X; SampleData[1] = B.Offset; SampleData[2] = B.Aside; }
     return SampleData;
 }

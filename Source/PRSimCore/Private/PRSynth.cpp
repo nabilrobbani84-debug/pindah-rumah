@@ -40,7 +40,7 @@ std::vector<float> RenderSound(SoundId Id, double Intensity, std::uint64_t Seed)
     Random R(Seed * 7919 + static_cast<std::uint64_t>(Id));
     const double I = Clamp(Intensity, 0.0, 1.0);
     const double Vary = R.Range(0.93, 1.07);
-    static constexpr double kSeconds[] = {0.16, 0.24, 0.18, 0.32, 0.7, 0.35, 0.8, 0.55, 0.6, 0.9, 0.5, 0.35, 0.45, 0.5, 0.8, 0.7, 0.05, 2.4, 1.3};
+    static constexpr double kSeconds[] = {0.16, 0.24, 0.18, 0.32, 0.7, 0.35, 0.8, 0.55, 0.6, 0.9, 0.5, 0.35, 0.45, 0.5, 0.8, 0.7, 0.05, 2.4, 1.3, 3.4, 2.6, 0.9, 3.0};
     static_assert(sizeof(kSeconds) / sizeof(kSeconds[0]) == static_cast<size_t>(SoundId::Count), "Durasi tiap suara harus lengkap");
     const double Dur = kSeconds[static_cast<int>(Id) % static_cast<int>(SoundId::Count)];
     std::vector<float> Out(static_cast<size_t>(Dur * kSampleRate));
@@ -79,6 +79,28 @@ std::vector<float> RenderSound(SoundId Id, double Intensity, std::uint64_t Seed)
         case SoundId::GrandmaPraise: S = V.Step((U < 0.5 ? 285 : 240) * Vary * (1 + 0.03 * Sine(6, T)), 560, 1700) * std::fabs(std::sin(2 * kPi * U)) * 1.3; break;
         case SoundId::Warning: S = (Sine(784, T) + 0.4 * Sine(1568, T)) * std::exp(-9 * std::fmod(T, 0.23)) * 0.6; break;
         case SoundId::Buffalo: S = (V.Step((92 + 34 * std::sin(kPi * std::min(1.0, U * 1.3))) * Vary, 320 + 260 * std::sin(kPi * U), 880) * 1.9 + L1.Step(Noise, 260) * 0.4) * std::pow(std::sin(kPi * U), 0.6); break;
+        case SoundId::Thunder:
+        {
+            // Retak tajam, lalu gemuruh rendah yang bergulung dan menjauh.
+            const double Crack = std::exp(-18 * T) + 0.7 * std::exp(-26 * std::fabs(T - 0.11 * Vary)) + 0.45 * std::exp(-20 * std::fabs(T - 0.27 * Vary));
+            const double Roll = SmoothStep(0.04, 0.3, T) * std::exp(-1.15 * T) * (0.62 + 0.38 * std::sin(2.0 * kPi * (2.3 * T + 0.7 * std::sin(1.9 * T * Vary))));
+            S = (Noise - L2.Step(Noise, 1300)) * Crack * 1.1 * I + L1.Step(Noise, 95 + 240 * std::exp(-1.6 * T)) * Roll * 9.0;
+            break;
+        }
+        case SoundId::Collapse:
+        {
+            // Kayu mengerang, tiang patah satu per satu, lalu badan rumah jatuh.
+            Stick += kDt * (26 + 80 * U) * Vary;
+            if (Stick > 1.0) { Stick -= R.Range(0.7, 1.3); L2.Y += 1.0; }
+            L2.Y *= std::exp(-300 * kDt);
+            S = L2.Y * (Sine(310 * Vary, T) + 0.6 * Sine(690 * Vary, T)) * (1.0 - SmoothStep(0.5, 0.8, T)) * 1.2;
+            for (int K = 0; K < 6; ++K) { const double T0 = T - (0.16 + 0.12 * K) * Vary; if (T0 > 0) { S += Ring((210 + 47 * K) * Vary, 24, T0) * 0.8 + Noise * 0.7 * std::exp(-70 * T0); } }
+            { const double T0 = T - 0.72; if (T0 > 0) { S += 1.6 * Ring(46 * Vary, 5, T0) + 0.8 * Ring(97 * Vary, 8, T0) + L1.Step(Noise, 700) * std::exp(-4.5 * T0) * 2.0; } }
+            for (int K = 0; K < 4; ++K) { const double T0 = T - 1.1 - 0.17 * K * Vary; if (T0 > 0) { S += Ring((520 + 130 * K) * Vary, 20, T0) * 0.35; } }
+            break;
+        }
+        case SoundId::Rumble: S = L1.Step(Noise, 170) * std::sin(kPi * U) * (0.6 + 0.4 * std::sin(2.0 * kPi * 7.0 * Vary * T)) * 6.0 + Ring(62 * Vary, 6, std::fmod(T, 0.21)) * 0.35 * std::sin(kPi * U); break;
+        case SoundId::Wave: S = (Noise - L1.Step(Noise, 420 + 900 * std::sin(kPi * U))) * std::pow(std::sin(kPi * std::pow(U, 0.6)), 1.6) * 0.75 + L2.Step(Noise, 210) * std::sin(kPi * U) * 1.8; break;
         case SoundId::Click: S = Ring(1400, 90, T) * 0.7; break;
         default:
         {

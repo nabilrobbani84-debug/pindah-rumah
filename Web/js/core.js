@@ -5,31 +5,38 @@ export const STEP = 1 / 60;
 export const Mode = { Free: 0, Carrying: 1, Inside: 2, Down: 3 };
 export const Phase = { Preparing: 0, Carrying: 1, Broken: 2, Finished: 3 };
 export const Balance = ['Balance.Resting', 'Balance.Stable', 'Balance.Unsteady', 'Balance.Critical'];
-export const Sections = ['Start', 'RiceField', 'Mud', 'Bridge', 'River', 'Village', 'Goal', 'Wallow', 'Slope', 'Roots', 'Pasture'];
-export const Levels = ['Kampung', 'Lumpur']; // urutan mode Cerita
+export const Sections = ['Start', 'RiceField', 'Mud', 'Bridge', 'River', 'Village', 'Goal', 'Wallow', 'Slope', 'Roots', 'Pasture',
+  'Grove', 'Narrow', 'Raft', 'Climb', 'Terrace', 'Ridge', 'Descent', 'Beach', 'Tide', 'Cape', 'Dunes'];
+export const Levels = ['Kampung', 'Lumpur', 'Sungai', 'Gunung', 'Pesisir']; // urutan mode Cerita
 // Kunci teks nama dan penjelasan tiap mode, dan nama medali menurut urutan MatchMode dan Medal di PRScore.h.
 export const Modes = [['Mode.Story', 'Mode.StoryNote'], ['Mode.Race', 'Mode.RaceNote'], ['Mode.Daily', 'Mode.DailyNote']]; // harian memakai aturan Cerita
 export const Medals = ['', 'Medal.Bronze', 'Medal.Silver', 'Medal.Gold'];
 export const Cue = { PhaseChanged: 0, SectionReached: 1, EventWarning: 2, EventStarted: 3, EventEnded: 4, HouseImpact: 5, PlayerSlipped: 6, PlayerSwept: 7,
-  CalloutStarted: 8, CalloutSuccess: 9, CalloutFailed: 10, CheckpointReset: 11, SnagReleased: 12, Interior: 13, PostCaught: 14, BuffaloUp: 15 };
+  CalloutStarted: 8, CalloutSuccess: 9, CalloutFailed: 10, CheckpointReset: 11, SnagReleased: 12, Interior: 13, PostCaught: 14, BuffaloUp: 15, HouseCollapsed: 16,
+  WeatherComing: 17, WeatherTurned: 18, HazardAimed: 19, HazardLanded: 20, BoulderHit: 21, PlayerStruck: 22 };
 export const Inside = { ItemBump: 0, ItemFell: 1, ItemRecovered: 2, FireStarted: 3, FireOut: 4, GrandmaMood: 5, GrandmaFell: 6, GrandmaRescued: 7, GrandmaFainted: 8, GrandmaPraise: 9, GuardStunned: 10 };
-export const Event = { None: 0, Chicken: 1, Ducks: 2, SuddenRain: 3, BridgeSway: 4, PostSnag: 5, RoadBlock: 6, Gust: 7 };
+export const Event = { None: 0, Chicken: 1, Ducks: 2, Boulder: 3, BridgeSway: 4, PostSnag: 5, RoadBlock: 6, Gust: 7, Coconut: 8 };
+// Kunci teks nama dan pengaruh tiap cuaca, menurut urutan di PRWeather.h.
+export const Weathers = [['Weather.Clear', 'Weather.ClearNote'], ['Weather.Cloudy', 'Weather.CloudyNote'], ['Weather.LightRain', 'Weather.LightRainNote'], ['Weather.HeavyRain', 'Weather.HeavyRainNote'],
+  ['Weather.Storm', 'Weather.StormNote'], ['Weather.Fog', 'Weather.FogNote'], ['Weather.Wind', 'Weather.WindNote'], ['Weather.Hot', 'Weather.HotNote']];
+export const Falling = { Lightning: 0, Coconut: 1 }, Struck = ['Notice.StruckLightning', 'Notice.StruckCoconut', 'Notice.StruckBoulder'];
 export const Items = ['Cabinet', 'Stove', 'Table', 'ChairA', 'ChairB', 'Utensils', 'Jar', 'Photo'];
 export const Sound = { StepDirt: 0, StepMud: 1, StepWood: 2, StepWater: 3, WoodCreak: 4, BambooRub: 5, HouseImpact: 6, FurnitureThud: 7, Clatter: 8, Splash: 9,
-  Chicken: 10, Duck: 11, Shout: 12, GrandmaGasp: 13, GrandmaPraise: 14, Warning: 15, Click: 16, Fanfare: 17, Buffalo: 18 };
+  Chicken: 10, Duck: 11, Shout: 12, GrandmaGasp: 13, GrandmaPraise: 14, Warning: 15, Click: 16, Fanfare: 17, Buffalo: 18, Thunder: 19, Collapse: 20, Rumble: 21, Wave: 22 };
 // Kemajuan: urutannya mengikuti PRProgress.h.
 export const CHARACTERS = 12, WearKinds = ['Sarong', 'Hat', 'Roof'], WEAR_PER_KIND = 6;
 export const WearNames = [['Wear.Sarong', 'Wear.Own', 'Wear.Sarong1', 'Wear.Sarong2', 'Wear.Sarong3', 'Wear.Sarong4', 'Wear.Sarong5'], ['Wear.Hat', 'Wear.Own', 'Wear.Hat1', 'Wear.Hat2', 'Wear.Hat3', 'Wear.Hat4', 'Wear.Hat5'], ['Wear.Roof', 'Wear.Own', 'Wear.Roof1', 'Wear.Roof2', 'Wear.Roof3', 'Wear.Roof4', 'Wear.Roof5']]; // nama jenis, lalu isinya
 export const Goals = ['Goal.Stars', 'Goal.Grandma', 'Goal.Items', 'Goal.Callouts', 'Goal.Fast', 'Goal.Intact'];
-export const Badges = [['Badge.FirstTrip', 'Badge.FirstTripNote'], ['Badge.GrandmaSafe', 'Badge.GrandmaSafeNote'], ['Badge.NothingFell', 'Badge.NothingFellNote'], ['Badge.Spotless', 'Badge.SpotlessNote'], ['Badge.Phoenix', 'Badge.PhoenixNote'], ['Badge.OneVoice', 'Badge.OneVoiceNote'], ['Badge.MudGym', 'Badge.MudGymNote'], ['Badge.RiverBath', 'Badge.RiverBathNote'], ['Badge.FiveStars', 'Badge.FiveStarsNote'], ['Badge.GoldMedal', 'Badge.GoldMedalNote'], ['Badge.GuardPerfect', 'Badge.GuardPerfectNote'], ['Badge.Together', 'Badge.TogetherNote'], ['Badge.Buffalo', 'Badge.BuffaloNote'], ['Badge.SevenDays', 'Badge.SevenDaysNote'], ['Badge.AllLevels', 'Badge.AllLevelsNote'], ['Badge.WellDressed', 'Badge.WellDressedNote']];
+export const Badges = [['Badge.FirstTrip', 'Badge.FirstTripNote'], ['Badge.GrandmaSafe', 'Badge.GrandmaSafeNote'], ['Badge.NothingFell', 'Badge.NothingFellNote'], ['Badge.Spotless', 'Badge.SpotlessNote'], ['Badge.Phoenix', 'Badge.PhoenixNote'], ['Badge.OneVoice', 'Badge.OneVoiceNote'], ['Badge.MudGym', 'Badge.MudGymNote'], ['Badge.RiverBath', 'Badge.RiverBathNote'], ['Badge.FiveStars', 'Badge.FiveStarsNote'], ['Badge.GoldMedal', 'Badge.GoldMedalNote'], ['Badge.GuardPerfect', 'Badge.GuardPerfectNote'], ['Badge.Together', 'Badge.TogetherNote'], ['Badge.Buffalo', 'Badge.BuffaloNote'], ['Badge.SevenDays', 'Badge.SevenDaysNote'], ['Badge.AllLevels', 'Badge.AllLevelsNote'], ['Badge.WellDressed', 'Badge.WellDressedNote'], ['Badge.StormRider', 'Badge.StormRiderNote'], ['Badge.SteadyHands', 'Badge.SteadyHandsNote']];
 const PROGRESS = ['xp', 'coins', 'trips', 'badges', 'owned', 'levels', 'dailies', 'lastDaily', 'lastGoal', 'dailyBest'];
-const TRIP = ['mode', 'level', 'tier', 'day', 'stars', 'medal', 'score', 'seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'guard', 'slips', 'swept', 'people'];
+const TRIP = ['mode', 'level', 'tier', 'day', 'stars', 'medal', 'score', 'seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'guard', 'slips', 'swept', 'people', 'storm'];
 const REWARD = ['xp', 'coins', 'levelBefore', 'levelAfter', 'badges', 'dailyFirst', 'goalMet', 'goalFirst'];
 // Indeks bagian kepala larik keadaan.
 export const K = { Tick: 0, Phase: 1, Where: 2, Balance: 3, Event: 4, Started: 5, Side: 6, Sky: 7, Time: 8, Integrity: 9, Stability: 10, Wetness: 11, BridgeRoll: 12,
   Repair: 13, Fire: 14, Callout: 15, Boost: 16, Snag: 17, Composure: 18, GrandmaPose: 19, GuardStun: 20, GuardTarget: 21, GuardItem: 22, CartX: 23, CartSide: 24,
-  Distance: 25, Tilt: 26, Pos: 27, Rot: 30, Vel: 34, MyMode: 37, NearGrip: 38, MyGrip: 39, Stamina: 40, Slip: 41, Load: 42, UpX: 43, UpY: 44, Human: 45, Herd: 46 };
-export const GRIPS = 50, GRIP_SIZE = 6, GRIP_COUNT = 10, ITEMS = 110, ITEM_SIZE = 10, PLAYERS = 190, PLAYER_SIZE = 7, BODIES = 250, BODY_SIZE = 56, BODY_COUNT = 17, MAX_PLAYERS = 8;
+  Distance: 25, Tilt: 26, Pos: 27, Rot: 30, Vel: 34, MyMode: 37, NearGrip: 38, MyGrip: 39, Stamina: 40, Slip: 41, Load: 42, UpX: 43, UpY: 44, Human: 45, Herd: 46,
+  Forecast: 49, Wind: 50, Wash: 51, Topple: 52, Sway: 53, Ruin: 54, Fall: 55, FallPos: 56, FallLeft: 59 };
+export const GRIPS = 80, GRIP_SIZE = 6, GRIP_COUNT = 10, ITEMS = 140, ITEM_SIZE = 10, PLAYERS = 220, PLAYER_SIZE = 7, BODIES = 280, BODY_SIZE = 56, BODY_COUNT = 17, MAX_PLAYERS = 8;
 const STATE_SIZE = BODIES + BODY_COUNT * BODY_SIZE;
 
 const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
@@ -100,8 +107,8 @@ export const progress = {
 
 export const core = {
   clock: 0, // detik simulasi sejak pertandingan mulai
-  start({ seed, level = 0, mode = 0, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, level, mode, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
-  startParty({ seed, level = 0, mode = 0, team, difficulty, skill = 0.8, slot }) { core.clock = 0; wasm.pr_party_begin(seed, level, mode, team, difficulty, skill, slot); },
+  start({ seed, level = 0, mode = 0, sky = -1, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, level, mode, sky, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
+  startParty({ seed, level = 0, mode = 0, sky = -1, team, difficulty, skill = 0.8, slot }) { core.clock = 0; wasm.pr_party_begin(seed, level, mode, sky, team, difficulty, skill, slot); },
   startGuest(slot, level = 0) { core.clock = 0; wasm.pr_guest(slot, level); },
   person: (slot, on) => wasm.pr_person(slot, on ? 1 : 0),
   remote: (slot, x, y, lift, flags) => wasm.pr_remote(slot, x, y, lift, flags),
@@ -142,17 +149,20 @@ export const core = {
   sample(x, y, base = false) { const d = doubles(wasm.pr_sample(x, y, base ? 1 : 0), 3); return { height: d[0], type: d[1], water: d[2] }; },
   height: (x, y) => doubles(wasm.pr_sample(x, y, 0), 1)[0],
   path: (x) => wasm.pr_path(x),
+  // Titian: tengahnya (rakit ikut bergeser) dan setengah lebarnya, 0 di jalan biasa.
+  deck: (x) => wasm.pr_deck(x, 0), deckHalf: (x) => wasm.pr_deck(x, 1), elevation: (x) => wasm.pr_elevation(x),
+  weather(i) { const [cloud, rain, fog, wind, drain, lightning] = [0, 1, 2, 3, 4, 5].map((field) => wasm.pr_weather(i, field)); return { cloud, rain, fog, wind, drain, lightning: !!lightning }; },
   // Bentuk level yang sedang dipakai. showLevel menggantinya tanpa memulai pertandingan, untuk membangun gambarnya.
   showLevel: (level) => wasm.pr_level(level),
   shape() {
     const d = doubles(wasm.pr_stages(), 21), stages = Array.from({ length: d[0] }, (_, i) => ({ from: d[3 + i * 2], kind: Sections[d[4 + i * 2]] }));
     stages.forEach((stage, i) => { stage.to = stages[i + 1]?.from ?? d[2]; });
-    return { goal: d[1], length: d[2], stages, find: (kind) => stages.find((stage) => stage.kind === kind) };
+    return { goal: d[1], length: d[2], chasm: wasm.pr_measure(0), pontoon: wasm.pr_measure(1), stages, find: (kind) => stages.find((stage) => stage.kind === kind) };
   },
-  // Hiasan medan: kubangan, akar, dan kerbau.
+  // Hiasan medan: kubangan, akar, kerbau, dan tepi undakan.
   features() {
     const all = (kind, names) => Array.from({ length: wasm.pr_feature_count(kind) }, (_, i) => { const d = doubles(wasm.pr_feature(kind, i), names.length); return Object.fromEntries(names.map((name, k) => [name, d[k]])); });
-    return { puddles: all(0, ['x', 'offset', 'halfX', 'halfY']), roots: all(1, ['x']), herd: all(2, ['x', 'offset', 'aside']) };
+    return { puddles: all(0, ['x', 'offset', 'halfX', 'halfY']), roots: all(1, ['x']), herd: all(2, ['x', 'offset', 'aside']), steps: all(3, ['x']) };
   },
   obstacles: () => Array.from({ length: wasm.pr_obstacle_count() }, (_, i) => { const d = doubles(wasm.pr_obstacle(i), 6); return { x: d[0], y: d[1], z: d[2], radius: d[3], height: d[4], kind: d[5] }; }),
   grip: (i) => Array.from(doubles(wasm.pr_grip(i), 3)),

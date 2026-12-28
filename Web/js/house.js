@@ -14,12 +14,13 @@ export function roofMaterial(materials, textures) {
 
 export function buildHouse(scene, materials, textures) {
   const root = new T.Group(), roof = new T.Group();
-  scene.add(root); root.add(roof);
+  scene.add(root);
   // Material tersendiri: warnanya menggelap saat rumah rusak, dan bagian atasnya bisa dipotong.
   const cut = new T.Plane(), wall = { ...materials };
   for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) wall[name] = materials[name].clone();
   const cover = roofMaterial(materials, textures), wallClean = wall.M_KayuPapan.color.clone(), wallBroken = linear(0.1, 0.075, 0.06);
-  root.add(assetObject('SM_Rumah_Tiang', wall), assetObject('SM_Rumah_Badan', wall));
+  // Badan dan atap berada dalam satu cangkang yang bisa miring saat rumah roboh.
+  const shell = new T.Group(), frame = assetObject('SM_Rumah_Tiang', wall); shell.matrixAutoUpdate = false; shell.add(assetObject('SM_Rumah_Badan', wall), roof); root.add(frame, shell);
   roof.add(assetObject('SM_Rumah_Atap', { ...materials, M_Rumbia: cover.material }));
 
   const add = (parent, name, x, y, z, turn = 0, scale = null, set = wall) => { const o = assetObject(name, set); o.position.copy(at(x, y, z)); o.quaternion.copy(yawTurn(turn)); if (scale) o.scale.set(...scale); parent.add(o); return o; };
@@ -54,15 +55,19 @@ export function buildHouse(scene, materials, textures) {
   }
   snag.visible = false; root.add(snag);
 
-  const up = new T.Vector3(), spot = new T.Vector3();
-  let cutting = null;
+  const up = new T.Vector3(), spot = new T.Vector3(), wreck = buildWreck(scene, wall, cover.material);
+  let cutting = null, broken = 0;
   return {
     root, setRoof: cover.paint,
     // live = ada orang yang bermain; di menu dan lemari penanda pegangan disembunyikan.
-    update(S, time, inside, live = true) {
+    update(S, time, inside, live = true, dt = 0) {
       root.position.copy(at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
       setTurn(root.quaternion, S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]);
       roof.visible = !inside;
+      // Roboh: tiang patah dan badan rumah condong, lalu tegak lagi sedikit demi sedikit selama dibangun bersama.
+      const ruin = S[K.Ruin]; broken = ruin > broken ? Math.min(ruin, broken + dt * 3.2) : ruin; frame.visible = broken < 0.02;
+      const lean = 0.24 * broken * (S[K.UpY] > 0 ? 1 : -1); shell.matrix.set(1, 0.1 * broken, 0, 0.06 * broken, 0, 1, 0, 0, 0, lean, 1, -lean * FLOOR, 0, 0, 0, 1); shell.matrixWorldNeedsUpdate = true;
+      roof.rotation.set(0.1 * broken * Math.sign(lean || 1), 0, 0.07 * broken); roof.position.set(0.1 * broken, -0.16 * broken, 0); root.updateMatrixWorld(); wreck.update(broken, S, time, root.matrixWorld);
       if (inside !== cutting) { cutting = inside; for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) { wall[name].clippingPlanes = inside ? [cut] : null; wall[name].needsUpdate = true; } }
       if (inside) { up.set(0, -1, 0).applyQuaternion(root.quaternion); cut.setFromNormalAndCoplanarPoint(up, spot.set(0, FLOOR + 0.66, 0).applyQuaternion(root.quaternion).add(root.position)); }
       wall.M_KayuPapan.color.copy(wallBroken).lerp(wallClean, 0.25 + 0.75 * S[K.Integrity] / 100);
@@ -87,6 +92,38 @@ export function buildHouse(scene, materials, textures) {
       }
       snag.visible = S[K.Snag] >= 0;
       if (snag.visible) snag.position.copy(at(...core.post(S[K.Snag])));
+    },
+  };
+}
+
+// Puing rumah roboh: enam tiang yang patah menyamping, dan papan, bambu, serta rumbia yang terlempar lalu kembali ke tempatnya.
+function buildWreck(scene, wall, thatch) {
+  const POSTS = 6, PIECES = 34, posts = new T.InstancedMesh(new T.CylinderGeometry(1, 1.08, 1, 9), wall.M_KayuTua, POSTS), m4 = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0);
+  const shapes = [[new T.BoxGeometry(1.15, 0.035, 0.17), wall.M_KayuPapan, 16], [new T.CylinderGeometry(0.035, 0.035, 1.3, 7).rotateZ(Math.PI / 2), wall.M_Bambu, 10], [new T.BoxGeometry(0.7, 0.09, 0.42), thatch, 8]];
+  const heaps = shapes.map(([geometry, material, count]) => { if (!geometry.attributes.color) geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(0.8), 3)); return new T.InstancedMesh(geometry, material, count); });
+  posts.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(posts.geometry.attributes.position.count * 3).fill(0.75), 3));
+  for (const mesh of [posts, ...heaps]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); }
+  const roll = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; // acak yang tetap sama untuk setiap keping
+  const pieces = Array.from({ length: PIECES }, (_, i) => { const side = i % 2 ? 1 : -1, end = i % 5 === 0, a = roll(i, 1) * 2 - 1; return { from: end ? at(side * 2.5, a * 1.6, 0.1 + roll(i, 2) * 0.9) : at(a * 2.4, side * 2, -0.3 + roll(i, 2) * 1.2), out: end ? [side * (3.5 + roll(i, 3) * 1.7), a * 2.6] : [a * 3.3, side * (2.7 + roll(i, 3) * 2)], turn: roll(i, 4) * 6.28, delay: roll(i, 5) * 0.3, spin: 3 + roll(i, 6) * 6 }; });
+  const top = new T.Vector3(), foot = new T.Vector3(), way = new T.Vector3(), start = new T.Vector3(), end = new T.Vector3(), turn = new T.Quaternion(), tumble = new T.Euler(), one = new T.Vector3(1, 1, 1);
+  let since = -1;
+  return {
+    update(broken, S, time, matrix) {
+      const on = broken > 0.02; for (const mesh of [posts, ...heaps]) mesh.visible = on; if (!on) { since = -1; return; }
+      if (since < 0) since = time; const age = time - since;
+      for (let i = 0; i < POSTS; i++) {
+        const [px, py] = core.post(i), splay = broken * (0.55 + 0.4 * roll(i, 7)); top.copy(at(px, py, -0.62)).applyMatrix4(matrix); foot.copy(at(px + Math.sign(px) * splay * 0.6 + (roll(i, 8) - 0.5) * broken * 0.7, py + Math.sign(py) * splay, -1.62)).applyMatrix4(matrix);
+        way.subVectors(foot, top).setLength(1.02); foot.copy(top).add(way); posts.setMatrixAt(i, between(m4, foot, top, 0.105));
+      }
+      posts.instanceMatrix.needsUpdate = true;
+      let index = 0; for (const mesh of heaps) {
+        for (let k = 0; k < mesh.count; k++, index++) {
+          const p = pieces[index], back = clamp((broken * (PIECES + 6) - index) / 6, 0, 1), thrown = clamp((age - p.delay) / 0.75, 0, 1), t = Math.min(back, thrown); if (t <= 0) { mesh.setMatrixAt(k, none); continue; }
+          start.copy(p.from).applyMatrix4(matrix); end.copy(at(p.out[0], p.out[1], -1.3)).applyMatrix4(matrix); end.y = core.height(end.x, end.z) + 0.05 + 0.03 * (index % 4);
+          const arc = 4 * t * (1 - t); start.lerp(end, t); start.y += arc * 1.1; tumble.set(arc * p.spin * 0.5, p.turn, 0.1 * roll(index, 9) + arc * p.spin * 0.4); mesh.setMatrixAt(k, m4.compose(start, turn.setFromEuler(tumble), one));
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }

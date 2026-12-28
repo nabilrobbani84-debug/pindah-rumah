@@ -1,11 +1,11 @@
 // Pilihan dan rekor yang disimpan di peramban. Isinya bisa berasal dari versi lama atau rusak, jadi setiap nilai diperiksa.
-import { Levels, Modes, CHARACTERS, WearKinds, WEAR_PER_KIND, progress } from './core.js';
+import { Levels, Modes, Weathers, CHARACTERS, WearKinds, WEAR_PER_KIND, progress } from './core.js';
 
-const NUMBERS = { quality: [0, 2, true], volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, CHARACTERS - 1, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true], level: [0, Levels.length - 1, true], mode: [0, Modes.length - 1, true] };
-const SWITCHES = ['shake', 'follow', 'colorSafe', 'captions', 'tutorial'];
+const NUMBERS = { quality: [0, 2, true], volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, CHARACTERS - 1, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true], level: [0, Levels.length - 1, true], mode: [0, Modes.length - 1, true], sky: [-1, Weathers.length - 1, true] };
+const SWITCHES = ['shake', 'follow', 'flash', 'colorSafe', 'captions', 'tutorial'];
 const within = (v, low, high) => Number.isFinite(v) && v >= low && v <= high;
 
-export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, level: 0, mode: 0, records: {}, progress: {}, wear: WearKinds.map(() => 0) });
+export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, flash: !calm, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, level: 0, mode: 0, sky: -1, records: {}, progress: {}, wear: WearKinds.map(() => 0) });
 // Nomor hari kalender menurut jam perangkat. Semua orang yang melihat tanggal yang sama mendapat tantangan yang sama.
 export const today = (now = new Date()) => Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
 

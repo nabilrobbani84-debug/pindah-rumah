@@ -10,6 +10,7 @@ const ICONS = [
   'M3 20h18M5 8l4 6 3-4 3 4 4-10M15 4h4v4', 'M4 10v4h3l8 5V5l-8 5ZM18 9a4 4 0 0 1 0 6', 'M12 3s5 6 5 10a5 5 0 0 1-10 0c0-4 5-10 5-10ZM4 21h16', 'M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0',
   'm12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7Z', 'm8 3 4 6 4-6M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13v4', 'm12 3 8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6ZM9 12l2 2 4-4', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-4 2-6 6-6s6 2 6 6M16 14c4 0 6 2 6 6',
   'M3 5c0 5 3 6 6 6h6c3 0 6-1 6-6M8 11c0 6 1 9 4 9s4-3 4-9M10 17h4', 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-4.5', 'M7 21c0-4 9-5 9-9s-7-3-7-7M6 21h12M9 5V3', 'M8 4 3 8l3 4 2-1v9h8v-9l2 1 3-4-5-4c-1 2-7 2-8 0Z',
+  'M7 14a4 4 0 0 1 .4-8A5.2 5.2 0 0 1 17.4 7 3.6 3.6 0 0 1 17 14M13 10l-3 5h4l-3 6', 'M3 8h18v8H3ZM9 8v8M15 8v8M11 12h2',
 ];
 const icon = (i) => { const box = document.createElement('i'); box.className = 'badge-icon'; box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>`; return box; };
 const make = (tag, text = '', className = '') => { const e = document.createElement(tag); e.textContent = text; if (className) e.className = className; return e; };

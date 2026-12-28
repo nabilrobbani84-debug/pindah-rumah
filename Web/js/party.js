@@ -2,9 +2,9 @@
 // Satu halaman menjadi host dan menjalankan PRSimCore; halaman lain hanya mengirim input dan menampilkan snapshot.
 // Semua data dikirim sebagai "presence", yaitu keadaan terakhir tiap halaman. Pesan bisa hilang, jadi kejadian sesaat
 // diberi nomor urut dan diulang sampai diterima. Isi dari halaman lain tidak dipercaya dan selalu diperiksa.
-import { core, lobby, SessionPhase, JoinErrors, K, MAX_PLAYERS, Levels, Modes, CHARACTERS, WEAR_PER_KIND } from './core.js';
+import { core, lobby, SessionPhase, JoinErrors, K, MAX_PLAYERS, Levels, Modes, Weathers, CHARACTERS, WEAR_PER_KIND } from './core.js';
 
-export const VERSION = 4;
+export const VERSION = 5;
 const SEND_EVERY = 0.05, IDLE_EVERY = 1, AWAY_AFTER = 3, GONE_AFTER = 3, HOST_LOST_AFTER = 8, OFFLINE_AFTER = 2;
 const list = (value, max) => (Array.isArray(value) ? value.slice(0, max) : []);
 const number = (value, low, high, other = low) => (Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : other);
@@ -12,11 +12,11 @@ const whole = (value, low, high, other = low) => Math.trunc(number(value, low, h
 const words = (value, max = 24) => (typeof value === 'string' ? [...value].slice(0, max).join('') : '');
 const short = (value) => Math.round(value * 100) / 100;
 const wearing = (value) => [0, 1].map((i) => whole(list(value, 2)[i], 0, WEAR_PER_KIND - 1)); // sarung dan tutup kepala
-const SHARED = ['seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'people']; // fakta perjalanan yang sama untuk semua orang
+const SHARED = ['seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'people', 'storm']; // fakta perjalanan yang sama untuk semua orang
 
 export function makeParty(room, key) {
   let state = 'off'; // off, host, guest
-  let profile = { name: '', character: 0, guard: false, wear: [0, 0] }, setup = { tier: 1, team: 5, level: 0, mode: 0, day: 0, roof: 0 };
+  let profile = { name: '', character: 0, guard: false, wear: [0, 0] }, setup = { tier: 1, team: 5, level: 0, mode: 0, sky: -1, day: 0, roof: 0 };
   let now = 0, offline = 0, sinceSend = 0, dirty = true, hidden = false, match = 0, score = null, facts = null, events = [];
   // Host
   const members = new Map(), refused = new Map();
@@ -98,7 +98,7 @@ export function makeParty(room, key) {
     const phase = lobby.phase(), running = phase === SessionPhase.InMatch;
     return {
       host: {
-        p: phase, c: Math.max(0, Math.ceil(lobby.countdown())), t: setup.tier, n: setup.team, l: setup.level, o: setup.mode, d: setup.day, f: setup.roof, m: match, h: hidden, r: score, w: facts,
+        p: phase, c: Math.max(0, Math.ceil(lobby.countdown())), t: setup.tier, n: setup.team, l: setup.level, o: setup.mode, y: setup.sky, d: setup.day, f: setup.roof, m: match, h: hidden, r: score, w: facts,
         s: lobby.slots().map((p) => [p.slot, slotPeer(p.slot), p.name, p.character, (running || phase === SessionPhase.Results ? p.isGuard : p.wantsGuard) ? 1 : 0, p.connected ? 1 : 0, ...slotWear(p.slot)]),
         x: [...refused].slice(0, 8).map(([peer, { error }]) => [peer, error]),
       },
@@ -113,7 +113,7 @@ export function makeParty(room, key) {
   function readHost(host) {
     const slots = list(host.s, MAX_PLAYERS).map((row) => ({ slot: whole(row?.[0], 0, 7), peer: words(row?.[1], 64), name: words(row?.[2]), character: whole(row?.[3], 0, CHARACTERS - 1), guard: !!row?.[4], connected: !!row?.[5], wear: wearing(row?.slice?.(6)) }));
     const error = list(host.x, 8).find((row) => row?.[0] === self());
-    return { phase: whole(host.p, 0, 3), countdown: whole(host.c, 0, 9), tier: whole(host.t, 1, 3), team: whole(host.n, 4, 8, 5), level: whole(host.l, 0, Levels.length - 1), mode: whole(host.o, 0, Modes.length - 1), day: whole(host.d, 0, 1e6), roof: whole(host.f, 0, WEAR_PER_KIND - 1), facts: list(host.w, 32), match: whole(host.m, 0, 1e9), hidden: !!host.h, score: readScore(host.r), slots, error: error ? JoinErrors[whole(error[1], 1, 4)] : '' };
+    return { phase: whole(host.p, 0, 3), countdown: whole(host.c, 0, 9), tier: whole(host.t, 1, 3), team: whole(host.n, 4, 8, 5), level: whole(host.l, 0, Levels.length - 1), mode: whole(host.o, 0, Modes.length - 1), sky: whole(host.y, -1, Weathers.length - 1), day: whole(host.d, 0, 1e6), roof: whole(host.f, 0, WEAR_PER_KIND - 1), facts: list(host.w, 32), match: whole(host.m, 0, 1e9), hidden: !!host.h, score: readScore(host.r), slots, error: error ? JoinErrors[whole(error[1], 1, 4)] : '' };
   }
   const readScore = (row) => (Array.isArray(row) && row.length === 14 ? { time: number(row[0], 0, 1e5), house: number(row[1], 0, 1e5), furniture: number(row[2], 0, 1e5), grandma: number(row[3], 0, 1e5), teamwork: number(row[4], 0, 1e5), total: number(row[5], 0, 1e6), stars: whole(row[6], 0, 5), next: !!row[7], seconds: number(row[8], 0, 1e5),
     race: { items: number(row[9], 0, 1e4), grandma: number(row[10], 0, 1e4), house: number(row[11], 0, 1e4), total: number(row[12], 0, 1e5), medal: whole(row[13], 0, 3) } } : null);
@@ -135,7 +135,7 @@ export function makeParty(room, key) {
     if (joined >= 0 && info.phase === SessionPhase.InMatch && info.match !== match) {
       match = info.match; playing = true; shownScore = false; lastCode = ''; lastCue = -1; heard = now; sentAt.clear();
       core.startGuest(joined, info.level);
-      events.push({ type: 'start', slot: joined, tier: info.tier, team: info.team, level: info.level, mode: info.mode, day: info.day, roof: info.roof, members: roster() });
+      events.push({ type: 'start', slot: joined, tier: info.tier, team: info.team, level: info.level, mode: info.mode, sky: info.sky, day: info.day, roof: info.roof, members: roster() });
     }
     const game = peer.presence.game;
     if (playing && game && game.m === match && typeof game.s === 'string' && game.s !== lastCode) {
@@ -170,7 +170,7 @@ export function makeParty(room, key) {
     get online() { return connected(); },
     get phase() { return state === 'host' ? lobby.phase() : info?.phase ?? SessionPhase.Lobby; },
     get countdown() { return state === 'host' ? Math.ceil(lobby.countdown()) : info?.countdown ?? 0; },
-    get setup() { return state === 'guest' && info ? { tier: info.tier, team: info.team, level: info.level, mode: info.mode, day: info.day, roof: info.roof } : setup; },
+    get setup() { return state === 'guest' && info ? { tier: info.tier, team: info.team, level: info.level, mode: info.mode, sky: info.sky, day: info.day, roof: info.roof } : setup; },
     get joined() { return state === 'host' || joined >= 0; },
     get error() { return state === 'guest' && joined < 0 ? info?.error ?? '' : ''; },
     get hostPeer() { return hostPeer; },

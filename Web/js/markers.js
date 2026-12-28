@@ -1,6 +1,6 @@
 // Penanda di dunia: tokoh sendiri, arah dorongan, dan sudut rumah yang rendah.
 import * as T from 'three';
-import { core, K, Mode } from './core.js';
+import { core, K, Mode, Phase } from './core.js';
 import { at } from './kit.js';
 
 const CORNERS = [[3.1, 2.15], [3.1, -2.15], [-3.1, 2.15], [-3.1, -2.15]];
@@ -36,7 +36,7 @@ export function buildMarkers(scene, figures, house) {
         way.children.forEach((m, i) => { m.position.x = i * 0.75 + (calm ? 0 : 0.1 * Math.sin(now * 6 - i)); });
       }
 
-      low.visible = live && carrier && S[K.Balance] >= 2;
+      low.visible = live && carrier && S[K.Balance] >= 2 && S[K.Phase] === Phase.Carrying;
       if (low.visible) {
         house.getWorldPosition(center); let best = 1e9;
         // Bila dua sudut hampir sama rendah, pilih yang dekat kamera supaya tidak tertutup rumah.

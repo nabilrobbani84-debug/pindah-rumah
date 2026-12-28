@@ -13,7 +13,8 @@ constexpr int kSampleRate = 48000;
 enum class SoundId : unsigned char
 {
     StepDirt, StepMud, StepWood, StepWater, WoodCreak, BambooRub, HouseImpact, FurnitureThud, Clatter, Splash,
-    Chicken, Duck, Shout, GrandmaGasp, GrandmaPraise, Warning, Click, Fanfare, Buffalo, Count
+    Chicken, Duck, Shout, GrandmaGasp, GrandmaPraise, Warning, Click, Fanfare, Buffalo,
+    Thunder, Collapse, Rumble, Wave, Count
 };
 
 // Intensitas 0..1 mengubah volume sekaligus warna suara. Hasil selalu dalam -1..1 dan berakhir hening.

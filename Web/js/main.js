@@ -1,6 +1,6 @@
 // Alur permainan: menu, pertandingan, input, kamera, HUD, dan hasil. Aturannya ada di PRSimCore.
 import texts from './strings.js';
-import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS, Levels, Modes, Medals, CHARACTERS, progress } from './core.js';
+import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS, Levels, Modes, Medals, Weathers, Falling, Struck, CHARACTERS, progress } from './core.js';
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
 import { makeCareer } from './career.js';
@@ -58,10 +58,10 @@ try {
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
 // ---- Keadaan
-let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0 };
-let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0];
+let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0, sky: -1 };
+let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0], fell = false, lastWash = 0, rumble = 0, toppleAt = 0;
 const RACE = 1, DAILY = 2, RACE_SEED = 7; // Balap Waktu selalu memakai benih yang sama, jadi waktu bisa dibandingkan
-const OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart', 'Obstacle.Buffalo'];
+const OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart', 'Obstacle.Buffalo', 'Obstacle.Bamboo', 'Obstacle.Boat'], ROCK = 2, CART = 5;
 let shape = core.shape(), obstacles = core.obstacles(), riverSpan = null, recorder = null, ghost = null;
 const racing = () => stage === 'match' && match.mode === RACE;
 let party = null, partyStatus = 'connecting'; // connecting, ready, off
@@ -81,20 +81,20 @@ function dress(members) {
   names = Array.from({ length: MAX_PLAYERS }, (_, slot) => members.find((p) => p.slot === slot)?.name ?? '');
   fits = Array.from({ length: MAX_PLAYERS }, (_, slot) => members.find((p) => p.slot === slot)?.wear ?? [0, 0]);
 }
-// Level, tantangan, dan tanggal untuk pilihan mode sekarang. Harian ditentukan tanggal, bukan pilihan pemain.
-function plan() { const daily = prefs.mode === DAILY ? progress.daily(today()) : null; return { mode: prefs.mode, level: daily?.level ?? prefs.level, tier: daily?.tier ?? prefs.tier, team: prefs.team, day: daily?.day ?? 0 }; }
+// Level, tantangan, cuaca, dan tanggal untuk pilihan mode sekarang. Cuaca hanya bisa dipilih di mode Cerita. Harian ditentukan tanggal, bukan pilihan pemain.
+function plan() { const daily = prefs.mode === DAILY ? progress.daily(today()) : null; return { mode: prefs.mode, level: daily?.level ?? prefs.level, tier: daily?.tier ?? prefs.tier, team: prefs.team, day: daily?.day ?? 0, sky: prefs.mode === 0 ? prefs.sky : -1 }; }
 // next: 'menu', 'wardrobe', atau 'match'. started = kejadian 'start' dari party.js; tanpa itu pertandingan dimainkan sendiri bersama bot.
 function begin(next, started = null) {
-  stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true; cam.touched = -9; lastMode = -1; lastBalance = 0; moving = [0, 0];
+  stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true; cam.touched = -9; lastMode = -1; lastBalance = 0; moving = [0, 0]; fell = false; lastWash = 1; rumble = toppleAt = 0;
   const human = next === 'match', dressing = next === 'wardrobe'; if (!dressing) career.leave();
-  match = started ? { level: started.level, mode: started.mode, tier: started.tier, team: started.team, day: started.mode === DAILY ? started.day : 0 } : human ? plan() : { ...plan(), mode: 0, day: 0 };
-  const { level, mode, tier, team, day } = match, seed = mode === RACE ? RACE_SEED : day ? progress.daily(day).seed : Math.floor(Math.random() * 1e9);
+  match = started ? { level: started.level, mode: started.mode, tier: started.tier, team: started.team, day: started.mode === DAILY ? started.day : 0, sky: started.sky } : human ? plan() : { ...plan(), mode: 0, day: 0 };
+  const { level, mode, tier, team, day, sky } = match, seed = mode === RACE ? RACE_SEED : day ? progress.daily(day).seed : Math.floor(Math.random() * 1e9);
   dress(started ? started.members : [{ slot: dressing ? -1 : 0, character: prefs.character, name: '', wear: prefs.wear }]); // di lemari pemain digantikan peraga
   seats = '';
-  if (!started) { role = prefs.role; core.start({ seed, level, mode, team: human ? team : 6, human: human || dressing, guard: human && role === 'guard', difficulty: human ? TIERS[tier - 1] : 0.35, skill: 0.8 }); }
-  else if (hosting()) core.startParty({ seed, level, mode, team, difficulty: TIERS[tier - 1], slot: started.slot });
+  if (!started) { role = prefs.role; core.start({ seed, level, mode, sky, team: human ? team : 6, human: human || dressing, guard: human && role === 'guard', difficulty: human ? TIERS[tier - 1] : 0.35, skill: 0.8 }); }
+  else if (hosting()) core.startParty({ seed, level, mode, sky, team, difficulty: TIERS[tier - 1], slot: started.slot });
   view.world.show(level); shape = core.shape(); obstacles = core.obstacles();
-  const bridge = shape.find('Bridge'), river = shape.find('River'); riverSpan = river ? [(bridge ?? river).from + 4, river.to - 4] : null;
+  const wet = shape.stages.filter(({ kind }) => ['Bridge', 'River', 'Narrow', 'Raft'].includes(kind)); riverSpan = wet.length ? [wet[0].from + 4, wet.at(-1).to - 4] : null;
   recorder = human && mode === RACE ? makeRecorder() : null; ghost = recorder && loadGhost(Levels[level]);
   view.figures.setLooks(order, fits); view.house.setRoof(started ? started.roof : prefs.wear[2]); view.world.reset(); core.takeCues(); $('notices').replaceChildren();
   S = core.view(0, 0);
@@ -201,25 +201,41 @@ function setKeyed(element, value) {
 }
 
 // ---- Kejadian
-function notice(text, kind = '') {
-  const element = document.createElement('div'); element.className = `chip notice ${kind}`; element.textContent = text;
+// keyed: teksnya menyebut tombol, misalnya [Shift], yang digambar sebagai tombol.
+function notice(text, kind = '', keyed = false) {
+  const element = document.createElement('div'); element.className = `chip notice ${kind}`; if (keyed) setKeyed(element, text); else element.textContent = text;
   $('notices').append(element); while ($('notices').children.length > 3) $('notices').firstChild.remove();
-  setTimeout(() => element.remove(), 3400);
+  setTimeout(() => element.remove(), keyed ? 5200 : 3400);
 }
 const caption = (key) => { if (prefs.captions && stage === 'match') notice(t(key), 'caption'); };
 view.world.onAnimalCall = (duck, x, y, z) => sound.play(duck ? Sound.Duck : Sound.Chicken, x, y, z, 0.6);
+// Guntur dari petir jauh terdengar belakangan, sesuai jaraknya.
+view.world.onThunder = (far, x, y) => { setTimeout(() => sound.play(Sound.Thunder, x, y, 20, 0.75), far * 3); caption('Caption.Thunder'); };
 
 function onCue(q) {
   const house = [S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]], o = PLAYERS + clamp(q.a, 0, 7) * PLAYER_SIZE, player = S[o] ? [S[o + 3], S[o + 4], S[o + 5]] : house, live = stage === 'match';
   const say = (key, kind, ...values) => { if (live) notice(t(key, ...values), kind); }, w = view.world;
   switch (q.type) {
-    case Cue.HouseImpact: { const hit = clamp(q.value / 2, 0.15, 1); sound.play(Sound.HouseImpact, ...q.pos, hit); sound.play(Sound.WoodCreak, ...house, hit * 0.7); w.burst('dust', ...q.pos, Math.round(6 + 14 * hit), 1.6, 0.1); if (hit > 0.4) caption('Caption.Impact');
+    case Cue.HouseImpact: { const hit = clamp(q.value / 2, 0.15, 1); sound.play(Sound.HouseImpact, ...q.pos, hit); sound.play(Sound.WoodCreak, ...house, hit * 0.7); w.burst('dust', ...q.pos, Math.round(6 + 14 * hit), 1.6, 0.1); if (hit > 0.4 && S[K.Phase] !== Phase.Broken) caption('Caption.Impact');
       if (q.a >= 0 && live) { // -1 berarti tiang mendarat di tanah
         shake = Math.max(shake, 0.35 + 0.5 * hit); flash('Hud.House');
-        if (core.clock - hitAt > 2 || core.clock < hitAt) { hitAt = core.clock; say('Notice.Hit', 'bad', t(OBSTACLES[obstacles[q.a]?.kind ?? 5])); } // gerobak ditambahkan di tengah jalan
+        if (core.clock - hitAt > 2 || core.clock < hitAt) { hitAt = core.clock; say('Notice.Hit', 'bad', t(OBSTACLES[obstacles[q.a]?.kind ?? (S[K.Event] === Event.Boulder ? ROCK : CART)])); } // gerobak dan batu besar ditambahkan di tengah jalan
       }
       break; }
-    case Cue.EventWarning: if (live) sound.ui(Sound.Warning, 0.55); break;
+    case Cue.EventWarning: if (live) sound.ui(Sound.Warning, 0.55); if (q.a === Event.Boulder) caption('Caption.Rumble'); break;
+    case Cue.WeatherComing: if (live) flashSky(); break;
+    case Cue.WeatherTurned: if (live) notice(t('Notice.Weather', t(Weathers[q.a][0]), t(Weathers[q.a][1])), '', true); break;
+    case Cue.HazardAimed: if (q.a === Falling.Lightning) { if (live) sound.ui(Sound.Warning, 0.45); } else sound.play(Sound.BambooRub, q.pos[0], q.pos[1], q.pos[2] + 4, 0.8); break;
+    case Cue.HazardLanded: {
+      const near = clamp(1 - Math.hypot(q.pos[0] - house[0], q.pos[1] - house[1]) / 26, 0, 1);
+      if (q.a === Falling.Lightning) { w.strike(...q.pos, performance.now() / 1000); sound.play(Sound.Thunder, ...q.pos, 1); w.burst('dust', ...q.pos, 18, 3, 0.16); w.burst('mud', ...q.pos, 14, 4, 0.06); shake = Math.max(shake, 0.25 + 0.6 * near); caption('Caption.Thunder'); }
+      else { sound.play(Sound.FurnitureThud, ...q.pos, 0.9); w.burst('dust', ...q.pos, 7, 1.4, 0.09); shake = Math.max(shake, 0.15 * near); }
+      break; }
+    case Cue.BoulderHit: sound.play(Sound.HouseImpact, ...q.pos, 1); sound.play(Sound.WoodCreak, ...house, 1); w.burst('dust', ...q.pos, 24, 3, 0.15); shake = Math.max(shake, 0.8); if (live) flash('Hud.House'); say('Notice.Boulder', 'bad'); break;
+    case Cue.PlayerStruck: sound.play(Sound.Shout, ...player, 1); w.burst('dust', ...player, 8, 1.6, 0.08); say(Struck[q.b] ?? 'Notice.Slipped', 'bad', nameOf(q.a)); break;
+    case Cue.HouseCollapsed:
+      fell = true; shake = 1; sound.play(Sound.Collapse, ...house, 1); w.burst('dust', house[0], house[1], house[2] - 1, 48, 3.8, 0.26); if (live) { flash('Hud.House'); say('Notice.Collapsed', 'bad'); caption('Caption.Collapse'); }
+      break;
     case Cue.PlayerSlipped: sound.play(Sound.Shout, ...player, 0.8); sound.play(Sound.StepMud, ...player, 0.9); w.burst('mud', ...player, 16, 2.6, 0.05); say('Notice.Slipped', 'bad', nameOf(q.a)); break;
     case Cue.PlayerSwept: sound.play(Sound.Splash, ...player, 1); w.burst('water', ...player, 24, 3.4, 0.06); say('Notice.Swept', 'bad', nameOf(q.a)); break;
     case Cue.CalloutStarted: sound.play(Sound.Shout, ...player, 1); say('Notice.Callout', '', nameOf(q.a)); break;
@@ -232,7 +248,7 @@ function onCue(q) {
     case Cue.SectionReached: if (live) { sound.ui(Sound.GrandmaPraise, 0.4); notice(t(`Section.${Sections[q.a]}`), 'good'); } break;
     case Cue.PhaseChanged:
       if (q.a === Phase.Finished) { finishAt = core.clock + 3; if (live) { sound.ui(Sound.Fanfare, 0.8); notice(t('Hud.Arrived'), 'good'); } }
-      else if (q.a === Phase.Broken) { sound.play(Sound.HouseImpact, ...house, 1); w.burst('dust', ...house, 40, 3.2, 0.16); shake = 1; }
+      else if (q.a === Phase.Carrying && fell) { fell = false; sound.play(Sound.GrandmaPraise, ...house, 0.8); w.burst('dust', house[0], house[1], house[2] - 1.5, 16, 1.6, 0.14); say('Notice.Rebuilt', 'good'); }
       break;
     case Cue.Interior: {
       const hit = clamp(q.value, 0.2, 1);
@@ -257,7 +273,7 @@ function footsteps() {
     if (water > 0.08) { sound.play(Sound.StepWater, x, y, z, gain); view.world.burst('water', x, y, z + water, 5, 1.7, 0.035); }
     else if (type === 2) { sound.play(Sound.StepMud, x, y, z, gain); view.world.burst('mud', x, y, z, 4, 1.4, 0.03); }
     else if (type === 3) sound.play(Sound.StepWood, x, y, z, gain);
-    else { sound.play(Sound.StepDirt, x, y, z, gain); if (type === 0 && loud > 0.35) view.world.burst('dust', x, y, z, 2, 0.45, 0.05); }
+    else { sound.play(Sound.StepDirt, x, y, z, gain); if ((type === 0 || type === 6) && loud > 0.35) view.world.burst('dust', x, y, z, 2, 0.45, 0.05); }
   }
 }
 
@@ -287,7 +303,13 @@ function placeTags() {
     if (seen) tag.style.transform = `translate(${((above.x + 1) / 2) * innerWidth}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
 }
-let tutorialKey = '', tutorialSince = 0;
+let tutorialKey = '', tutorialSince = 0, skyShown = '';
+// Cuaca sekarang dan yang segera datang, di bawah jarak tempuh.
+function showSky(sky, coming) {
+  const shown = `${prefs.lang}${sky},${coming}`; if (shown === skyShown) return; skyShown = shown;
+  $('sky').replaceChildren(skyIcon(sky), t(Weathers[sky][0]), ...(coming < 0 ? [] : [skyIcon(coming), t('Hud.Forecast', t(Weathers[coming][0]).toLowerCase())]));
+}
+function flashSky() { const box = $('sky'); box.classList.remove('coming'); void box.offsetWidth; box.classList.add('coming'); }
 const WAITING = { offline: 'Web.PartyOffline', hidden: 'Web.PartyHostAway', slow: 'Web.PartySlow' };
 function updateHud(now) {
   buildTeam();
@@ -303,12 +325,16 @@ function updateHud(now) {
   }
   const part = clamp(S[K.Pos] / shape.goal, 0, 1) * 100; $('track').querySelector('i').style.width = `${part}%`; $('track').querySelector('svg').style.left = `${part}%`;
 
-  const tilt = S[K.Tilt], state = S[K.Balance], turn = Math.atan2(S[K.UpY], S[K.UpX]) + (guardRole() ? 0 : houseYaw()) - cam.yaw, r = Math.min(37, tilt * 2.3);
+  const sky = S[K.Sky], coming = S[K.Forecast]; showSky(sky, coming === sky ? -1 : coming);
+  const topple = S[K.Topple], falling = topple > 0.3 && S[K.Phase] === Phase.Carrying, tilt = S[K.Tilt], state = falling ? 3 : S[K.Balance] === 1 && S[K.Sway] > 0.6 ? 2 : S[K.Balance], turn = Math.atan2(S[K.UpY], S[K.UpX]) + (guardRole() ? 0 : houseYaw()) - cam.yaw, r = Math.min(37, tilt * 2.3);
   $('bubble').setAttribute('cx', (Math.sin(turn) * r).toFixed(1)); $('bubble').setAttribute('cy', (-Math.cos(turn) * r).toFixed(1));
   const color = state === 3 ? 'var(--bad)' : state === 2 ? 'var(--warn)' : 'var(--good)'; $('bubble').style.fill = color; $('balance-text').style.color = color; setText($('balance-text'), t(Balance[state]));
   // Tepi layar di sisi yang rendah ikut memberi tahu, supaya mata tidak perlu mencari alat ukur.
   const risk = state >= 2 && S[K.Phase] === Phase.Carrying ? clamp((tilt - 4) / 8, 0.25, 1) : 0, glow = $('danger');
   glow.style.opacity = (risk * 0.75).toFixed(2); if (risk) { glow.style.transform = `translate(${(Math.sin(turn) * 50).toFixed(1)}vw, ${(-Math.cos(turn) * 50).toFixed(1)}vh)`; glow.style.setProperty('--glow', color); }
+  // Gelang di alat ukur terisi selama rumah terlalu miring. Penuh berarti roboh.
+  $('topple').setAttribute('stroke-dasharray', `${(topple * 100).toFixed(1)} 200`);
+  if (falling && now > toppleAt) { toppleAt = now + 0.95 - 0.5 * topple; sound.ui(Sound.Warning, 0.35 + 0.3 * topple); sound.play(Sound.WoodCreak, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.6 + 0.4 * topple); shake = Math.max(shake, 0.12 + 0.3 * topple); }
   $('balance').classList.toggle('alarm', state === 3);
   if (state === 3 && lastBalance !== 3 && core.clock > alarmAt) { alarmAt = core.clock + 4; sound.ui(Sound.Warning, 0.5); sound.play(Sound.WoodCreak, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 1); }
   if (core.clock < alarmAt - 5) alarmAt = 0; // pertandingan baru
@@ -322,9 +348,9 @@ function updateHud(now) {
 
   const phase = S[K.Phase], event = S[K.Event];
   let warning = event ? t(core.warning(event)) : '';
-  if (phase === Phase.Broken) warning = `${t('Hud.Collapsed')} ${t('Hud.Repairing', `${Math.round(S[K.Repair] * 100)}%`)}`; else if (S[K.Callout] && phase !== Phase.Finished) warning = t('Hud.CalloutOpen');
+  if (phase === Phase.Broken) warning = `${t('Hud.Collapsed')} ${t('Hud.Repairing', `${Math.round(S[K.Repair] * 100)}%`)}`; else if (falling) warning = t('Hud.Topple'); else if (S[K.Callout] && phase !== Phase.Finished) warning = t('Hud.CalloutOpen');
   if (together() && party.waiting) warning = t(WAITING[party.waiting]);
-  $('warning').hidden = !warning; setText($('warning'), warning);
+  $('warning').hidden = !warning; setText($('warning'), warning); $('warning').classList.toggle('urgent', falling);
 
   const grab = S[K.NearGrip] >= 0 && phase !== Phase.Broken && phase !== Phase.Finished;
   $('prompt').hidden = !grab; if (grab) setKeyed($('prompt'), t('Prompt.Grab'));
@@ -351,6 +377,7 @@ function moveCamera(dt, now) {
     camera.clearViewOffset();
     const o = PLAYERS + Math.max(0, S[K.Human]) * PLAYER_SIZE, mode = S[K.MyMode]; me.copy(kit.at(S[o + 3], S[o + 4], S[o + 5]));
     if (guardRole()) { pivot.copy(housePos).lerp(me, 0.6); distance = 6.6; pitch = clamp(pitch, -68, -30); cam.pitch = pitch; yaw += houseYaw(); }
+    else if (S[K.Phase] === Phase.Broken) { pivot.copy(housePos).lerp(me, 0.3); pivot.y += 0.9; distance = 13.5; } // seluruh puing dan rekan yang membangun terlihat
     else if (mode === Mode.Carrying) {
       pivot.copy(housePos).lerp(me, 0.25); pivot.y += 0.6; distance = 12.5;
       // Kalau kamera tidak disentuh, pandangan menoleh pelan ke arah jalur. Menahan W saja cukup untuk mengikuti belokan.
@@ -424,6 +451,12 @@ $('to-menu').addEventListener('click', () => { $('results').close(); if (hosting
 function toMenu() { buildMenu(); begin('menu'); refreshParty(true); }
 $('results').addEventListener('cancel', (event) => event.preventDefault());
 
+// Gambar kecil untuk pilihan berganti (urutan 0) dan delapan cuaca menurut urutan di PRWeather.h.
+const CLOUD = 'M7 15a4 4 0 0 1 .4-8A5.2 5.2 0 0 1 17.4 8 3.6 3.6 0 0 1 17 15Z', SUN = 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z', SKIES = ['M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4', `${SUN}M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19`, 'M7 18a4 4 0 0 1 .4-8A5.2 5.2 0 0 1 17.4 11 3.6 3.6 0 0 1 17 18Z',
+  `${CLOUD}M9 18.5v2M14 18.5v2`, `${CLOUD}M7.5 18l-1 3.5M12 18l-1 3.5M16.5 18l-1 3.5`, `${CLOUD}M13 12l-3 5h4l-3 5`, 'M4 8h12M8 12h12M3 16h13M9 20h9', 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7', `${SUN}M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.4 4.4l2.2 2.2M17.4 17.4l2.2 2.2M19.6 4.4l-2.2 2.2M6.6 17.4l-2.2 2.2M10 12h4`];
+function skyIcon(sky) { const box = document.createElement('i'); box.className = 'sky-icon'; box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SKIES[sky + 1]}"/></svg>`; return box; }
+function skyNote(sky) { setKeyed($('weather-note'), t(sky < 0 ? 'Web.WeatherAutoNote' : Weathers[sky][1])); }
+
 function radio(name, value, face, checked, disabled = false) { const label = document.createElement('label'), input = document.createElement('input'), box = document.createElement('span'); label.className = 'option'; input.type = 'radio'; input.name = name; input.value = value; input.checked = checked; input.disabled = disabled; box.className = 'face'; box.append(...face); label.append(input, box); return label; }
 function buildMenu() {
   document.documentElement.lang = prefs.lang; $('loading-text').textContent = t('Menu.Loading');
@@ -433,6 +466,7 @@ function buildMenu() {
   $('characters').replaceChildren(...Array.from({ length: CHARACTERS }, (_, i) => { const open = canPlay(prefs.progress, i), option = radio('character', i, [view.studio.picture('face', i), open ? t(`Character.${i}`) : t('Progress.Level', progress.unlockLevel(i))], i === prefs.character, !open); option.classList.add('pictured'); return option; }));
   career.header();
   $('tiers').replaceChildren(...[1, 2, 3].map((i) => radio('tier', i, [t(`Tier.${i}`)], i === prefs.tier, i > prefs.unlocked)));
+  $('weathers').replaceChildren(...[-1, ...Weathers.keys()].map((i) => { const option = radio('sky', i, [skyIcon(i), t(i < 0 ? 'Web.WeatherAuto' : Weathers[i][0])], i === prefs.sky); option.classList.add('sky'); return option; })); skyNote(prefs.sky);
   buildLevels();
   $('nickname').value = prefs.name; $('nickname').placeholder = t(`Character.${prefs.character}`);
   $('tier-note').textContent = prefs.unlocked < 3 ? t('Results.TryAgain') : ''; $('tier-note').hidden = prefs.unlocked >= 3;
@@ -443,8 +477,8 @@ function buildMenu() {
 function buildLevels() {
   const small = (text) => { const e = document.createElement('small'); e.textContent = text; return e; };
   $('modes').replaceChildren(...Modes.map(([name, note], i) => { const option = radio('mode', i, [t(name), ...(i === DAILY ? career.dailyNote() : [t(note)]).map(small)], i === prefs.mode); if (i === DAILY) option.classList.add('wide'); return option; }));
-  $('levels').replaceChildren(...Levels.map((name, i) => { const open = levelOpen(prefs.records, i), mine = prefs.records[name], best = prefs.mode === RACE ? mine.race : mine.story[prefs.tier]; return radio('level', i, [t(`Level.${name}`), small(!open ? t('Web.LevelLocked', t(`Level.${Levels[i - 1]}`)) : best ? (prefs.mode === RACE ? t('Web.RaceRecord', exact(best), mine.raceTeam) : t('Results.Record', best.toLocaleString(locale()))) : t('Web.NoRecord'))], i === prefs.level, !open); }));
-  $('tiers-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY;
+  $('levels').replaceChildren(...Levels.map((name, i) => { const open = levelOpen(prefs.records, i), mine = prefs.records[name], best = prefs.mode === RACE ? mine.race : mine.story[prefs.tier]; return radio('level', i, [t(`Level.${name}`), small(!open ? t('Web.LevelLocked', t(`Level.${Levels[i - 1]}`)) : best ? (prefs.mode === RACE ? t('Web.RaceRecord', exact(best), mine.raceTeam) : t('Results.Record', best.toLocaleString(locale()))) : t('Web.NoRecord'))], i === prefs.level, !open); })); $('levels').lastChild.classList.toggle('wide', Levels.length % 2 === 1);
+  $('tiers-box').hidden = $('weather-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY;
 }
 function buildKeys() {
   const rows = [['WASD', 'Web.KeyMove'], ['', 'Web.KeyLook'], ['E', 'Web.KeyGrab'], ['Space', 'Web.KeyLift'], ['C', 'Web.KeyLower'], ['Z X', 'Web.KeyTurn'], ['Shift', 'Web.KeyBrace'], ['Q', 'Web.KeyCallout'], ['F', 'Web.KeyPush'], ['Esc', 'Web.KeyPause']];
@@ -457,11 +491,11 @@ function buildSettings() {
   const quality = document.createElement('fieldset'), legend = document.createElement('legend'), options = document.createElement('div'); legend.textContent = t('Settings.Quality'); options.className = 'options three';
   options.append(...['Low', 'Medium', 'High'].map((name, i) => radio('quality', i, [t(`Settings.${name}`)], i === prefs.quality))); options.addEventListener('change', (event) => { prefs.quality = Number(event.target.value); applyQuality(); save(); }); quality.append(legend, options);
   const english = document.createElement('input'); english.type = 'checkbox'; english.checked = prefs.lang === 'en'; english.addEventListener('change', () => { prefs.lang = english.checked ? 'en' : 'id'; save(); buildMenu(); if (stage === 'match') { buildHud(); buildTouch(); } });
-  $('fields').replaceChildren(quality, range('Settings.Volume', 'volume', 0, 1), range('Settings.Music', 'music', 0, 1), range('Settings.Look', 'look', 0.3, 2.5), range('Settings.HudScale', 'hud', 0.85, 1.4), check('Settings.CameraMotion', 'shake'), check('Settings.CameraFollow', 'follow'), check('Settings.ColorSafe', 'colorSafe'), check('Settings.Captions', 'captions'), check('Settings.Tutorial', 'tutorial'), field('Settings.English', english));
+  $('fields').replaceChildren(quality, range('Settings.Volume', 'volume', 0, 1), range('Settings.Music', 'music', 0, 1), range('Settings.Look', 'look', 0.3, 2.5), range('Settings.HudScale', 'hud', 0.85, 1.4), check('Settings.CameraMotion', 'shake'), check('Settings.CameraFollow', 'follow'), check('Settings.Flash', 'flash'), check('Settings.ColorSafe', 'colorSafe'), check('Settings.Captions', 'captions'), check('Settings.Tutorial', 'tutorial'), field('Settings.English', english));
 }
-function applyPrefs() { document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); sound.setVolume(prefs.volume); save(); }
-$('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'mode' || name === 'tier') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
-  if (name === 'level' || name === 'mode' || name === 'character') requestAnimationFrame(() => setTimeout(() => { if (stage === 'menu') begin('menu'); }, 0)); // pilihan tampak dulu, baru latarnya dibangun
+function applyPrefs() { document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); Object.assign(view.world, { flashes: prefs.flash, colorSafe: prefs.colorSafe, calm }); sound.setVolume(prefs.volume); save(); }
+$('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'sky') skyNote(prefs.sky); if (name === 'mode' || name === 'tier') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
+  if (name === 'level' || name === 'mode' || name === 'character' || name === 'sky') requestAnimationFrame(() => setTimeout(() => { if (stage === 'menu') begin('menu'); }, 0)); // pilihan tampak dulu, baru latarnya dibangun
   if (together()) { party.setProfile({ character: prefs.character, guard: prefs.role === 'guard' }); if (hosting()) party.setSetup(setupOf()); choseAt = performance.now(); }
 });
 $('menu').addEventListener('submit', (event) => { event.preventDefault(); if (!together()) startMatch(); else if (hosting()) { sound.start(); sound.click(true); party.go(); refreshParty(true); } });
@@ -521,17 +555,17 @@ function refreshParty(force = false) {
     const host = members.find((p) => p.host);
     setText($('party-title'), t('Web.PartySession', host?.name ?? '')); setText($('party-note'), hosting() ? t('Web.PartyHostNote') : party.error ? t(party.error) : party.joined ? '' : t('Web.PartyJoining')); $('party-note').hidden = !$('party-note').textContent;
     $('members').replaceChildren(...members.map((p) => { const row = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), note = document.createElement('span'); dot.style.background = view.swatch(p.character)[0]; name.textContent = p.host ? t('Lobby.HostName', p.name) : p.name; const look = t(`Character.${p.character}`); note.textContent = [p.me ? t('Web.You') : '', look === p.name ? '' : look, p.guard ? t('Role.Guard') : ''].filter(Boolean).join(', '); row.append(dot, name, note); return row; }));
-    const mine = members.find((p) => p.me), { tier, team, level, mode } = party.setup, fresh = now - choseAt < 1500; // pilihan baru butuh sebentar sampai ke host
+    const mine = members.find((p) => p.me), { tier, team, level, mode, sky } = party.setup, fresh = now - choseAt < 1500; // pilihan baru butuh sebentar sampai ke host
     for (const input of $('characters').querySelectorAll('input')) { const value = Number(input.value); input.disabled = members.some((p) => !p.me && p.character === value) || !canPlay(prefs.progress, value); if (mine && !fresh) input.checked = value === mine.character; }
     for (const input of $('tiers').querySelectorAll('input')) { const value = Number(input.value); input.disabled = guesting() || value > prefs.unlocked; if (guesting()) input.checked = value === tier; }
-    for (const [name, chosen] of [['level', level], ['mode', mode]]) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = guesting() || (name === 'level' && !levelOpen(prefs.records, value)); if (guesting()) input.checked = value === chosen; }
-    $('tiers-box').hidden = mode !== 0; $('levels-box').hidden = mode === DAILY;
+    for (const [name, chosen] of [['level', level], ['mode', mode], ['sky', sky]]) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = guesting() || (name === 'level' && !levelOpen(prefs.records, value)); if (guesting()) input.checked = value === chosen; }
+    $('tiers-box').hidden = $('weather-box').hidden = mode !== 0; $('levels-box').hidden = mode === DAILY; skyNote(guesting() ? sky : prefs.sky);
     setText($('team-note'), t('Web.PartyTeam', members.length, Math.max(0, team - members.length)));
   } else {
     for (const input of $('characters').querySelectorAll('input')) { input.disabled = !canPlay(prefs.progress, Number(input.value)); input.checked = Number(input.value) === prefs.character; }
     for (const input of $('tiers').querySelectorAll('input')) { input.disabled = Number(input.value) > prefs.unlocked; input.checked = Number(input.value) === prefs.tier; }
-    for (const name of ['level', 'mode']) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = name === 'level' && !levelOpen(prefs.records, value); input.checked = value === prefs[name]; }
-    $('tiers-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY;
+    for (const name of ['level', 'mode', 'sky']) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = name === 'level' && !levelOpen(prefs.records, value); input.checked = value === prefs[name]; }
+    $('tiers-box').hidden = $('weather-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY; skyNote(prefs.sky);
     setText($('team-note'), t('Web.TeamNote', prefs.team - 1));
   }
   $('host-open').disabled = partyStatus !== 'ready';
@@ -567,6 +601,14 @@ function readPad(dt) {
   else if (input.back && dialog) { if (dialog === $('pause')) closePause(); else dialog.querySelector('[data-close]')?.click(); }
 }
 
+// ---- Bunyi alam yang mengikuti keadaan: ombak pantai dan batu yang menggelinding
+function surroundings(dt) {
+  const tide = shape.find('Tide'), wash = S[K.Wash], x = S[K.Pos];
+  if (tide && wash > 0.05 && lastWash <= 0.05) { const near = 1 - clamp(Math.max(tide.from - x, x - tide.to) / 40, 0, 1); sound.play(Sound.Wave, x, S[K.Pos + 1] + 9, 0, 0.35 + 0.65 * near); if (near > 0.8) caption('Caption.Wave'); }
+  lastWash = wash; rumble -= dt;
+  if (S[K.Event] === Event.Boulder && S[K.CartX] > 0 && rumble <= 0) { rumble = 0.5; sound.play(Sound.Rumble, S[K.CartX], core.path(S[K.CartX]), S[K.Pos + 2], 0.9); }
+}
+
 // ---- Putaran utama
 let last = performance.now();
 function frame(stamp) {
@@ -586,11 +628,11 @@ function frame(stamp) {
   for (const cue of heardCues.splice(0)) onCue(cue);
   if (dt > 0) footsteps();
   moveCamera(dt, now);
-  view.house.update(S, now, stage === 'match' && guardRole(), stage === 'match'); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
+  view.house.update(S, now, stage === 'match' && guardRole(), stage === 'match', dt); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
 
-  const { cloud, rain } = view.world.state, live = stage === 'match';
-  tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0), 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);
-  sound.ambient({ wind: 0.25 + 0.4 * cloud + (S[K.Event] === Event.Gust && S[K.Started] ? 0.35 : 0), rain, river: riverSpan ? 1 - clamp(Math.max(riverSpan[0] - S[K.Pos], S[K.Pos] - riverSpan[1]) / 25, 0, 1) : 0, birds: 1 - cloud, music: prefs.music, tension }); sound.update(view.camera, direction);
+  const { cloud, rain, gale } = view.world.state, live = stage === 'match'; if (dt > 0) surroundings(dt);
+  tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0) + S[K.Topple], 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);
+  sound.ambient({ wind: Math.min(1, 0.25 + 0.3 * cloud + (S[K.Event] === Event.Gust && S[K.Started] ? 0.35 : 0.5 * gale)), rain, river: shape.find('Tide') ? 0.22 : riverSpan ? 1 - clamp(Math.max(riverSpan[0] - S[K.Pos], S[K.Pos] - riverSpan[1]) / 25, 0, 1) : 0, birds: 1 - cloud, music: prefs.music, tension }); sound.update(view.camera, direction);
   creak -= dt;
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); }

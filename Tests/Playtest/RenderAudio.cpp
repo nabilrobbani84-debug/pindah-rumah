@@ -24,7 +24,7 @@ int main(int Argc, char** Argv)
 {
     if (Argc < 2) { std::fprintf(stderr, "pakai: pr_render_audio <folder>\n"); return 2; }
     static const char* const Names[] = {"StepDirt", "StepMud", "StepWood", "StepWater", "WoodCreak", "BambooRub", "HouseImpact", "FurnitureThud", "Clatter",
-        "Splash", "Chicken", "Duck", "Shout", "GrandmaGasp", "GrandmaPraise", "Warning", "Click", "Fanfare", "Buffalo"};
+        "Splash", "Chicken", "Duck", "Shout", "GrandmaGasp", "GrandmaPraise", "Warning", "Click", "Fanfare", "Buffalo", "Thunder", "Collapse", "Rumble", "Wave"};
     static_assert(sizeof(Names) / sizeof(Names[0]) == static_cast<size_t>(SoundId::Count), "Nama tiap suara harus lengkap");
     const std::string Dir = Argv[1];
     for (int I = 0; I < static_cast<int>(SoundId::Count); ++I)
