@@ -64,7 +64,7 @@ Kamera tidak pernah menoleh sendiri, jadi pemain papan ketik tanpa tetikus akan 
 
 - Menu satu panel, HUD, jeda, setelan, cara main, main bersama, dan hasil. Belum ada pilihan mode atau level.
 - Tekstur dan suara dibuat dari rumus, jadi tidak ada aset berlisensi dan unduhan kecil.
-- Bahaya miring hanya terlihat dari satu lingkaran kecil di bawah layar. Benturan tidak mengguncang kamera dan tidak menyebut apa yang tertabrak.
+- Bahaya miring hanya terlihat dari satu lingkaran kecil di bawah layar. Benturan mengguncang kamera sedikit, tetapi tidak menyebut apa yang tertabrak.
 - Tokoh pemain sendiri sering tertutup rumah; hanya ada panah kecil di atas kepalanya.
 
 ## 7. Kinerja
@@ -116,7 +116,7 @@ Penghambatnya ada di GPU: padi dan rumput digambar penuh berapa pun jaraknya, da
 | A5 | Angkat, lalu tekan C di tengah jalan | Bot tetap mengangkat dan menyeret sisi pemain | Terbuka |
 | A6 | Coba memutar rumah | Tidak ada caranya | Terbuka |
 | A7 | Simpanan peramban berisi mutu gambar atau bahasa yang tidak dikenal | Gim berhenti di layar memuat, selamanya | Terbuka |
-| A8 | Tabrak batu atau pagar | Hanya bunyi dan debu; tidak jelas apa yang terjadi | Terbuka |
+| A8 | Tabrak batu atau pagar | Bunyi, debu, dan guncangan kecil; tidak jelas apa yang tertabrak | Terbuka |
 | A9 | Main hanya dengan papan ketik, tahan W | Kamera tidak mengikuti belokan, rumah keluar jalur | Terbuka |
 | A10 | Pindah pegangan ke tempat yang tidak biasa | Bot tidak menyesuaikan; satu sudut kosong dan terseret | Terbuka |
 

@@ -48,6 +48,7 @@ private:
     Vec3 Noise;
     double NextThink = 0.0;
     double WaitTime = 0.0;
+    double HoldTime = 0.0; // menahan rumah sampai pemimpin yang terjatuh kembali
     bool bResting = false;
     BotCommand Last;
 };

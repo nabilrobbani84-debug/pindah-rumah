@@ -4,7 +4,8 @@
 // diberi nomor urut dan diulang sampai diterima. Isi dari halaman lain tidak dipercaya dan selalu diperiksa.
 import { core, lobby, SessionPhase, JoinErrors, K, MAX_PLAYERS } from './core.js';
 
-const VERSION = 1, SEND_EVERY = 0.05, IDLE_EVERY = 1, AWAY_AFTER = 3, GONE_AFTER = 3, HOST_LOST_AFTER = 8, OFFLINE_AFTER = 2;
+export const VERSION = 2;
+const SEND_EVERY = 0.05, IDLE_EVERY = 1, AWAY_AFTER = 3, GONE_AFTER = 3, HOST_LOST_AFTER = 8, OFFLINE_AFTER = 2;
 const list = (value, max) => (Array.isArray(value) ? value.slice(0, max) : []);
 const number = (value, low, high, other = low) => (Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : other);
 const whole = (value, low, high, other = low) => Math.trunc(number(value, low, high, other));
@@ -50,7 +51,7 @@ export function makeParty(room, key) {
     if (id >= 0 && id !== member.input) {
       member.input = id; member.at = member.heard = now;
       if (member.away) { member.away = false; core.person(member.slot, true); events.push({ type: 'back', name: member.name }); dirty = true; }
-      core.remote(member.slot, number(row[1], -1, 1, 0), number(row[2], -1, 1, 0), number(row[3], -1, 1, -1), whole(row[4], 0, 7, 0));
+      core.remote(member.slot, number(row[1], -1, 1, 0), number(row[2], -1, 1, 0), number(row[3], -1, 1, -1), whole(row[4], 0, 31, 0));
     }
     for (const request of list(requests, 8)) {
       const id = whole(request?.[0], 0, 1e9, 0); if (id <= member.done) continue;
@@ -188,7 +189,7 @@ export function makeParty(room, key) {
     finish(result) { if (state !== 'host') return; score = [result.time, result.house, result.furniture, result.grandma, result.teamwork, result.total, result.stars, result.next ? 1 : 0, short(result.seconds)]; lobby.finish(); dirty = true; },
     reopen() { if (state !== 'host') return; lobby.reopen(); match = 0; score = null; dirty = true; },
     setHidden(value) { hidden = value; input = [0, 0, input[2], 0]; dirty = true; this.send(0); },
-    move(x, y, lift, brace, interact, push) { input = [short(x), short(y), lift, (brace ? 1 : 0) | (interact ? 2 : 0) | (push ? 4 : 0)]; },
+    move(x, y, lift, brace, interact, push, turn = 0) { input = [short(x), short(y), lift, (brace ? 1 : 0) | (interact ? 2 : 0) | (push ? 4 : 0) | (turn < 0 ? 8 : turn > 0 ? 16 : 0)]; },
     act(kind, value = -1) { actions = [...actions, [++actionId, kind, value]].slice(-6); dirty = true; }, // 1 pegang, 2 lepas, 3 aba-aba
     cue(q) { if (state === 'host' && match) cues.push({ at: now, row: [++cueId, q.type, q.a, q.b, short(q.value), ...q.pos.map(short)] }); },
     // Panggil di awal frame. Mengembalikan kejadian yang perlu ditampilkan.

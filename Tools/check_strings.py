@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PREFIXES = "Balance|Caption|Character|Error|Event|Game|Hud|Item|Lobby|Menu|Notice|Prompt|Results|Role|Section|Settings|Status|Tier|Tip|Tutorial|Web"
+PREFIXES = "Balance|Caption|Character|Error|Event|Game|Hud|Item|Lobby|Menu|Notice|Obstacle|Prompt|Results|Role|Section|Settings|Status|Tier|Tip|Tutorial|Web"
 PATTERN = re.compile(rf'["\']((?:{PREFIXES})\.[A-Za-z0-9%]+)["\']')
 # Kunci berindeks ("Tier.%d") dengan rentang yang dipakai kode.
 RANGES = {"Character.%d": range(0, 8), "Tier.%d": range(1, 4), "Tip.%d": range(0, 4)}

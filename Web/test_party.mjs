@@ -12,6 +12,7 @@ async function load(id) {
   return { ...(await import(new URL('core.js', at))), ...(await import(new URL('party.js', at))) };
 }
 const modules = await Promise.all(Array.from({ length: 9 }, (_, i) => load(`p${i}`)));
+const { VERSION } = modules[0];
 
 let seed = 1; const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -184,8 +185,8 @@ for (const [count, net] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, n
   run(net, all, 12, () => { evil.room.presence(fake()); victim.page.mine = { ...victim.page.mine, ...fake(), to: 'peer0' }; victim.page.dirty = true; for (const p of all) p.party.sessions(); });
   const { K } = players[0].m; for (const p of all) assert(p.S.every(Number.isFinite)); assert(players[0].S[K.Pos] > 5); assert.equal(players[0].party.phase, 2);
   // Host palsu mengirim data rusak kepada tamunya.
-  const host = net.connect('host-palsu'), guest = new Player(net, 7, 'Tamu', { peer: 'tamu' }); guest.party.leave(); host.room.presence({ v: 1, host: { p: 2, m: 7, s: [[1, 'tamu', 'Tamu', 1, 0, 1]] } }); run(net, [guest], 0.5); guest.party.join('host-palsu', guest.profile); run(net, [guest], 0.5); assert.equal(guest.stage, 'match');
-  run(net, [guest], 6, () => { host.room.presence({ v: 1, host: { p: any(), m: 7, s: random() < 0.5 ? any() : [any(), [1, 'tamu', any(), any(), any(), any()]], r: any(), x: any(), t: any() }, game: { m: 7, s: random() < 0.5 ? any() : btoa(String.fromCharCode(...Array.from({ length: 70 }, () => Math.floor(random() * 256)))), q: [any(), [any(), 1, 2, 3, 4, 5, 6, 7]], a: any(), i: any() } }); if (guest.S) assert(guest.S.every(Number.isFinite)); });
+  const host = net.connect('host-palsu'), guest = new Player(net, 7, 'Tamu', { peer: 'tamu' }); guest.party.leave(); host.room.presence({ v: VERSION, host: { p: 2, m: 7, s: [[1, 'tamu', 'Tamu', 1, 0, 1]] } }); run(net, [guest], 0.5); guest.party.join('host-palsu', guest.profile); run(net, [guest], 0.5); assert.equal(guest.stage, 'match');
+  run(net, [guest], 6, () => { host.room.presence({ v: VERSION, host: { p: any(), m: 7, s: random() < 0.5 ? any() : [any(), [1, 'tamu', any(), any(), any(), any()]], r: any(), x: any(), t: any() }, game: { m: 7, s: random() < 0.5 ? any() : btoa(String.fromCharCode(...Array.from({ length: 70 }, () => Math.floor(random() * 256)))), q: [any(), [any(), 1, 2, 3, 4, 5, 6, 7]], a: any(), i: any() } }); if (guest.S) assert(guest.S.every(Number.isFinite)); });
 }
 rmSync(new URL('web-test/', ROOT), { recursive: true, force: true });
 console.log(report.join('\n')); console.log('Main bersama lolos: 3 perjalanan penuh, main lagi, prediksi, putus dan kembali, batas lobi, data jahat.');

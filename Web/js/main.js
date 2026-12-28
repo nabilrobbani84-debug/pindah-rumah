@@ -3,14 +3,15 @@ import texts from './strings.js';
 import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, SectionStart, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
+import { defaults, readPrefs } from './prefs.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- Pilihan yang disimpan di peramban ini
-const prefs = { lang: 'id', quality: coarse ? 1 : 2, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, best: {} };
-try { Object.assign(prefs, JSON.parse(localStorage.getItem('pindah-rumah') || '{}')); } catch { /* penyimpanan bisa diblokir */ }
+let saved = null; try { saved = JSON.parse(localStorage.getItem('pindah-rumah') || 'null'); } catch { /* penyimpanan bisa diblokir */ }
+const prefs = readPrefs(saved, defaults({ coarse, calm }));
 const save = () => { try { localStorage.setItem('pindah-rumah', JSON.stringify(prefs)); } catch { /* tidak wajib */ } };
 const t = (key, ...values) => (texts[prefs.lang][key] ?? key).replace(/\{(\d)\}/g, (_, i) => values[i] ?? '');
 const setText = (element, value) => { if (element.textContent !== value) element.textContent = value; };
@@ -28,7 +29,7 @@ await progress(50);
 const canvas = $('view');
 try {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const [textures, kitModule, world, house, figures] = await Promise.all(['./textures.js', './kit.js', './world.js', './house.js', './figures.js'].map((file) => import(file)));
+  const [textures, kitModule, world, house, figures, markers] = await Promise.all(['./textures.js', './kit.js', './world.js', './house.js', './figures.js', './markers.js'].map((file) => import(file)));
   kit = kitModule;
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.localClippingEnabled = true;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
@@ -37,17 +38,20 @@ try {
   const built = world.buildWorld(scene, renderer, maps, materials, core.obstacles());
   await progress(90);
   view = { renderer, scene, camera, world: built, house: house.buildHouse(scene, materials), figures: figures.buildFigures(scene, maps), swatch: figures.swatch };
-  view.arrow = new T.Mesh(new T.ConeGeometry(0.13, 0.26, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: 0xf7bd3e, depthTest: false, transparent: true })); view.arrow.renderOrder = 21; scene.add(view.arrow);
+  view.markers = markers.buildMarkers(scene, view.figures, view.house.root);
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
 // ---- Keadaan
 let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], role = 'carrier', seats = '', matchTier = 1;
+let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0];
+const obstacles = core.obstacles(), OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart'];
 let party = null, partyStatus = 'connecting'; // connecting, ready, off
 const hosting = () => party?.state === 'host', guesting = () => party?.state === 'guest', together = () => !!party && party.state !== 'off';
 const keys = new Set(), touch = { on: false, stick: null, x: 0, y: 0, look: null, held: new Set() };
-const cam = { yaw: 0, pitch: -20, pivot: new T.Vector3(), distance: 12, snap: true };
+const cam = { yaw: 0, pitch: -20, pivot: new T.Vector3(), distance: 12, snap: true, touched: -9 };
 const TIERS = [0.35, 0.6, 0.85];
 const nameOf = (slot) => (stage === 'match' && slot === S?.[K.Human] ? t('Web.You') : names[slot] || t(`Character.${order[slot] ?? slot}`));
+const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const houseYaw = () => { const [w, x, y, z] = [S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]]; return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); };
 
 // Tokoh per slot: pilihan orang dulu, lalu bot memakai yang tersisa. Semua halaman menghitung urutan yang sama.
@@ -58,7 +62,7 @@ function dress(members) {
 }
 // started = kejadian 'start' dari party.js; tanpa itu pertandingan dimainkan sendiri bersama bot.
 function begin(next, started = null) {
-  stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true;
+  stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true; cam.touched = -9; lastMode = -1; lastBalance = 0; moving = [0, 0];
   const human = next === 'match';
   const seed = Math.floor(Math.random() * 1e9);
   dress(started ? started.members : human ? [{ slot: 0, character: prefs.character, name: '' }] : []);
@@ -85,9 +89,11 @@ function moveVector() {
 const held = (key) => keys.has(key) || touch.held.has(key);
 function sendInput() {
   const mode = S[K.MyMode];
-  if (mode !== Mode.Carrying) lifted = false;
-  const [x, y] = moveVector();
-  const input = [x, y, held('Space') ? 1 : lifted ? 0 : -1, held('ShiftLeft') || held('ShiftRight'), held('KeyE'), held('KeyF')];
+  // Memegang rumah yang sedang terangkat berarti langsung ikut menahannya.
+  if (mode !== Mode.Carrying) lifted = false; else if (lastMode !== Mode.Carrying && S[K.Balance] !== 0) lifted = true;
+  lastMode = mode;
+  const [x, y] = moving = moveVector();
+  const input = [x, y, held('Space') ? 1 : lifted ? 0 : -1, held('ShiftLeft') || held('ShiftRight'), held('KeyE'), held('KeyF'), (held('KeyX') ? 1 : 0) - (held('KeyZ') ? 1 : 0)];
   core.input(...input); if (guesting()) party.move(...input);
 }
 // Tamu tidak mengubah keadaan sendiri; permintaannya dikirim ke host.
@@ -117,7 +123,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (stage === 'match') openPause(); sound.pause(true); } else if (!paused) sound.pause(false);
 });
 
-const turnCamera = (dx, dy) => { cam.yaw += dx * 0.0042 * prefs.look; cam.pitch = clamp(cam.pitch - dy * 0.24 * prefs.look, -65, 20); };
+const turnCamera = (dx, dy) => { cam.touched = performance.now() / 1000; cam.yaw += dx * 0.0042 * prefs.look; cam.pitch = clamp(cam.pitch - dy * 0.24 * prefs.look, -65, 20); };
 canvas.addEventListener('pointerdown', (event) => {
   if (stage !== 'match' || paused) return;
   sound.start(); canvas.focus({ preventScroll: true });
@@ -148,7 +154,7 @@ document.addEventListener('pointerlockchange', () => { const locked = document.p
 function restStick() { touch.stick = null; touch.x = touch.y = 0; $('stick').hidden = !touch.on || stage !== 'match'; $('stick').className = 'rest'; $('stick').removeAttribute('style'); $('stick').firstElementChild.style.transform = ''; }
 function buildTouch() {
   document.body.classList.toggle('touch', touch.on); $('touch').hidden = !touch.on; restStick();
-  const buttons = guardRole() ? [['KeyE', 'Web.TouchHold', 'big'], ['KeyF', 'Web.TouchPush'], ['KeyQ', 'Web.TouchCallout']] : [['KeyC', 'Web.TouchLower'], ['KeyQ', 'Web.TouchCallout'], ['ShiftLeft', 'Web.TouchBrace'], ['KeyE', 'Web.TouchGrab'], ['Space', 'Web.TouchLift', 'big']];
+  const buttons = guardRole() ? [['KeyE', 'Web.TouchHold', 'big'], ['KeyF', 'Web.TouchPush'], ['KeyQ', 'Web.TouchCallout']] : [['KeyZ', 'Web.TouchTurnLeft'], ['KeyX', 'Web.TouchTurnRight'], ['KeyC', 'Web.TouchLower'], ['KeyQ', 'Web.TouchCallout'], ['ShiftLeft', 'Web.TouchBrace'], ['KeyE', 'Web.TouchGrab'], ['Space', 'Web.TouchLift', 'big']];
   $('touch').replaceChildren(...buttons.map(([code, key, size]) => {
     const button = document.createElement('button'); button.type = 'button'; button.textContent = t(key); button.dataset.code = code; if (size) button.className = size;
     button.addEventListener('pointerdown', (event) => { event.preventDefault(); try { button.setPointerCapture(event.pointerId); } catch { /* abaikan */ } touch.held.add(code); button.classList.add('on'); press(code); });
@@ -157,7 +163,7 @@ function buildTouch() {
   }));
 }
 // Petunjuk menyebut tombol papan ketik; di layar sentuh diganti nama tombol yang tampak.
-const touchNames = { E: () => t(guardRole() ? 'Web.TouchHold' : 'Web.TouchGrab'), Spasi: () => t('Web.TouchLift'), Space: () => t('Web.TouchLift'), C: () => t('Web.TouchLower'), Shift: () => t('Web.TouchBrace'), Q: () => t('Web.TouchCallout'), F: () => t('Web.TouchPush'), WASD: () => '◎' };
+const touchNames = { E: () => t(guardRole() ? 'Web.TouchHold' : 'Web.TouchGrab'), Spasi: () => t('Web.TouchLift'), Space: () => t('Web.TouchLift'), C: () => t('Web.TouchLower'), Shift: () => t('Web.TouchBrace'), Q: () => t('Web.TouchCallout'), F: () => t('Web.TouchPush'), Z: () => t('Web.TouchTurnLeft'), X: () => t('Web.TouchTurnRight'), WASD: () => '◎' };
 const shown = new WeakMap();
 function setKeyed(element, value) {
   if (shown.get(element) === value) return; shown.set(element, value);
@@ -177,7 +183,12 @@ function onCue(q) {
   const house = [S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]], o = PLAYERS + clamp(q.a, 0, 7) * PLAYER_SIZE, player = S[o] ? [S[o + 3], S[o + 4], S[o + 5]] : house, live = stage === 'match';
   const say = (key, kind, ...values) => { if (live) notice(t(key, ...values), kind); }, w = view.world;
   switch (q.type) {
-    case Cue.HouseImpact: { const hit = clamp(q.value / 2, 0.15, 1); sound.play(Sound.HouseImpact, ...q.pos, hit); sound.play(Sound.WoodCreak, ...house, hit * 0.7); w.burst('dust', ...q.pos, Math.round(6 + 14 * hit), 1.6, 0.1); if (hit > 0.4) caption('Caption.Impact'); break; }
+    case Cue.HouseImpact: { const hit = clamp(q.value / 2, 0.15, 1); sound.play(Sound.HouseImpact, ...q.pos, hit); sound.play(Sound.WoodCreak, ...house, hit * 0.7); w.burst('dust', ...q.pos, Math.round(6 + 14 * hit), 1.6, 0.1); if (hit > 0.4) caption('Caption.Impact');
+      if (q.a >= 0 && live) { // -1 berarti tiang mendarat di tanah
+        shake = Math.max(shake, 0.35 + 0.5 * hit); flash('Hud.House');
+        if (core.clock - hitAt > 2 || core.clock < hitAt) { hitAt = core.clock; say('Notice.Hit', 'bad', t(OBSTACLES[obstacles[q.a]?.kind ?? 5])); } // gerobak ditambahkan di tengah jalan
+      }
+      break; }
     case Cue.EventWarning: if (live) sound.ui(Sound.Warning, 0.55); break;
     case Cue.PlayerSlipped: sound.play(Sound.Shout, ...player, 0.8); sound.play(Sound.StepMud, ...player, 0.9); w.burst('mud', ...player, 16, 2.6, 0.05); say('Notice.Slipped', 'bad', nameOf(q.a)); break;
     case Cue.PlayerSwept: sound.play(Sound.Splash, ...player, 1); w.burst('water', ...player, 24, 3.4, 0.06); say('Notice.Swept', 'bad', nameOf(q.a)); break;
@@ -227,6 +238,7 @@ function buildHud() {
   for (const old of $('track').querySelectorAll('b')) old.remove();
   for (const x of SectionStart.slice(1, 7)) { const tick = document.createElement('b'); tick.style.left = `${(x / 206) * 100}%`; $('track').append(tick); }
 }
+function flash(key) { const box = meters[key]?.parentElement; if (!box) return; box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit'); }
 const tone = (v) => (v > 0.6 ? 'var(--good)' : v > 0.3 ? 'var(--warn)' : 'var(--bad)');
 // Daftar tim dan papan nama mengikuti slot yang terisi; tamu baru mengetahuinya dari snapshot pertama.
 function buildTeam() {
@@ -257,6 +269,13 @@ function updateHud(now) {
   const tilt = S[K.Tilt], state = S[K.Balance], turn = Math.atan2(S[K.UpY], S[K.UpX]) + (guardRole() ? 0 : houseYaw()) - cam.yaw, r = Math.min(37, tilt * 2.3);
   $('bubble').setAttribute('cx', (Math.sin(turn) * r).toFixed(1)); $('bubble').setAttribute('cy', (-Math.cos(turn) * r).toFixed(1));
   const color = state === 3 ? 'var(--bad)' : state === 2 ? 'var(--warn)' : 'var(--good)'; $('bubble').style.fill = color; $('balance-text').style.color = color; setText($('balance-text'), t(Balance[state]));
+  // Tepi layar di sisi yang rendah ikut memberi tahu, supaya mata tidak perlu mencari alat ukur.
+  const risk = state >= 2 && S[K.Phase] === Phase.Carrying ? clamp((tilt - 4) / 8, 0.25, 1) : 0, glow = $('danger');
+  glow.style.opacity = (risk * 0.75).toFixed(2); if (risk) { glow.style.transform = `translate(${(Math.sin(turn) * 50).toFixed(1)}vw, ${(-Math.cos(turn) * 50).toFixed(1)}vh)`; glow.style.setProperty('--glow', color); }
+  $('balance').classList.toggle('alarm', state === 3);
+  if (state === 3 && lastBalance !== 3 && core.clock > alarmAt) { alarmAt = core.clock + 4; sound.ui(Sound.Warning, 0.5); sound.play(Sound.WoodCreak, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 1); }
+  if (core.clock < alarmAt - 5) alarmAt = 0; // pertandingan baru
+  lastBalance = state;
 
   for (const mate of $('team').children) {
     const slot = Number(mate.dataset.slot), o = PLAYERS + slot * PLAYER_SIZE, mode = S[o + 2]; let text = mode === Mode.Down ? t('Status.Down') : mode === Mode.Inside ? t('Status.Inside') : t('Status.Free');
@@ -291,7 +310,12 @@ function moveCamera(dt, now) {
     camera.clearViewOffset();
     const o = PLAYERS + Math.max(0, S[K.Human]) * PLAYER_SIZE, mode = S[K.MyMode]; me.copy(kit.at(S[o + 3], S[o + 4], S[o + 5]));
     if (guardRole()) { pivot.copy(housePos).lerp(me, 0.6); distance = 6.6; pitch = clamp(pitch, -68, -30); cam.pitch = pitch; yaw += houseYaw(); }
-    else if (mode === Mode.Carrying) { pivot.copy(housePos).lerp(me, 0.25); pivot.y += 0.6; distance = 12.5; }
+    else if (mode === Mode.Carrying) {
+      pivot.copy(housePos).lerp(me, 0.25); pivot.y += 0.6; distance = 12.5;
+      // Kalau kamera tidak disentuh, pandangan menoleh pelan ke arah jalur. Menahan W saja cukup untuk mengikuti belokan.
+      const along = Math.atan2(core.path(S[K.Pos] + 6) - core.path(S[K.Pos]), 6);
+      if (prefs.follow && now - cam.touched > 2 && Math.hypot(...moving) > 0.3 && Math.abs(wrap(Math.atan2(moving[1], moving[0]) - along)) < 1.2) { cam.yaw += wrap(along - cam.yaw) * (1 - Math.exp(-0.9 * dt)); yaw = cam.yaw; }
+    }
     else { pivot.copy(me); pivot.y += 1.35; distance = mode === Mode.Down ? 5 : 6.8; }
   }
   if (aspect < 0.8) { distance *= 1.3; fov = 62; }
@@ -303,8 +327,6 @@ function moveCamera(dt, now) {
   if (prefs.shake && shake > 0) { const a = shake * shake * 0.28; eye.x += Math.sin(now * 61) * a; eye.y += Math.sin(now * 53 + 1) * a; eye.z += Math.sin(now * 47 + 2) * a; }
   camera.position.copy(eye); camera.lookAt(cam.pivot);
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  view.arrow.visible = stage === 'match' && !guardRole();
-  if (view.arrow.visible) { view.figures.head(S, Math.max(0, S[K.Human]), view.arrow.position); view.arrow.position.y += 0.62 + (calm ? 0 : 0.05 * Math.sin(now * 4)); view.arrow.rotation.y = now * 1.5; }
 }
 
 // ---- Mutu gambar dan ukuran layar
@@ -355,8 +377,8 @@ function buildMenu() {
   $('nickname').value = prefs.name; $('nickname').placeholder = t(`Character.${prefs.character}`);
   $('tier-note').textContent = prefs.unlocked < 3 ? t('Results.TryAgain') : ''; $('tier-note').hidden = prefs.unlocked >= 3;
   $('teams').replaceChildren(...[4, 5, 6, 7, 8].map((i) => radio('team', i, [String(i)], i === prefs.team))); $('team-note').textContent = t('Web.TeamNote', prefs.team - 1);
-  const rows = [['WASD', 'Web.KeyMove'], ['', 'Web.KeyLook'], ['E', 'Web.KeyGrab'], ['Space', 'Web.KeyLift'], ['C', 'Web.KeyLower'], ['Shift', 'Web.KeyBrace'], ['Q', 'Web.KeyCallout'], ['F', 'Web.KeyPush'], ['Esc', 'Web.KeyPause']];
-  $('keys').replaceChildren(...rows.flatMap(([key, text]) => { const a = document.createElement('div'), b = document.createElement('p'); if (key) { const k = document.createElement('kbd'); k.textContent = key === 'Space' && prefs.lang === 'id' ? 'Spasi' : key; a.append(k); } else a.textContent = t('Web.Mouse'); b.textContent = t(text); return [a, b]; }));
+  const rows = [['WASD', 'Web.KeyMove'], ['', 'Web.KeyLook'], ['E', 'Web.KeyGrab'], ['Space', 'Web.KeyLift'], ['C', 'Web.KeyLower'], ['Z X', 'Web.KeyTurn'], ['Shift', 'Web.KeyBrace'], ['Q', 'Web.KeyCallout'], ['F', 'Web.KeyPush'], ['Esc', 'Web.KeyPause']];
+  $('keys').replaceChildren(...rows.flatMap(([key, text]) => { const a = document.createElement('div'), b = document.createElement('p'); if (key) { a.className = 'pair'; for (const one of key.split(' ')) { const k = document.createElement('kbd'); k.textContent = one === 'Space' && prefs.lang === 'id' ? 'Spasi' : one; a.append(k); } } else a.textContent = t('Web.Mouse'); b.textContent = t(text); return [a, b]; }));
   buildSettings();
 }
 function buildSettings() {
@@ -366,7 +388,7 @@ function buildSettings() {
   const quality = document.createElement('fieldset'), legend = document.createElement('legend'), options = document.createElement('div'); legend.textContent = t('Settings.Quality'); options.className = 'options three';
   options.append(...['Low', 'Medium', 'High'].map((name, i) => radio('quality', i, [t(`Settings.${name}`)], i === prefs.quality))); options.addEventListener('change', (event) => { prefs.quality = Number(event.target.value); applyQuality(); save(); }); quality.append(legend, options);
   const english = document.createElement('input'); english.type = 'checkbox'; english.checked = prefs.lang === 'en'; english.addEventListener('change', () => { prefs.lang = english.checked ? 'en' : 'id'; save(); buildMenu(); if (stage === 'match') { buildHud(); buildTouch(); } });
-  $('fields').replaceChildren(quality, range('Settings.Volume', 'volume', 0, 1), range('Settings.Music', 'music', 0, 1), range('Settings.Look', 'look', 0.3, 2.5), range('Settings.HudScale', 'hud', 0.85, 1.4), check('Settings.CameraMotion', 'shake'), check('Settings.ColorSafe', 'colorSafe'), check('Settings.Captions', 'captions'), check('Settings.Tutorial', 'tutorial'), field('Settings.English', english));
+  $('fields').replaceChildren(quality, range('Settings.Volume', 'volume', 0, 1), range('Settings.Music', 'music', 0, 1), range('Settings.Look', 'look', 0.3, 2.5), range('Settings.HudScale', 'hud', 0.85, 1.4), check('Settings.CameraMotion', 'shake'), check('Settings.CameraFollow', 'follow'), check('Settings.ColorSafe', 'colorSafe'), check('Settings.Captions', 'captions'), check('Settings.Tutorial', 'tutorial'), field('Settings.English', english));
 }
 function applyPrefs() { document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); sound.setVolume(prefs.volume); save(); }
 $('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
@@ -461,7 +483,7 @@ function frame(stamp) {
   for (const cue of heardCues.splice(0)) onCue(cue);
   if (dt > 0) footsteps();
   moveCamera(dt, now);
-  view.house.update(S, now, stage === 'match' && guardRole()); view.figures.update(S); view.world.update(S, now, dt, view.camera, housePos);
+  view.house.update(S, now, stage === 'match' && guardRole()); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm }); view.world.update(S, now, dt, view.camera, housePos);
 
   const { cloud, rain } = view.world.state, live = stage === 'match';
   tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0), 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);

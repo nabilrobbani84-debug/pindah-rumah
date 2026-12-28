@@ -87,7 +87,7 @@ export const core = {
     return !!wasm.pr_receive(raw.length, core.clock, at, guardItem);
   },
   autopilot: (on) => wasm.pr_autopilot(on ? 1 : 0),
-  input: (x, y, lift, brace, interact, push) => wasm.pr_input(x, y, lift, brace, interact, push),
+  input: (x, y, lift, brace, interact, push, turn = 0) => wasm.pr_input(x, y, lift, turn, brace, interact, push), // turn: -1 kiri, 1 kanan
   grab: (grip) => wasm.pr_grab(grip),
   release: () => wasm.pr_release(),
   callout: () => wasm.pr_callout(),

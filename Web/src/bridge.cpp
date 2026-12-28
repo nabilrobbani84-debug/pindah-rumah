@@ -344,12 +344,13 @@ void NewGame(double Seed, double Difficulty, double Skill, double Delay)
 }
 
 // Input dari halaman lain tidak dipercaya: nilai tak hingga ditolak dan besarnya dibatasi.
-void SetHumanInput(int Slot, double X, double Y, double Lift, bool bBrace, bool bInteract, bool bPush)
+void SetHumanInput(int Slot, double X, double Y, double Lift, double Turn, bool bBrace, bool bInteract, bool bPush)
 {
-    if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Lift)) { return; }
+    if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Lift) || !std::isfinite(Turn)) { return; }
     PlayerInput& In = G->Inputs[Slot];
     In.Move = ClampLength({Clamp(X, -1.0, 1.0), Clamp(Y, -1.0, 1.0), 0.0}, 1.0);
     In.Lift = Clamp(Lift, -1.0, 1.0);
+    In.Turn = Clamp(Turn, -1.0, 1.0);
     In.bBrace = bBrace;
     In.bInteract = bInteract;
     In.bPush = bPush;
@@ -379,9 +380,9 @@ void PR_EXPORT(pr_start)(double Seed, int Team, int bHuman, int bGuard, double D
     G->Buffer.Push(CaptureSnapshot(G->Sim), 0.0);
 }
 
-void PR_EXPORT(pr_input)(double X, double Y, double Lift, int bBrace, int bInteract, int bPush)
+void PR_EXPORT(pr_input)(double X, double Y, double Lift, double Turn, int bBrace, int bInteract, int bPush)
 {
-    if (G && G->Human >= 0) { SetHumanInput(G->Human, X, Y, Lift, bBrace != 0, bInteract != 0, bPush != 0); }
+    if (G && G->Human >= 0) { SetHumanInput(G->Human, X, Y, Lift, Turn, bBrace != 0, bInteract != 0, bPush != 0); }
 }
 
 // Bot memegang kendali slot manusia. Dipakai uji otomatis untuk melewati jalur input yang sama dengan pemain.
@@ -473,7 +474,7 @@ void PR_EXPORT(pr_person)(int Slot, int bOn)
 }
 void PR_EXPORT(pr_remote)(int Slot, double X, double Y, double Lift, int Flags)
 {
-    if (IsPerson(Slot) && !G->bGuest) { SetHumanInput(Slot, X, Y, Lift, (Flags & 1) != 0, (Flags & 2) != 0, (Flags & 4) != 0); }
+    if (IsPerson(Slot) && !G->bGuest) { SetHumanInput(Slot, X, Y, Lift, ((Flags & 16) != 0 ? 1.0 : 0.0) - ((Flags & 8) != 0 ? 1.0 : 0.0), (Flags & 1) != 0, (Flags & 2) != 0, (Flags & 4) != 0); }
 }
 // Permintaan sesaat dari pemain lain: 1 pegang, 2 lepas, 3 aba-aba. MatchSim memeriksa jarak dan perannya.
 int PR_EXPORT(pr_remote_do)(int Slot, int Kind, int Value)
@@ -522,6 +523,7 @@ void PR_EXPORT(pr_step)(double Now)
         G->Sim.SetInput(I, K.Input);
         G->Inputs[I] = K.Input;
         if (K.Grab >= 0) { G->Sim.RequestGrab(I, K.Grab); }
+        if (K.bRelease) { G->Sim.RequestRelease(I); }
         if (K.bCallout) { G->Sim.RequestCallout(I); }
     }
     WalkHumans();

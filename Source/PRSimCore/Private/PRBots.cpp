@@ -208,10 +208,12 @@ BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
 
     if (L.Holding == 0)
     {
-        // Pemimpin terjatuh: tahan rumah di tempat. Pemimpin pergi: turunkan dan tunggu.
-        if (L.Down > 0 && !bGrounded) { Out.Input.Lift = 0.0; Out.Input.bBrace = true; }
+        // Pemimpin terjatuh: tahan rumah di tempat sampai ia sempat kembali. Pemimpin pergi: turunkan dan tunggu.
+        HoldTime = L.Down > 0 ? 4.0 : HoldTime - Lerp(0.35, 0.10, Skill);
+        if (HoldTime > 0.0 && !bGrounded) { Out.Input.Lift = 0.0; Out.Input.bBrace = true; }
         return Out;
     }
+    HoldTime = 0.0;
     const Holders Now = ReadHolders(M, Humans);
     if (bGrounded && L.Holding == L.Present)
     {
