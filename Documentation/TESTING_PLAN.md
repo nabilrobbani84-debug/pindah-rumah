@@ -9,8 +9,8 @@ Terakhir dijalankan 28 Desember 2026. Baris Blender dan Unreal berasal dari 25 d
 | Unit dan fungsional | `Tools/test_core.sh` | 90 dari 90 tes lulus |
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
-| Main bersama versi web | `Web/test_party.mjs` | Empat perjalanan penuh (4, 5, dan 8 orang, dua level, dua mode) pada jaringan tiruan; claude.ai sungguhan **BELUM DIUJI** |
-| Versi web | `Web/test.mjs` | 40 pertandingan penuh, 19 suara, simpanan, rekor, bayangan, dan pemetaan gamepad |
+| Main bersama versi web | `Web/test_party.mjs` | Lima perjalanan penuh (4, 5, dan 8 orang, dua level, tiga mode) pada jaringan tiruan, termasuk pakaian dan hadiah tiap tamu; claude.ai sungguhan **BELUM DIUJI** |
+| Versi web | `Web/test.mjs` | 40 pertandingan penuh, 19 suara, simpanan, rekor, kemajuan, bayangan, dan pemetaan gamepad |
 | Lint | `Tools/lint.sh` | Lolos: ESLint, sintaks Python dan bash |
 | Playtest bot | `pr_playtest` | 1.020 dari 1.020 perjalanan selesai di dua level dan dua mode |
 | Teks | `Tools/check_strings.py` | 262 kunci lengkap dalam 2 bahasa |

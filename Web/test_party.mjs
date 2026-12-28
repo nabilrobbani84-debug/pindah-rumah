@@ -52,9 +52,9 @@ class Net {
 class Player {
   constructor(net, index, name, options = {}) {
     Object.assign(this, { net, index, name, m: modules[index], page: net.connect(options.peer ?? `peer${index}`, options.by), log: [], stage: 'menu', spare: 0, S: null, hands: true, press: 0, finish: 0 });
-    this.party = this.m.makeParty(this.page.room, options.key ?? `kunci${index}`); this.guard = !!options.guard; this.character = options.character ?? index % 8;
+    this.party = this.m.makeParty(this.page.room, options.key ?? `kunci${index}`); this.guard = !!options.guard; this.character = options.character ?? index % 8; this.wear = options.wear ?? [index % 6, (index + 2) % 6];
   }
-  get profile() { return { name: this.name, character: this.character, guard: this.guard }; }
+  get profile() { return { name: this.name, character: this.character, guard: this.guard, wear: this.wear }; }
   frame(dt) {
     const { core, STEP, K, Phase } = this.m, { party } = this;
     for (const event of party.tick(dt)) {
@@ -63,7 +63,7 @@ class Player {
         this.stage = 'match'; this.slot = event.slot; this.finish = 0;
         // Tim yang wajar menyebar di sekeliling rumah. Bila semua di belakang, bagian depan terseret dan rumah jauh lebih lambat.
         const carriers = event.members.filter((p) => !p.guard && !p.isGuard).map((p) => p.slot); this.wantGrip = (carriers.length === 3 ? [1, 5, 9] : [0, 4, 3, 7, 9, 8, 1, 5])[carriers.indexOf(this.slot)] ?? -1;
-        if (party.state === 'host') core.startParty({ seed: this.seed ?? 5, level: event.level, mode: event.mode, team: event.team, difficulty: 0.35, slot: event.slot });
+        if (party.state === 'host') { core.startParty({ seed: this.seed ?? 5, level: event.level, mode: event.mode, team: event.team, difficulty: 0.35, slot: event.slot }); this.start = event; }
       }
       if (event.type === 'lobby' || event.type === 'closed') this.stage = 'menu';
     }
@@ -71,7 +71,7 @@ class Player {
       this.spare += dt;
       while (this.spare >= STEP) { this.spare -= STEP; this.play(); core.step(); }
       this.S = core.view(this.spare, dt);
-      if (party.state === 'host') { for (const cue of core.takeCues()) party.cue(cue); if (this.S[K.Phase] === Phase.Finished && !this.finish) this.finish = core.clock; if (this.finish && core.clock > this.finish + 3 && party.phase === 2) party.finish(core.score()); }
+      if (party.state === 'host') { for (const cue of core.takeCues()) party.cue(cue); if (this.S[K.Phase] === Phase.Finished && !this.finish) this.finish = core.clock; if (this.finish && core.clock > this.finish + 3 && party.phase === 2) { const { tier, mode, day } = this.start; this.trips = Array.from({ length: 8 }, (_, slot) => core.trip(slot, { tier, people: party.roster().filter((p) => p.connected).length, day: mode === 2 ? day : 0 })); party.finish(core.score(), this.trips); } }
     }
     party.send(dt);
   }
@@ -104,7 +104,7 @@ function run(net, players, seconds, each = () => {}) { for (let t = 0; t < secon
 const got = (player, type) => player.log.filter((event) => event.type === type).length;
 function gather(net, count, options = {}) {
   const players = Array.from({ length: count }, (_, i) => new Player(net, i, `Pemain ${i}`, { guard: i === 1, ...options }));
-  assert.equal(players[0].party.open(players[0].profile, { tier: 1, team: options.team ?? 5, level: options.level ?? 0, mode: options.mode ?? 0 }), '');
+  assert.equal(players[0].party.open(players[0].profile, { tier: 1, team: options.team ?? 5, level: options.level ?? 0, mode: options.mode ?? 0, day: 20815, roof: 4 }), '');
   run(net, players, 5, () => players.slice(1).every((p) => p.party.sessions().length === 1));
   for (const p of players.slice(1)) { const found = p.party.sessions(); assert.equal(found.length, 1); assert.equal(found[0].name, 'Pemain 0'); p.party.join(found[0].peer, p.profile); }
   const wait = run(net, players, 5, () => players.every((p) => p.party.joined && p.party.roster().length === count)); assert(wait < 4, `lobi baru lengkap setelah ${wait} dtk`);
@@ -115,7 +115,7 @@ const housePos = (p) => { const { K } = p.m; return [p.S[K.Pos], p.S[K.Pos + 1],
 
 // ---- Perjalanan penuh, semua orang, pada beberapa keadaan jaringan
 const report = [];
-for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 })], [5, new Net({ latency: 0.12, jitter: 0.06, loss: 0.15 })], [4, new Net({ latency: 0.08, jitter: 0.03, loss: 0.05 }), 1, 1]]) {
+for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, jitter: 0.02 })], [8, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 })], [5, new Net({ latency: 0.12, jitter: 0.06, loss: 0.15 })], [4, new Net({ latency: 0.08, jitter: 0.03, loss: 0.05 }), 1, 1], [4, new Net({ latency: 0.06, jitter: 0.03, loss: 0.05 }), 1, 2]]) {
   const players = gather(net, count, { team: 4, level, mode }), [host, ...guests] = players;
   assert(host.party.go()); run(net, players, 6, () => players.every((p) => p.stage === 'match'));
   assert(players.every((p) => p.stage === 'match'));
@@ -134,6 +134,14 @@ for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, ji
   assert(guests.every((p) => got(p, 'results') === 1), `${count} pemain tidak sampai: x=${host.S[host.m.K.Pos].toFixed(1)}`);
   const score = host.m.core.score(); for (const p of guests) assert.equal(p.log.find((e) => e.type === 'results').score.total, score.total, 'skor harus sama di semua halaman');
   for (const p of guests) { const e = p.log.find((x) => x.type === 'start'); assert.equal(e.level, level); assert.equal(e.mode, mode); assert.equal(p.m.core.shape().goal, host.m.core.shape().goal, 'medan tamu sama dengan host'); const mine = p.log.find((x) => x.type === 'results').score.race; assert.equal(mine.medal, score.race.medal); assert(Math.abs(mine.total - score.race.total) < 0.06); }
+  // Penampilan, atap, tanggal, dan fakta perjalanan sampai ke tiap tamu; hadiahnya sama dengan yang dihitung host untuk slot itu.
+  for (const p of guests) {
+    const begun = p.log.find((x) => x.type === 'start'), won = p.log.find((x) => x.type === 'results').trip; assert.equal(begun.roof, 4); assert.equal(begun.day, 20815);
+    for (const other of players) assert.deepEqual(begun.members.find((m) => m.slot === other.slot).wear, other.wear, `sarung dan tutup kepala ${other.name}`);
+    const real = host.trips[p.slot]; for (const key of Object.keys(real)) assert(Math.abs(won[key] - real[key]) <= (key === 'score' || key === 'seconds' ? 1 : 0), `fakta ${key}: ${won[key]} seharusnya ${real[key]}`);
+    assert.equal(won.day, mode === 2 ? 20815 : 0); assert.equal(won.people, count); assert.equal(won.guard, p.guard ? 1 : 0);
+    assert.deepEqual(p.m.progress.collect({}, won, 20815).gain, p.m.progress.collect({}, real, 20815).gain, 'hadiah tamu');
+  }
   assert.equal(carried.size, count - 2, 'setiap tamu pengangkat ikut memegang rumah'); assert(guests.every((p) => got(p, 'cue') > 3), 'kejadian harus sampai ke semua tamu');
   assert(worst < 0.15, `galat rumah ${worst}`); assert(jump < 0.2, `lompatan rumah ${jump}`); assert(slide < 0.35, `lompatan langkah sendiri ${slide}`); assert(net.largest < 4096);
   report.push(`${count} orang, level ${level}, mode ${mode}, latensi ${net.latency * 1000} ms, hilang ${net.loss * 100}%: selesai ${took.toFixed(0)} dtk, ${score.stars} bintang, galat rumah ${worst.toFixed(3)} m, lompatan ${jump.toFixed(3)} m, langkah sendiri ${slide.toFixed(3)} m, kiriman terbesar ${net.largest} byte, ${((net.sent - sent) / (net.time - start) / count).toFixed(0)}/dtk per halaman, ${((net.bytes - bytes) / (net.time - start) / 1024).toFixed(1)} KB/dtk seluruh sesi`);
@@ -190,4 +198,4 @@ for (const [count, net, level = 0, mode = 0] of [[4, new Net({ latency: 0.04, ji
   run(net, [guest], 6, () => { host.room.presence({ v: VERSION, host: { p: any(), m: 7, s: random() < 0.5 ? any() : [any(), [1, 'tamu', any(), any(), any(), any()]], r: any(), x: any(), t: any() }, game: { m: 7, s: random() < 0.5 ? any() : btoa(String.fromCharCode(...Array.from({ length: 70 }, () => Math.floor(random() * 256)))), q: [any(), [any(), 1, 2, 3, 4, 5, 6, 7]], a: any(), i: any() } }); if (guest.S) assert(guest.S.every(Number.isFinite)); });
 }
 rmSync(new URL('web-test/', ROOT), { recursive: true, force: true });
-console.log(report.join('\n')); console.log('Main bersama lolos: 4 perjalanan penuh, main lagi, prediksi, putus dan kembali, batas lobi, data jahat.');
+console.log(report.join('\n')); console.log('Main bersama lolos: 5 perjalanan penuh, main lagi, prediksi, putus dan kembali, batas lobi, data jahat.');

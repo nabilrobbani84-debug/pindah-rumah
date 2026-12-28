@@ -80,12 +80,15 @@ Hasil `node Web/test_party.mjs` pada jaringan tiruan, perjalanan penuh:
 
 | Orang | Level dan mode | Latensi | Hilang | Galat rumah terbesar | Lompatan terbesar per frame | Kiriman terbesar |
 |---|---|---|---|---|---|---|
-| 4 | Kampung Halaman, Cerita | 40 ms | 0% | 0,012 m | 0,026 m | 769 byte |
-| 8 | Kampung Halaman, Cerita | 60 ms | 5% | 0,029 m | 0,028 m | 939 byte |
-| 5 | Kampung Halaman, Cerita | 120 ms | 15% | 0,027 m | 0,041 m | 798 byte |
-| 4 | Jalan Berlumpur, Balap Waktu | 80 ms | 5% | 0,021 m | 0,028 m | 763 byte |
+| 4 | Kampung Halaman, Cerita | 40 ms | 0% | 0,012 m | 0,026 m | 810 byte |
+| 8 | Kampung Halaman, Cerita | 60 ms | 5% | 0,029 m | 0,028 m | 996 byte |
+| 5 | Kampung Halaman, Cerita | 120 ms | 15% | 0,027 m | 0,041 m | 843 byte |
+| 4 | Jalan Berlumpur, Balap Waktu | 80 ms | 5% | 0,021 m | 0,028 m | 800 byte |
+| 4 | Jalan Berlumpur, Tantangan Harian | 60 ms | 5% | 0,019 m | 0,027 m | 805 byte |
 
-Host memilih level dan mode; tamu membangun daratan yang sama. Versi protokol kini 3, dan halaman dengan versi berbeda tidak saling melihat.
+Host memilih level dan mode; tamu membangun daratan yang sama. Versi protokol kini 4, dan halaman dengan versi berbeda tidak saling melihat.
+
+Tamu mengirim sarung dan tutup kepalanya; host meneruskannya bersama warna atap dan nomor hari. Setelah tiba, host mengirim fakta perjalanan (barang jatuh, aba-aba, terpeleset per slot, dan lainnya), lalu tiap halaman menghitung hadiahnya sendiri dengan `PRProgress`. Host yang curang paling jauh hanya memberi temannya koin untuk penampilan.
 
 Sambungan claude.ai sungguhan **belum diuji**.
 

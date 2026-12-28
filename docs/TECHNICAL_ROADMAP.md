@@ -18,7 +18,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 |---|---|---|---|
 | 1 | **Inti kooperatif.** Bot mengikuti pemain, putar rumah, peringatan miring, umpan balik benturan, kamera mengikuti jalur, simpanan yang rusak tidak mematikan gim | Pemain tunggal menentukan arah, laju, putaran, dan berhentinya rumah; satu orang bersama bot menyelesaikan level di semua ukuran tim | Selesai di browser (28 Desember 2026); bagian Unreal belum dikompilasi |
 | 2 | **Level dan mode pertama.** Level menjadi data, pilih mode dan level, Cerita dan Balap Waktu, dunia 2 Jalan Berlumpur, rekor pribadi, gamepad | Dua level selesai oleh bot dan pemimpin tiruan; rekor tersimpan | Selesai di browser (28 Desember 2026); Unreal belum memuat level dan mode baru |
-| 3 | **Kemajuan.** XP, koin, tokoh dan kosmetik yang terbuka, pencapaian, tantangan harian | Aturan hadiah teruji; tidak ada yang bisa dibeli dengan uang | Belum mulai |
+| 3 | **Kemajuan.** XP, koin, tokoh dan kosmetik yang terbuka, pencapaian, tantangan harian | Aturan hadiah teruji; tidak ada yang bisa dibeli dengan uang | Selesai di browser (28 Desember 2026); Unreal belum menampilkan kemajuan |
 | 4 | **Dunia 3 sampai 5.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir | Tiap dunia punya mekanik dan uji penyelesaian sendiri | Belum mulai |
 | 5 | **Mode Tantangan dan Tanpa Akhir** | Seed yang sama menghasilkan rintangan yang sama | Belum mulai |
 | 6 | **Polesan gambar, suara, dan layar.** Material kayu, oklusi ambien, ekspresi, musik bernuansa Nusantara, menu utama baru | Perbandingan gambar sebelum dan sesudah; laju frame tidak turun | Belum mulai |
@@ -56,12 +56,27 @@ Hasil: pemimpin tiruan menyelesaikan 80 dari 80 perjalanan (tim 4 sampai 8, gaya
 
 **Belum diuji:** orang sungguhan, gamepad sungguhan, ponsel sungguhan, kartu grafis asli, dan sambungan claude.ai antarpemain. Suara kerbau, akar, dan daratan dibuat dari rumus dan masih sementara. Gamepad mungkin tidak terbaca bila halaman yang membingkai gim melarangnya.
 
+### Rincian tonggak 3
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| XP, tingkat, koin, harga, pencapaian, dan tantangan harian | `PRProgress.h`, `PRProgress.cpp` | `TestProgress.cpp`, delapan uji: hadiah, batas, belanja, pencapaian, sasaran, dan simpanan rusak |
+| Kemajuan tersimpan di peramban dan dirapikan setiap kali dibaca | `prefs.js`, `bridge.cpp` | `Web/test.mjs`: tokoh terkunci dan barang yang belum dibeli tidak bisa dipakai lewat simpanan |
+| Empat tokoh, lima sarung, lima tutup kepala, dan lima atap yang terbuka atau dibeli | `figures.js`, `house.js` | Dilihat di browser; ganti pakaian 108 kali tanpa kebocoran |
+| Lemari dengan peraga di depan rumah, daftar pencapaian, dan hadiah di layar hasil | `career.js`, `studio.js` | Klik, papan ketik, gamepad tiruan, dan ukuran ponsel |
+| Tantangan Harian sebagai mode ketiga | `main.js` | Satu perjalanan penuh dengan papan ketik di browser |
+| Main bersama membawa pakaian, atap host, tanggal, dan fakta perjalanan tiap orang | `party.js` | `Web/test_party.mjs`, dan dua jendela browser sampai layar hasil |
+
+**Belum diuji:** orang sungguhan, terutama apakah harga dan laju naik tingkatnya terasa pas. Angkanya diukur dari 480 perjalanan bot: sekitar 92 koin dan 324 XP per perjalanan Cerita, serta 75 sampai 79 koin dan 235 XP per Balap Waktu.
+
+**Batasannya.** Kemajuan hanya ada di satu peramban, dan pemain yang paham bisa mengubah simpanannya sendiri. Itu tidak merugikan orang lain karena isinya hanya penampilan. Papan peringkat (tonggak 7) harus menghitung ulang di server.
+
 ## Kinerja
 
 | Hal | Sekarang (mutu tinggi) | Anggaran |
 |---|---|---|
-| Segitiga | sampai 873 ribu | 500 ribu |
-| Panggilan gambar | sampai 289 | 200 |
+| Segitiga | sampai 882 ribu | 500 ribu |
+| Panggilan gambar | sampai 290 | 200 |
 | Unduhan pertama, terkompresi | sekitar 490 KB ditambah three.js | 1,5 MB |
 | Langkah simulasi | 0,01 ms | 0,2 ms |
 

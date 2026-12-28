@@ -67,6 +67,7 @@ Kemiringan punya tiga tahap: stabil, goyah (5 derajat), dan bahaya (10 derajat).
 |---|---|---|
 | Cerita **(ada)** | Dunia berurutan, dua bintang membuka yang berikutnya. Dua dari lima dunia sudah ada | 2 |
 | Balap Waktu **(ada)** | Level yang sudah terbuka, tanpa kejadian acak, bayangan waktu terbaik | 2 |
+| Tantangan Harian **(ada)** | Level, rintangan, dan satu sasaran dari tanggal; sama untuk semua orang | 3 |
 | Tantangan | Aturan khusus per hari, misalnya hujan terus atau tanpa kuda-kuda | 5 |
 | Tanpa Akhir | Potongan jalur yang makin sulit sampai rumah ambruk | 5 |
 | Main Bersama | 2 sampai 4 orang, bot mengisi sisanya **(ada, di claude.ai)** | 7 untuk kode ruang |
@@ -92,12 +93,26 @@ Kampung Halaman memuat contoh lumpur, jembatan, dan sungai. Dunia 1 akan dipersi
 
 ## Kemajuan
 
-- **XP** dari setiap perjalanan yang selesai; naik tingkat membuka tokoh.
-- **Koin** dari bintang, barang selamat, dan tantangan harian; dipakai untuk sarung, songkok, dan warna atap.
-- **Pencapaian** untuk hal yang lucu maupun yang sulit, misalnya nenek tidak pernah jatuh, atau ambruk tiga kali tetapi tetap sampai.
-- **Tantangan harian** memakai seed dari tanggal, jadi semua orang mendapat rintangan yang sama.
-- **Rekor pribadi (ada)** per level: skor tiap tantangan, bintang, dan waktu balap, disimpan di peramban.
+Semua di bagian ini sudah ada di versi browser. Aturannya di `PRProgress`.
+
+- **XP** dari setiap perjalanan yang selesai: 100, ditambah skor atau medali. Tingkat 2, 4, 6, dan 8 membuka satu tokoh. Delapan tokoh pertama selalu terbuka.
+- **Koin** dari bintang atau medali, barang yang masih tegak, naik tingkat, dan tantangan harian. Dipakai untuk sarung, tutup kepala, dan warna atap, 60 sampai 400 koin.
+- **Pencapaian**, enam belas, untuk hal yang lucu maupun yang sulit. Misalnya Jatuh Bangun (ambruk tiga kali tetapi tetap sampai), Senam Lumpur (terpeleset tiga kali), dan Numpang Lewat (kerbau memberi jalan).
+- **Tantangan Harian** mengambil level, rintangan, dan sasaran dari tanggal, jadi semua orang mendapat yang sama. Hadiahnya sekali sehari; mengulang tetap memberi XP dan koin biasa.
+- **Rekor pribadi** per level: skor tiap tantangan, bintang, dan waktu balap.
+- Barang yang belum dimiliki bisa dicoba dulu di Lemari.
 - Kosmetik tidak pernah memengaruhi tenaga atau laju. Tidak ada pembelian dengan uang.
+
+| Sasaran harian | Tercapai bila |
+|---|---|
+| Bintang | Lima bintang |
+| Nenek | Nenek tidak pernah jatuh |
+| Barang | Paling banyak empat barang jatuh |
+| Aba-aba | Empat aba-aba yang kompak |
+| Waktu | Tiba sebelum batas medali emas |
+| Rumah | Tiba 99% utuh |
+
+Nama tokoh baru (Indo Rannu, La Tinro, I Rennu, Ambo Tuwo) dan istilah pakaiannya **perlu ditinjau penutur Bugis**.
 
 ## Gambar
 

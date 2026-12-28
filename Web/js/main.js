@@ -16,7 +16,9 @@ const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(pref
 let saved = null; try { saved = JSON.parse(localStorage.getItem('pindah-rumah') || 'null'); } catch { /* penyimpanan bisa diblokir */ }
 const base = defaults({ coarse, calm }), prefs = readPrefs(saved, base);
 let stored = true; // false: peramban menolak menyimpan, dan pemain diberi tahu
-const save = () => { try { localStorage.setItem('pindah-rumah', JSON.stringify(prefs)); stored = true; } catch { stored = false; } };
+const keep = (key, text) => { try { localStorage.setItem(key, text); stored = true; } catch { stored = false; } $('me-lost').hidden = stored; };
+const save = () => keep('pindah-rumah', JSON.stringify(prefs));
+keep('pindah-rumah-uji', '1'); // simpanan lama tidak ditulis ulang sebelum pemain mengubah sesuatu
 // Tab lain dari peramban yang sama ikut memperbarui rekor dan koin, supaya tidak saling menimpa.
 addEventListener('storage', (event) => {
   if (event.key !== 'pindah-rumah' || !event.newValue) return;
@@ -466,7 +468,7 @@ $('menu').addEventListener('submit', (event) => { event.preventDefault(); if (!t
 function startMatch() { touch.on ||= coarse && !usingPad; begin('match'); buildHud(); sound.click(true); }
 
 // ---- Lemari: latarnya memperlihatkan tokoh sendiri di depan rumah
-$('wardrobe-open').addEventListener('click', () => { sound.start(); sound.click(); begin('wardrobe'); career.enter(); view.studio.dress(prefs.character, prefs.wear); $('wardrobe').querySelector('.scroll').scrollTop = 0; });
+$('wardrobe-open').addEventListener('click', () => { sound.start(); sound.click(); begin('wardrobe'); career.enter(); view.studio.dress(prefs.character, prefs.wear); $('wardrobe').querySelector('.scroll').scrollTop = 0; $('wardrobe').querySelector('input:checked').focus({ preventScroll: true }); });
 function closeWardrobe() { sound.click(); begin('menu'); buildMenu(); if (together()) { party.setProfile(profile()); if (hosting()) party.setSetup(setupOf()); } refreshParty(true); $('wardrobe-open').focus({ preventScroll: true }); }
 $('wardrobe-close').addEventListener('click', closeWardrobe);
 addEventListener('keydown', (event) => { if (event.code === 'Escape' && stage === 'wardrobe' && !document.querySelector('dialog[open]')) closeWardrobe(); });

@@ -8,6 +8,7 @@ Gim kooperatif fisika 4 sampai 8 pemain, Unreal Engine 5.8, C++. Balas pengguna 
 - `Source/PindahRumah`: pembungkus Unreal. Membaca hasil lewat `APRGameState::GetView()`, tidak menghitung aturan sendiri.
 - Konversi satuan hanya lewat `PR::ToCm` dan kawan-kawan di `Private/PRCommon.h`.
 - `Web`: versi browser, sendiri bersama bot atau bersama teman. `src/bridge.cpp` meneruskan input ke `PRSimCore`; aturan tidak ditulis ulang di JavaScript. `js/party.js` membawa sesi lewat kemampuan `room` claude.ai, `js/land.js` membangun daratan per level.
+- Kemajuan (XP, koin, harga, pencapaian, tantangan harian): `PRProgress` di inti; `Web/js/career.js` menampilkannya, `Web/js/studio.js` menggambar peraga dan gambar kecil. Pencapaian baru ditambahkan di akhir daftar, karena simpanan pemain memakai urutannya.
 - Level: data di `Source/PRSimCore/Private/PRLevel.cpp`. Level baru juga butuh tema di `Web/js/land.js`, nama di `Levels` pada `Web/js/core.js`, teks, dan uji sampai tujuan. Rancangan dan peta jalan versi browser ada di `docs/`.
 - `Content/Strings/PR_id.csv` dan `PR_en.csv`: semua teks yang dilihat pemain. Tidak ada teks langsung di kode.
 

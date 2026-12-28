@@ -56,12 +56,14 @@ Jendela 480 x 270, pilot otomatis dari awal sampai tujuan. Ini jumlah kerja untu
 
 | Level | Mutu | Segitiga | Panggilan gambar |
 |---|---|---|---|
-| Kampung Halaman | Tinggi | 606 sampai 873 ribu | 213 sampai 233 |
-| Jalan Berlumpur | Tinggi | 521 sampai 776 ribu | 193 sampai 289 |
-| Jalan Berlumpur | Sedang | 501 sampai 715 ribu | 193 sampai 287 |
-| Jalan Berlumpur | Rendah | 303 sampai 471 ribu | 101 sampai 194 |
+| Kampung Halaman | Tinggi | 613 sampai 882 ribu | 208 sampai 238 |
+| Jalan Berlumpur | Tinggi | 530 sampai 786 ribu | 194 sampai 290 |
+| Jalan Berlumpur | Sedang | 510 sampai 724 ribu | 193 sampai 288 |
+| Jalan Berlumpur | Rendah | 308 sampai 478 ribu | 100 sampai 195 |
 
 Tajuk pohon kini digambar sekali per pohon; sebelumnya Jalan Berlumpur mencapai 543 panggilan. Berganti level delapan kali tidak menambah geometri atau tekstur di memori.
+
+Tabel ini diukur ulang setelah tonggak 3. Tokoh baru dan pakaian menambah sekitar sepuluh ribu segitiga. Mengganti pakaian 108 kali di Lemari juga tidak menambah geometri atau tekstur. Gambar kecil di menu dibuat satu per frame.
 
 ## Perlu diukur di Windows
 

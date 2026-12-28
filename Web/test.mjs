@@ -1,9 +1,9 @@
 // Uji versi web tanpa browser: jalankan setelah Web/build.sh dengan `node Web/test.mjs`.
 // Bot memegang slot manusia, jadi seluruh jalur jembatan (input, pegang, jalan bebas, keadaan) ikut teruji.
 import assert from 'node:assert/strict';
-import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, Medals } from '../out/web/js/core.js';
+import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, Medals, Badges, Goals, WearNames, WearKinds, WEAR_PER_KIND, CHARACTERS, progress } from '../out/web/js/core.js';
 import texts from '../out/web/js/strings.js';
-import { defaults, readPrefs, keepRecord, levelOpen, emptyRecord } from '../out/web/js/prefs.js';
+import { defaults, readPrefs, keepRecord, levelOpen, emptyRecord, canPlay, today } from '../out/web/js/prefs.js';
 import { makeRecorder, readGhost } from '../out/web/js/ghost.js';
 import { makePad } from '../out/web/js/gamepad.js';
 
@@ -46,9 +46,9 @@ for (const team of [4, 5, 8]) {
 }
 
 // Simpanan peramban dari versi lama atau yang rusak tidak boleh mematikan permainan.
-const base = defaults(), none = { Kampung: emptyRecord(), Lumpur: emptyRecord() }, clean = { ...base, records: none };
-for (const saved of [null, 3, 'x', [], {}, { tier: 9, team: 99, character: 42, unlocked: 7, quality: 5, best: null }, { team: 'x', tier: null, volume: 'keras', look: NaN, lang: 'xx', best: [], records: 4 }, { records: { Kampung: { story: 'x', stars: 9, race: -4, raceTeam: 99 }, Lumpur: [], Asing: {} }, level: 1, mode: 7 }]) assert.deepEqual(readPrefs(saved, base), clean);
-assert.deepEqual(readPrefs({ lang: 'en', team: 7, tier: 3, unlocked: 2, best: { 1: 9100.4, 2: 1e9, 9: 5 }, name: 'x'.repeat(50), asing: 1 }, base), { ...base, lang: 'en', team: 7, tier: 2, unlocked: 2, records: { ...none, Kampung: { story: { 1: 9100, 2: 10000 }, stars: 2, race: 0, raceTeam: 0 } }, name: 'x'.repeat(16) }, 'rekor versi lama pindah ke Kampung Halaman');
+const base = defaults(), none = { Kampung: emptyRecord(), Lumpur: emptyRecord() }, fresh = { xp: 0, coins: 0, trips: 0, badges: 0, owned: 0, levels: 0, dailies: 0, lastDaily: 0, lastGoal: 0, dailyBest: 0 }, clean = { ...base, records: none, progress: fresh };
+for (const saved of [null, 3, 'x', [], {}, { tier: 9, team: 99, character: 42, unlocked: 7, quality: 5, best: null }, { team: 'x', tier: null, volume: 'keras', look: NaN, lang: 'xx', best: [], records: 4 }, { records: { Kampung: { story: 'x', stars: 9, race: -4, raceTeam: 99 }, Lumpur: [], Asing: {} }, level: 1, mode: 7 }, { progress: 'x', wear: 4 }, { progress: { xp: -5, coins: 'banyak', badges: null, owned: NaN, lastDaily: -9 }, wear: [9, -1, 'x'] }, { progress: [], wear: [1, 1, 1], character: 9 }]) assert.deepEqual(readPrefs(saved, base), clean);
+assert.deepEqual(readPrefs({ lang: 'en', team: 7, tier: 3, unlocked: 2, best: { 1: 9100.4, 2: 1e9, 9: 5 }, name: 'x'.repeat(50), asing: 1 }, base), { ...clean, lang: 'en', team: 7, tier: 2, unlocked: 2, records: { ...none, Kampung: { story: { 1: 9100, 2: 10000 }, stars: 2, race: 0, raceTeam: 0 } }, name: 'x'.repeat(16) }, 'rekor versi lama pindah ke Kampung Halaman');
 
 // Level terkunci tidak bisa dipilih lewat simpanan, dan dua bintang membuka level berikutnya.
 assert.equal(readPrefs({ level: 1 }, base).level, 0); assert.equal(readPrefs({ level: 1, records: { Kampung: { stars: 2 } } }, base).level, 1);
@@ -59,7 +59,26 @@ assert.equal(readPrefs({ level: 1 }, base).level, 0); assert.equal(readPrefs({ l
   assert.deepEqual(keepRecord(records, { level: 1, mode: 1, tier: 3, team: 6, score: race(200) }), { before: 0, fresh: true }); assert.deepEqual(keepRecord(records, { level: 1, mode: 1, tier: 1, team: 4, score: race(210) }), { before: 200, fresh: false }); assert.deepEqual(records.Lumpur, { story: {}, stars: 0, race: 200, raceTeam: 6 });
   assert.deepEqual(readPrefs(JSON.parse(JSON.stringify({ records })), base).records, records, 'rekor utuh setelah disimpan dan dibaca');
 }
-for (const key of [...Modes.flat(), ...Medals.slice(1), ...Levels.map((name) => `Level.${name}`)]) assert(texts.id[key] && texts.en[key], key);
+for (const key of [...Modes.flat(), ...Medals.slice(1), ...Badges.flat(), ...Goals, ...WearNames.flat(), ...Array.from({ length: CHARACTERS }, (_, i) => `Character.${i}`), ...Levels.map((name) => `Level.${name}`)]) assert(texts.id[key] && texts.en[key], key);
+
+// Kemajuan: hadiah dari pertandingan sungguhan, belanja, tokoh terkunci, dan simpanan yang selamat setelah dibaca ulang.
+{
+  const day = 20815, daily = progress.daily(day); assert.deepEqual(progress.daily(day), daily); assert.equal(daily.day, day); assert(daily.level < Levels.length && daily.goal < Goals.length && daily.seed > 0 && daily.tier === 2);
+  assert.notDeepEqual({ ...progress.daily(day + 1), day }, daily, 'besok berbeda'); assert.equal(today(new Date(2026, 11, 28, 23, 59)), today(new Date(2026, 11, 28, 0, 1)), 'satu tanggal, satu tantangan'); assert.equal(today(new Date(2026, 11, 29)), today(new Date(2026, 11, 28)) + 1);
+  core.start({ seed: daily.seed, level: daily.level, team: 5, human: true, guard: false, difficulty: 0.6 }); core.autopilot(true); let S; do { core.step(); S = core.view(0, STEP); core.takeCues(); } while (S[K.Phase] !== Phase.Finished);
+  const trip = core.trip(S[K.Human], { tier: 2, people: 1, day }), score = core.score(); assert.equal(trip.stars, score.stars); assert.equal(trip.level, daily.level); assert.equal(trip.day, day);
+  const first = progress.collect({}, trip, day), again = progress.collect(first.after, trip, day);
+  assert(first.gain.dailyFirst === 1 && again.gain.dailyFirst === 0 && again.gain.goalFirst === 0, 'hadiah harian sekali saja'); assert(first.gain.xp > again.gain.xp && again.gain.xp >= 100); assert(first.after.badges & 1, 'pindahan pertama'); assert.equal(again.gain.badges, 0);
+  assert.equal(first.after.coins, first.gain.coins); assert.equal(first.after.xp, first.gain.xp); assert.equal(first.after.lastDaily, day);
+
+  // Yang dikenakan hanya bisa dibeli dengan koin yang dimiliki, dan tidak bisa dipakai lewat simpanan bila belum dibeli.
+  const rich = progress.repair({ xp: 400, coins: 100 }, day); assert.equal(progress.buy(rich, 5, day), null, 'koin kurang'); const bought = progress.buy(rich, 1, day); assert.equal(bought.coins, 100 - progress.price(1)); assert(progress.owns(bought, 1) && !progress.owns(rich, 1)); assert.equal(progress.buy(bought, 1, day), null, 'tidak dibeli dua kali'); assert.equal(progress.buy(rich, 99, day), null);
+  for (let kind = 0; kind < WearKinds.length; kind++) for (let i = 0; i < WEAR_PER_KIND; i++) assert.equal(progress.price(kind * WEAR_PER_KIND + i) === 0, i === 0, 'hanya bawaan yang gratis');
+  const back = readPrefs(JSON.parse(JSON.stringify({ progress: bought, wear: [1, 1, 5], character: 8 })), base, day); assert.deepEqual(back.progress, bought); assert.deepEqual(back.wear, [1, 0, 0]); assert.equal(back.character, 8, 'tingkat 3 membuka tokoh kesembilan');
+  assert.equal(readPrefs({ progress: bought, character: 9 }, base, day).character, 0); assert(canPlay(fresh, 7) && !canPlay(fresh, 8));
+  assert.equal(progress.repair({ lastDaily: 1e12 }, day).lastDaily, day + 1, 'jam yang sempat maju tidak mengunci tantangan harian selamanya');
+  let level = 1; for (let i = 0; i < CHARACTERS; i++) { assert(progress.unlockLevel(i) >= level, 'tokoh terbuka berurutan'); level = progress.unlockLevel(i); } for (let n = 1; n < 30; n++) { assert.equal(progress.levelFor(progress.levelXp(n)), n); assert.equal(progress.levelFor(progress.levelXp(n + 1) - 1), n); }
+}
 
 // Balap Waktu: hasil dan jejak rumahnya sama setiap kali diulang, dan bayangan mengikuti jejak itu.
 const kept = new Map(); globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };

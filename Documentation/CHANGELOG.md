@@ -2,6 +2,25 @@
 
 ## Belum dirilis
 
+### 28 Desember 2026, tonggak 3
+
+Diuji di simulasi inti dan browser. Unreal belum menampilkan kemajuan, dan penyesuaiannya belum dikompilasi.
+
+**Ditambahkan**
+- XP, tingkat, dan koin dari setiap perjalanan yang selesai, dihitung `PRProgress` di simulasi inti dan disimpan di peramban.
+- Lemari: lima sarung, lima tutup kepala, dan lima warna atap. Semuanya hanya penampilan dan bisa dicoba sebelum dibeli dengan koin.
+- Empat tokoh baru yang terbuka di tingkat 2, 4, 6, dan 8. Delapan tokoh lama tetap terbuka untuk semua.
+- Enam belas pencapaian.
+- Tantangan Harian: level, rintangan, dan sasaran yang sama untuk semua orang pada tanggal yang sama.
+- Hadiah di layar hasil: XP, koin, naik tingkat, tokoh baru, pencapaian, dan sasaran harian.
+
+**Diubah**
+- Protokol main bersama versi web naik ke versi 4. Pakaian, atap pilihan host, dan hadiah tiap orang ikut terkirim. Teman harus memuat ulang halamannya.
+- Pilihan tokoh di menu memakai gambar tokohnya, bukan dua warna.
+- Tombol di layar hasil tetap terlihat walau isinya panjang.
+- Bila peramban menolak menyimpan, menu memberi tahu bahwa kemajuan akan hilang.
+- Dua tab dari peramban yang sama saling memperbarui rekor dan koin.
+
 ### 28 Desember 2026, tonggak 2
 
 Diuji di simulasi inti dan browser. Pembungkus Unreal menyesuaikan nama yang berubah, tetapi belum memuat level dan mode baru, dan belum dikompilasi.
