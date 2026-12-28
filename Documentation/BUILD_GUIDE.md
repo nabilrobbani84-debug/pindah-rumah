@@ -72,6 +72,12 @@ node Web/test.mjs
 node Web/test_party.mjs
 ```
 
+Lint membutuhkan ESLint 9 ke atas:
+
+```bash
+Tools/lint.sh
+```
+
 Hasilnya di `out/web`. Buka lewat server web, bukan dengan klik ganda, karena browser menolak modul dari berkas lokal:
 
 ```bash

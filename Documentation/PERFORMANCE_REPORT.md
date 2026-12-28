@@ -17,17 +17,51 @@ Biaya simulasi server dengan demikian di bawah 1% waktu frame. Beban utama kemun
 
 ## Keseimbangan
 
-`pr_playtest` pada 28 Desember 2026, keterampilan bot 0,8, tantangan Biasa. Semua perjalanan sampai tujuan.
+`pr_playtest` pada 28 Desember 2026, tonggak 2: keterampilan bot 0,8, tantangan Biasa, 12 seed untuk tiap ukuran tim 4 sampai 8. Rentang di tabel adalah rata-rata tim terendah dan tertinggi.
 
-| Gaya | Seed per tim | Bintang rata-rata, tim 4 sampai 8 | Skor | Waktu | Terpeleset |
+**Mode Cerita.** 360 dari 360 perjalanan sampai tujuan.
+
+| Level | Gaya | Bintang | Skor | Waktu | Terpeleset |
 |---|---|---|---|---|---|
-| Semua bot | 12 | 3,9 sampai 4,8 | 8.727 sampai 9.360 | 193 sampai 216 dtk | 0 sampai 0,1 |
-| Pemimpin teliti | 8 | 4,3 sampai 4,9 | 8.772 sampai 9.455 | 193 sampai 225 dtk | 0 |
-| Pemimpin ngebut | 8 | 2,4 sampai 3,6 | 5.934 sampai 8.134 | 192 sampai 215 dtk | 10 sampai 12 |
+| Kampung Halaman | Semua bot | 4,5 sampai 4,8 | 9.060 sampai 9.390 | 195 sampai 221 dtk | 0,0 |
+| Kampung Halaman | Pemimpin teliti | 4,2 sampai 4,7 | 8.893 sampai 9.216 | 194 sampai 226 dtk | 0,0 |
+| Kampung Halaman | Pemimpin ngebut | 2,2 sampai 3,7 | 5.811 sampai 8.072 | 193 sampai 242 dtk | 9,9 sampai 11,9 |
+| Jalan Berlumpur | Semua bot | 4,1 sampai 5,0 | 8.564 sampai 9.583 | 172 sampai 187 dtk | 0,0 sampai 0,2 |
+| Jalan Berlumpur | Pemimpin teliti | 4,1 sampai 5,0 | 8.675 sampai 9.661 | 169 sampai 200 dtk | 0,0 |
+| Jalan Berlumpur | Pemimpin ngebut | 1,3 sampai 3,2 | 4.332 sampai 7.498 | 196 sampai 239 dtk | 15,5 sampai 18,2 |
 
-Pemimpin adalah pemain tiruan yang diikuti bot. Ngebut hampir tidak menghemat waktu dan banyak menjatuhkan barang, sesuai rancangan. Tim empat orang yang ngebut paling rugi: rumah tersisa 39%.
+**Balap Waktu.** 360 dari 360 perjalanan sampai tujuan. Waktu akhir sudah termasuk hukuman.
 
-Penyetelan `CarryTuning` pada tanggal itu: `TurnRate` 0,45 rad/dtk dan `ReadyLift` -0,9 ditambahkan. Redaman dan gesekan tiang dibatasi 8% massa per sublangkah supaya rumah ringan tidak bergetar; pada massa pertandingan batas ini tidak tercapai.
+| Level | Gaya | Waktu akhir, tim 4 sampai 8 | Emas, perak, perunggu |
+|---|---|---|---|
+| Kampung Halaman | Semua bot | 178 sampai 208 dtk | 3:25, 4:00, 5:00 |
+| Kampung Halaman | Pemimpin teliti | 182 sampai 205 dtk | 3:25, 4:00, 5:00 |
+| Kampung Halaman | Pemimpin ngebut | 200 sampai 240 dtk | 3:25, 4:00, 5:00 |
+| Jalan Berlumpur | Semua bot | 163 sampai 204 dtk | 3:00, 3:35, 4:35 |
+| Jalan Berlumpur | Pemimpin teliti | 161 sampai 201 dtk | 3:00, 3:35, 4:35 |
+| Jalan Berlumpur | Pemimpin ngebut | 227 sampai 272 dtk | 3:00, 3:35, 4:35 |
+
+Pemimpin adalah pemain tiruan yang diikuti bot. Ngebut hampir tidak menghemat waktu dan banyak menjatuhkan barang, sesuai rancangan. Tim empat orang yang ngebut paling rugi, terutama di Jalan Berlumpur: rumah tersisa 20%.
+
+**Keterampilan 0,25 dan 0,95.** 240 dari 240 perjalanan (24 seed) dan 60 dari 60 (6 seed) sampai tujuan. Sebelum perbaikan bot pada tanggal yang sama, tim empat berketerampilan 0,25 bisa macet selamanya di jembatan atau sungai.
+
+Penyetelan `CarryTuning`:
+
+- Tonggak 1: `TurnRate` 0,45 rad/dtk dan `ReadyLift` -0,9 ditambahkan. Redaman dan gesekan tiang dibatasi 8% massa per sublangkah supaya rumah ringan tidak bergetar; pada massa pertandingan batas ini tidak tercapai.
+- Tonggak 2: `HighLiftDrain` 0,8 ditambahkan. Tanpa itu, mengangkat tinggi terus-menerus tidak ada ruginya dan akar beringin tidak berarti.
+
+## Beban gambar versi web
+
+Jendela 480 x 270, pilot otomatis dari awal sampai tujuan. Ini jumlah kerja untuk kartu grafis, **bukan laju frame**; laju frame di kartu grafis asli belum diukur.
+
+| Level | Mutu | Segitiga | Panggilan gambar |
+|---|---|---|---|
+| Kampung Halaman | Tinggi | 606 sampai 873 ribu | 213 sampai 233 |
+| Jalan Berlumpur | Tinggi | 521 sampai 776 ribu | 193 sampai 289 |
+| Jalan Berlumpur | Sedang | 501 sampai 715 ribu | 193 sampai 287 |
+| Jalan Berlumpur | Rendah | 303 sampai 471 ribu | 101 sampai 194 |
+
+Tajuk pohon kini digambar sekali per pohon; sebelumnya Jalan Berlumpur mencapai 543 panggilan. Berganti level delapan kali tidak menambah geometri atau tekstur di memori.
 
 ## Perlu diukur di Windows
 

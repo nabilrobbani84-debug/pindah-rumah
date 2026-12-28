@@ -2,7 +2,29 @@
 
 ## Belum dirilis
 
-### 28 Desember 2026
+### 28 Desember 2026, tonggak 2
+
+Diuji di simulasi inti dan browser. Pembungkus Unreal menyesuaikan nama yang berubah, tetapi belum memuat level dan mode baru, dan belum dikompilasi.
+
+**Ditambahkan**
+- Level kedua, Jalan Berlumpur: kubangan, lereng licin, akar beringin, dan kerbau yang rebah di jalan. Terbuka setelah dua bintang di Kampung Halaman.
+- Mode Balap Waktu: tanpa kejadian acak, hukuman detik untuk barang dan nenek yang jatuh, tiga medali, dan selisih terhadap bayangan waktu terbaik.
+- Pilihan mode dan level di menu, tombol lanjut ke level berikutnya, dan tombol ulang di menu jeda.
+- Rekor pribadi per level, disimpan di peramban. Skor terbaik dari versi lama ikut dipindahkan.
+- Gamepad untuk permainan dan menu. Diuji dengan gamepad tiruan.
+- `Tools/lint.sh`: ESLint, sintaks Python dan bash, serta kelengkapan teks.
+
+**Diubah**
+- Level menjadi data (`LevelDef`), menggantikan kelas `Level01`. Kampung Halaman tetap identik.
+- Mengangkat tinggi lebih cepat melelahkan.
+- Protokol main bersama versi web naik ke versi 3, dan host memilih level serta mode. Teman harus memuat ulang halamannya.
+- Tajuk pohon digambar sekali per pohon. Panggilan gambar di Jalan Berlumpur turun dari 543 menjadi 289.
+
+**Diperbaiki**
+- Bot yang terpeleset di jembatan atau sungai tidak lagi bolak-balik selamanya di samping rumah.
+- Tim tanpa pemimpin menata ulang formasi yang berat sebelah, bukan menyeret rumah miring sampai tujuan.
+
+### 28 Desember 2026, tonggak 1
 
 Tonggak 1 dari `docs/TECHNICAL_ROADMAP.md`. Diuji di simulasi inti dan browser; bagian Unreal belum dikompilasi.
 

@@ -88,22 +88,25 @@ Penghambatnya ada di GPU: padi dan rumput digambar penuh berapa pun jaraknya, da
 
 ## 8. Kelengkapan terhadap sasaran
 
-| Sasaran | Status |
-|---|---|
-| Pegang, angkat, turunkan, gerakkan | Ada |
-| Putar rumah | **Belum ada** |
-| Keseimbangan dari posisi pemain, medan tidak rata, inersia, benturan | Ada |
-| Umpan balik sudut berbahaya | Lemah |
-| Bot yang membantu pemain tunggal | **Tidak memadai** |
-| Mode Cerita, Balap Waktu, Tantangan, Tanpa Akhir | **Belum ada** |
-| Mode Main Bersama | Ada, hanya bila dibuka di claude.ai |
-| Lima dunia | Satu |
-| XP, koin, tokoh terkunci, kosmetik, pencapaian, tantangan harian, papan peringkat | **Belum ada**; baru ada skor terbaik per tantangan |
-| Cuaca dinamis, partikel, bayangan lembut | Ada |
-| Oklusi ambien | **Belum ada** |
-| Audio adaptif | Dasar: musik petik, latar, 18 efek |
-| Kode ruang dan undangan | **Belum ada** |
-| Lint dan pemeriksaan tipe | **Belum ada** |
+Kolom kedua adalah keadaan saat audit, kolom ketiga keadaan setelah tonggak 2.
+
+| Sasaran | Saat audit | Sekarang |
+|---|---|---|
+| Pegang, angkat, turunkan, gerakkan | Ada | Ada |
+| Putar rumah | **Belum ada** | Ada |
+| Keseimbangan dari posisi pemain, medan tidak rata, inersia, benturan | Ada | Ada |
+| Umpan balik sudut berbahaya | Lemah | Ada |
+| Bot yang membantu pemain tunggal | **Tidak memadai** | Ada |
+| Mode Cerita, Balap Waktu, Tantangan, Tanpa Akhir | **Belum ada** | Cerita dan Balap Waktu ada; dua lainnya **belum ada** |
+| Mode Main Bersama | Ada, hanya bila dibuka di claude.ai | Sama |
+| Lima dunia | Satu | Dua |
+| XP, koin, tokoh terkunci, kosmetik, pencapaian, tantangan harian, papan peringkat | **Belum ada**; baru ada skor terbaik per tantangan | **Belum ada**; rekor pribadi per level ada |
+| Cuaca dinamis, partikel, bayangan lembut | Ada | Ada |
+| Oklusi ambien | **Belum ada** | **Belum ada** |
+| Audio adaptif | Dasar: musik petik, latar, 18 efek | Dasar, 19 efek |
+| Kode ruang dan undangan | **Belum ada** | **Belum ada** |
+| Gamepad | **Belum ada** | Ada, diuji dengan gamepad tiruan |
+| Lint dan pemeriksaan tipe | **Belum ada** | Lint ada; pemeriksaan tipe **belum ada** |
 
 ## 9. Bug yang bisa diulang
 

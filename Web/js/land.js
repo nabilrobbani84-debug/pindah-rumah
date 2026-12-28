@@ -197,17 +197,21 @@ export function buildLand(level, stock) {
   for (const list of chunks(palms)) add(assetInstances('SM_Kelapa', materials, list));
   for (const list of chunks(groves)) add(assetInstances('SM_RumpunBambu', materials, list));
 
-  // Pohon rindang; tajuknya disembunyikan bila menghalangi kamera.
+  // Seluruh gumpalan daun satu pohon digambar sekaligus. Tajuk disembunyikan bila menghalangi kamera.
+  const addCanopy = (blobs, center, reach) => {
+    const one = new T.Object3D();
+    const leaves = instanced(crown, crownMaterial, blobs.map(({ x, y, z, size, turn }) => { one.position.set(x, y, z); one.scale.setScalar(size); one.rotation.y = turn; one.updateMatrix(); return one.matrix.clone(); }));
+    add(leaves); canopies.push({ leaves, center, reach });
+  };
   const addTree = (x, y, height) => {
-    const base = at(x, y, floor(x, y)), trunk = new T.Mesh(new T.CylinderGeometry(0.17, 0.3, height * 0.8, 10), stock.bark), leaves = new T.Group();
+    const base = at(x, y, floor(x, y)), trunk = new T.Mesh(new T.CylinderGeometry(0.17, 0.3, height * 0.8, 10), stock.bark), blobs = [];
     trunk.position.copy(base).y += height * 0.4; trunk.castShadow = true;
     for (let i = 0; i < 7; i++) {
-      const blob = new T.Mesh(crown, crownMaterial), size = 1.2 + random() * 0.8;
-      blob.position.set(base.x + (random() - 0.5) * 3.2, base.y + height * (0.74 + random() * 0.32), base.z + (random() - 0.5) * 3.2);
-      blob.scale.setScalar(size); blob.rotation.y = random() * 6; blob.castShadow = blob.receiveShadow = true; leaves.add(blob);
+      const size = 1.2 + random() * 0.8;
+      blobs.push({ size, x: base.x + (random() - 0.5) * 3.2, y: base.y + height * (0.74 + random() * 0.32), z: base.z + (random() - 0.5) * 3.2, turn: random() * 6 });
     }
-    add(trunk, leaves);
-    canopies.push({ leaves, center: new T.Vector3(base.x, base.y + height * 0.9, base.z) });
+    add(trunk);
+    addCanopy(blobs, new T.Vector3(base.x, base.y + height * 0.9, base.z), 3.4);
   };
   for (const [x, y] of theme.trees) addTree(x, core.path(x) + y, 7 + random() * 3);
 
@@ -301,12 +305,12 @@ export function buildLand(level, stock) {
       const tube = (curve, radius) => { const mesh = new T.Mesh(new T.TubeGeometry(curve, 60, radius, 8), skin); mesh.castShadow = mesh.receiveShadow = true; add(mesh); };
       tube(line(() => 0, 9.2, 0.075), 0.115);
       tube(line((off, i) => 0.24 + 0.1 * Math.sin(i * 1.3), 9.2, 0.03), 0.06); tube(line((off, i) => -0.26 - 0.08 * Math.sin(i * 1.7 + 1), 9.2, 0.03), 0.05);
-      const y = core.path(center) + side * 10.4, base = at(center, y, floor(center, y)), trunk = new T.Mesh(new T.CylinderGeometry(0.75, 1.5, 6.4, 14), skin), leaves = new T.Group();
+      const y = core.path(center) + side * 10.4, base = at(center, y, floor(center, y)), trunk = new T.Mesh(new T.CylinderGeometry(0.75, 1.5, 6.4, 14), skin), blobs = [];
       trunk.position.copy(base).y += 3; trunk.castShadow = trunk.receiveShadow = true;
       for (let i = 0; i < 9; i++) { const a = i * 0.7, foot = base.clone().add(new T.Vector3(Math.cos(a) * 2.1, -0.2, Math.sin(a) * 2.1)), knee = base.clone().add(new T.Vector3(Math.cos(a) * 0.7, 1.5, Math.sin(a) * 0.7)); strands.push(between(new T.Matrix4(), foot, knee, 0.2)); }
       for (let i = 0; i < 13; i++) { const a = random() * 6.28, r = 1.4 + random() * 3.4, top = base.clone().add(new T.Vector3(Math.cos(a) * r, 6 + random(), Math.sin(a) * r)), low = top.clone(); low.y -= 2 + random() * 3; strands.push(between(new T.Matrix4(), top, low, 0.035)); }
-      for (let i = 0; i < 12; i++) { const blob = new T.Mesh(crown, crownMaterial), a = random() * 6.28, r = random() * 4; blob.position.set(base.x + Math.cos(a) * r, base.y + 6.6 + random() * 2.6, base.z + Math.sin(a) * r); blob.scale.setScalar(2 + random() * 1.1); blob.rotation.y = a; blob.castShadow = blob.receiveShadow = true; leaves.add(blob); }
-      add(trunk, leaves); canopies.push({ leaves, center: new T.Vector3(base.x, base.y + 7.6, base.z) });
+      for (let i = 0; i < 12; i++) { const a = random() * 6.28, r = random() * 4; blobs.push({ x: base.x + Math.cos(a) * r, y: base.y + 6.6 + random() * 2.6, z: base.z + Math.sin(a) * r, size: 2 + random() * 1.1, turn: a }); }
+      add(trunk); addCanopy(blobs, new T.Vector3(base.x, base.y + 7.6, base.z), 5.6);
     });
     add(instanced(pole, skin, strands));
   }
@@ -335,7 +339,7 @@ export function buildLand(level, stock) {
       for (const step of updates) step(S, time, dt, camera);
       for (const canopy of canopies) {
         const a = camera.position, ab = spot.subVectors(focus, a), t = clamp(canopy.center.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1);
-        canopy.leaves.visible = a.clone().addScaledVector(ab, t).distanceTo(canopy.center) > (canopy.leaves.children.length > 7 ? 5.6 : 3.4);
+        canopy.leaves.visible = a.clone().addScaledVector(ab, t).distanceTo(canopy.center) > canopy.reach;
       }
       flags.forEach((flag, i) => {
         const p = flag.geometry.attributes.position;

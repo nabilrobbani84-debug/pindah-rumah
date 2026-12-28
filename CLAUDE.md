@@ -7,15 +7,17 @@ Gim kooperatif fisika 4 sampai 8 pemain, Unreal Engine 5.8, C++. Balas pengguna 
 - `Source/PRSimCore`: seluruh aturan permainan. C++20 murni, tanpa header Unreal, satuan SI (meter, kg, detik), Z ke atas. Perubahan aturan dilakukan di sini, bersama ujinya.
 - `Source/PindahRumah`: pembungkus Unreal. Membaca hasil lewat `APRGameState::GetView()`, tidak menghitung aturan sendiri.
 - Konversi satuan hanya lewat `PR::ToCm` dan kawan-kawan di `Private/PRCommon.h`.
-- `Web`: versi browser, sendiri bersama bot atau bersama teman. `src/bridge.cpp` meneruskan input ke `PRSimCore`; aturan tidak ditulis ulang di JavaScript. `js/party.js` membawa sesi lewat kemampuan `room` claude.ai.
+- `Web`: versi browser, sendiri bersama bot atau bersama teman. `src/bridge.cpp` meneruskan input ke `PRSimCore`; aturan tidak ditulis ulang di JavaScript. `js/party.js` membawa sesi lewat kemampuan `room` claude.ai, `js/land.js` membangun daratan per level.
+- Level: data di `Source/PRSimCore/Private/PRLevel.cpp`. Level baru juga butuh tema di `Web/js/land.js`, nama di `Levels` pada `Web/js/core.js`, teks, dan uji sampai tujuan. Rancangan dan peta jalan versi browser ada di `docs/`.
 - `Content/Strings/PR_id.csv` dan `PR_en.csv`: semua teks yang dilihat pemain. Tidak ada teks langsung di kode.
 
 ## Perintah
 
 - Uji inti: `Tools/test_core.sh`, atau `Tools\TestCore.ps1` di Windows. Jalankan setiap kali `PRSimCore` atau teks berubah.
-- Keseimbangan: `out/core/pr_playtest 12 0.8` (jumlah seed, keterampilan bot 0 sampai 1).
+- Keseimbangan: `out/core/pr_playtest 12 0.8 700 bot 1 0` (seed, keterampilan bot 0 sampai 1, batas detik, gaya `bot|teliti|ngebut|jangkung`, level, mode 0 Cerita atau 1 Balap Waktu).
 - Unreal: `Tools\Build.ps1`, `Tools\RunTests.ps1`, `Tools\RunLocalMultiplayer.ps1`, `Tools\Package.ps1`.
 - Versi web: `Web/build.sh`, lalu `node Web/test.mjs` dan `node Web/test_party.mjs`. Jalankan bila `PRSimCore`, `Web`, aset, atau teks berubah.
+- Lint: `Tools/lint.sh`, sebelum setiap commit.
 - Geometri aset: `python3 Tools/Blender/test_assets.py`. Setelah mengubah bentuk, jalankan juga `build_assets.py` dan `check_fbx.py` di Blender.
 
 ## Aturan

@@ -41,7 +41,7 @@ Prinsip yang dipinjam dari gim sejenis, tanpa meniru aset atau tokohnya:
 
 ## Kendali
 
-| Tindakan | Papan ketik | Sentuh | Gamepad (tonggak 2) |
+| Tindakan | Papan ketik | Sentuh | Gamepad **(ada)** |
 |---|---|---|---|
 | Bergerak | WASD | Tongkat kiri | Stik kiri |
 | Pegang, tahan | E | Pegang | X |
@@ -49,6 +49,11 @@ Prinsip yang dipinjam dari gim sejenis, tanpa meniru aset atau tokohnya:
 | **Putar rumah** | Z, X | Dua tombol putar | LB, RB |
 | Kuda-kuda | Shift | Kuda-kuda | RT |
 | Aba-aba | Q | Aba-aba | Y |
+| Dorong barang (penjaga) | F | Dorong | LT |
+| Kamera | Tetikus | Geser layar | Stik kanan |
+| Jeda | Esc | Tombol jeda | Start |
+
+Petunjuk di layar mengikuti alat yang terakhir dipakai, dengan nama tombol Xbox atau PlayStation.
 
 Kamera menoleh pelan mengikuti jalur saat pemain berjalan dan tidak sedang memutar kamera. Bisa dimatikan.
 
@@ -60,23 +65,30 @@ Kemiringan punya tiga tahap: stabil, goyah (5 derajat), dan bahaya (10 derajat).
 
 | Mode | Isi | Tonggak |
 |---|---|---|
-| Cerita | Lima dunia berurutan, dua bintang membuka yang berikutnya | 2 |
-| Balap Waktu | Level yang sudah terbuka, tanpa kejadian acak, bayangan waktu terbaik | 2 |
+| Cerita **(ada)** | Dunia berurutan, dua bintang membuka yang berikutnya. Dua dari lima dunia sudah ada | 2 |
+| Balap Waktu **(ada)** | Level yang sudah terbuka, tanpa kejadian acak, bayangan waktu terbaik | 2 |
 | Tantangan | Aturan khusus per hari, misalnya hujan terus atau tanpa kuda-kuda | 5 |
 | Tanpa Akhir | Potongan jalur yang makin sulit sampai rumah ambruk | 5 |
 | Main Bersama | 2 sampai 4 orang, bot mengisi sisanya **(ada, di claude.ai)** | 7 untuk kode ruang |
+
+Di Balap Waktu, barang jatuh menambah 5 detik, nenek jatuh 5 detik, nenek pingsan 10 detik, dan rumah rusak sampai 20 detik. Medalinya:
+
+| Level | Emas | Perak | Perunggu |
+|---|---|---|---|
+| Kampung Halaman | 3:25 | 4:00 | 5:00 |
+| Jalan Berlumpur | 3:00 | 3:35 | 4:35 |
 
 ## Dunia
 
 | # | Dunia | Mekanik khas | Rintangan | Suasana |
 |---|---|---|---|---|
 | 1 | Kampung Bugis **(ada)** | Belajar memegang dan berjalan serempak | Ayam, gerobak, pagar | Pagi cerah, sawah hijau |
-| 2 | Jalan Berlumpur | Licin; laju dan kuda-kuda menentukan | Kubangan, akar, kerbau yang rebah di jalan | Mendung, tanah merah |
+| 2 | Jalan Berlumpur **(ada)** | Licin; laju dan kuda-kuda menentukan | Kubangan, akar, kerbau yang rebah di jalan | Mendung, tanah merah |
 | 3 | Penyeberangan Sungai | Jembatan sempit; rumah harus diputar agar muat | Jembatan bergoyang, arus, rakit | Kabut pagi, bambu |
 | 4 | Kampung Gunung | Tanjakan dan turunan; beban pindah ke sisi bawah | Batu menggelinding, tangga sawah | Sore keemasan, awan rendah |
 | 5 | Kampung Pesisir | Pasir memperlambat, angin mendorong dinding rumah | Perahu, ombak pasang, angin kencang | Langit luas, layar perahu |
 
-Level yang sekarang memuat contoh lumpur, jembatan, dan sungai. Dunia 1 akan dipersingkat menjadi tutorial setelah dunia 2 dan 3 ada.
+Kampung Halaman memuat contoh lumpur, jembatan, dan sungai. Dunia 1 akan dipersingkat menjadi tutorial setelah dunia 2 dan 3 ada.
 
 ## Kemajuan
 
@@ -84,7 +96,7 @@ Level yang sekarang memuat contoh lumpur, jembatan, dan sungai. Dunia 1 akan dip
 - **Koin** dari bintang, barang selamat, dan tantangan harian; dipakai untuk sarung, songkok, dan warna atap.
 - **Pencapaian** untuk hal yang lucu maupun yang sulit, misalnya nenek tidak pernah jatuh, atau ambruk tiga kali tetapi tetap sampai.
 - **Tantangan harian** memakai seed dari tanggal, jadi semua orang mendapat rintangan yang sama.
-- **Rekor pribadi** per level, disimpan di peramban.
+- **Rekor pribadi (ada)** per level: skor tiap tantangan, bintang, dan waktu balap, disimpan di peramban.
 - Kosmetik tidak pernah memengaruhi tenaga atau laju. Tidak ada pembelian dengan uang.
 
 ## Gambar

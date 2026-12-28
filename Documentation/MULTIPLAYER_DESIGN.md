@@ -78,11 +78,14 @@ Aturannya sama, pembawanya berbeda. Halaman host menjalankan `MatchSim` dan `Ses
 
 Hasil `node Web/test_party.mjs` pada jaringan tiruan, perjalanan penuh:
 
-| Orang | Latensi | Hilang | Galat rumah terbesar | Lompatan terbesar per frame | Kiriman terbesar |
-|---|---|---|---|---|---|
-| 4 | 40 ms | 0% | 0,012 m | 0,027 m | 746 byte |
-| 8 | 60 ms | 5% | 0,029 m | 0,027 m | 931 byte |
-| 5 | 120 ms | 15% | 0,027 m | 0,062 m | 783 byte |
+| Orang | Level dan mode | Latensi | Hilang | Galat rumah terbesar | Lompatan terbesar per frame | Kiriman terbesar |
+|---|---|---|---|---|---|---|
+| 4 | Kampung Halaman, Cerita | 40 ms | 0% | 0,012 m | 0,026 m | 769 byte |
+| 8 | Kampung Halaman, Cerita | 60 ms | 5% | 0,029 m | 0,028 m | 939 byte |
+| 5 | Kampung Halaman, Cerita | 120 ms | 15% | 0,027 m | 0,041 m | 798 byte |
+| 4 | Jalan Berlumpur, Balap Waktu | 80 ms | 5% | 0,021 m | 0,028 m | 763 byte |
+
+Host memilih level dan mode; tamu membangun daratan yang sama. Versi protokol kini 3, dan halaman dengan versi berbeda tidak saling melihat.
 
 Sambungan claude.ai sungguhan **belum diuji**.
 

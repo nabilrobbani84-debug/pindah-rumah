@@ -17,7 +17,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 | # | Isi | Dianggap selesai bila | Status |
 |---|---|---|---|
 | 1 | **Inti kooperatif.** Bot mengikuti pemain, putar rumah, peringatan miring, umpan balik benturan, kamera mengikuti jalur, simpanan yang rusak tidak mematikan gim | Pemain tunggal menentukan arah, laju, putaran, dan berhentinya rumah; satu orang bersama bot menyelesaikan level di semua ukuran tim | Selesai di browser (28 Desember 2026); bagian Unreal belum dikompilasi |
-| 2 | **Level dan mode pertama.** Level menjadi data, pilih mode dan level, Cerita dan Balap Waktu, dunia 2 Jalan Berlumpur, rekor pribadi, gamepad | Dua level selesai oleh bot dan pemimpin tiruan; rekor tersimpan | Belum mulai |
+| 2 | **Level dan mode pertama.** Level menjadi data, pilih mode dan level, Cerita dan Balap Waktu, dunia 2 Jalan Berlumpur, rekor pribadi, gamepad | Dua level selesai oleh bot dan pemimpin tiruan; rekor tersimpan | Selesai di browser (28 Desember 2026); Unreal belum memuat level dan mode baru |
 | 3 | **Kemajuan.** XP, koin, tokoh dan kosmetik yang terbuka, pencapaian, tantangan harian | Aturan hadiah teruji; tidak ada yang bisa dibeli dengan uang | Belum mulai |
 | 4 | **Dunia 3 sampai 5.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir | Tiap dunia punya mekanik dan uji penyelesaian sendiri | Belum mulai |
 | 5 | **Mode Tantangan dan Tanpa Akhir** | Seed yang sama menghasilkan rintangan yang sama | Belum mulai |
@@ -25,7 +25,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 | 7 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
 | 8 | **Kinerja perangkat nyata.** Detail bertingkat, pemuatan per level, pelepasan sumber daya | 60 FPS di PC sasaran, 30 FPS atau lebih di ponsel menengah, diukur di perangkatnya | Belum mulai |
 
-Kinerja dijaga di setiap tonggak; tonggak 8 adalah pembuktiannya. Lint ditambahkan di tonggak 2.
+Kinerja dijaga di setiap tonggak; tonggak 8 adalah pembuktiannya. Lint (`Tools/lint.sh`) ada sejak tonggak 2.
 
 ### Rincian tonggak 1
 
@@ -41,13 +41,28 @@ Kinerja dijaga di setiap tonggak; tonggak 8 adalah pembuktiannya. Lint ditambahk
 
 Hasil: pemimpin tiruan menyelesaikan 80 dari 80 perjalanan (tim 4 sampai 8, gaya teliti dan ngebut). Pemain papan ketik otomatis di browser menyelesaikan 3 dari 3 tanpa menyentuh kamera, termasuk satu yang hanya maju dan mengikuti petunjuk layar. **Belum diuji:** orang sungguhan, ponsel sungguhan, dan kartu grafis asli.
 
+### Rincian tonggak 2
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| Level menjadi data: jalur, bagian, kubangan, akar, kerbau, rintangan, dan batas medali | `PRLevel.h`, `PRLevel.cpp` | Kampung Halaman tetap identik dengan sebelumnya |
+| Dunia 2, Jalan Berlumpur, 174 meter | `PRLevel.cpp`, `PRMatch.cpp` | `TestLumpur.cpp`: selesai oleh bot dan pemimpin tiruan, tiap rintangan punya uji sendiri |
+| Balap Waktu: tanpa kejadian acak, hukuman detik, tiga medali | `PRScore`, `PRDirector` | Hukuman dan batas medali diuji |
+| Pilihan mode dan level; dua bintang membuka level berikutnya | `Web/js/main.js` | Main penuh di browser, dari Kampung Halaman sampai lanjut ke Jalan Berlumpur |
+| Rekor per level dan bayangan waktu terbaik, tersimpan di peramban | `prefs.js`, `ghost.js` | `Web/test.mjs`, termasuk simpanan rusak dan versi lama |
+| Gamepad untuk permainan dan menu | `gamepad.js` | Gamepad tiruan menyelesaikan satu level; gamepad sungguhan belum |
+| Daratan dibangun per level dan dibuang saat diganti | `land.js` | Berganti level delapan kali tanpa kebocoran |
+| Bot tidak lagi macet setelah terpeleset | `PRBots.cpp` | Tiga uji baru yang gagal di kode lama |
+
+**Belum diuji:** orang sungguhan, gamepad sungguhan, ponsel sungguhan, kartu grafis asli, dan sambungan claude.ai antarpemain. Suara kerbau, akar, dan daratan dibuat dari rumus dan masih sementara. Gamepad mungkin tidak terbaca bila halaman yang membingkai gim melarangnya.
+
 ## Kinerja
 
 | Hal | Sekarang (mutu tinggi) | Anggaran |
 |---|---|---|
-| Segitiga | sampai 878 ribu | 500 ribu |
-| Panggilan gambar | sampai 329 | 200 |
-| Unduhan pertama, terkompresi | sekitar 460 KB ditambah three.js | 1,5 MB |
+| Segitiga | sampai 873 ribu | 500 ribu |
+| Panggilan gambar | sampai 289 | 200 |
+| Unduhan pertama, terkompresi | sekitar 490 KB ditambah three.js | 1,5 MB |
 | Langkah simulasi | 0,01 ms | 0,2 ms |
 
 Kompresi tekstur belum dibutuhkan: semua tekstur dibuat dari rumus saat memuat. Bila nanti memakai berkas gambar, formatnya KTX2.
@@ -71,7 +86,8 @@ Papan peringkat mingguan juga butuh server ini. Skor yang dikirim browser bisa d
 
 | Risiko | Penanganan |
 |---|---|
-| `Level01` dipakai langsung di banyak tempat, jadi level kedua menuntut perombakan | Tonggak 2 dimulai dari sana, dengan uji lama sebagai pengaman |
+| Pembungkus Unreal belum memuat level dan mode baru, jadi versi browser makin jauh di depan | Dikejar setelah kompilasi pertama di Windows berhasil |
+| Skor Balap Waktu mudah meraih emas bagi tim besar | Batas medali ditinjau setelah uji dengan orang sungguhan |
 | Kelancaran di ponsel belum diketahui | Pemilik mencoba di ponselnya; angka dicatat sebelum menambah efek |
 | Bot yang terlalu pintar membuat gim terasa main sendiri | Bot mengikuti dan menyeimbangkan, tidak menentukan arah |
 | Unsur budaya keliru | Ditinjau penutur atau ahli Bugis sebelum rilis |

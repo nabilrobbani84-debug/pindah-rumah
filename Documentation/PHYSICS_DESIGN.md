@@ -34,6 +34,8 @@ F = jepit(17000 * (tinggi_target - tinggi_pegangan) - 2200 * v_z, 0, kapasitas)
 
 Kapasitas 2.700 N dikali aba-aba (1,3) dan dikurangi kelelahan (sampai 0,55). Massa gameplay struktur adalah 70 kg ditambah 110 kg per pengangkat, jadi tiga pengangkat memikul kira-kira 75% kapasitas dan tujuh pengangkat 55%.
 
+Mengangkat tinggi menambah kelelahan sampai 80% (`HighLiftDrain`), jadi dipakai seperlunya, misalnya untuk melewati akar.
+
 Tinggi target ikut berayun mengikuti langkah kaki dengan kuadrat kecepatan. Itulah sumber goyangan utama: berjalan lebih cepat selalu berarti lebih goyah.
 
 ### Memutar dan mengangkat bersama
@@ -63,7 +65,23 @@ Tinggi target ikut berayun mengikuti langkah kaki dengan kuadrat kecepatan. Itul
 2. Tim boleh menurunkan rumah kapan saja untuk memulihkan tenaga.
 3. Integritas habis: rumah ambruk, tim menahan E bersama untuk memperbaikinya, dan perjalanan berlanjut.
 4. Rumah terlalu jauh dari jalur selama 6 detik, atau didorong 40 detik tanpa kemajuan: kembali ke titik aman terakhir.
-5. Tiang yang tersangkut lepas bila diangkat cukup tinggi, atau sendiri setelah kejadian berakhir.
+5. Tiang yang tersangkut lepas bila diangkat cukup tinggi, atau sendiri setelah kejadian berakhir. Akar beringin melepas tiang paling lama setelah 12 detik, jadi tidak pernah buntu.
+
+### Medan Jalan Berlumpur
+
+| Bagian | Pengaruh |
+|---|---|
+| Kubangan | Memperlambat langkah; bisa dihindari dengan menggeser rumah ke sisi kering |
+| Lereng licin | Badan jalan miring ke samping dan menyeret kaki ke sisi rendah. Kuda-kuda memangkas tarikannya menjadi 30%. Arah miring berganti di tengah |
+| Akar beringin | Tiga akar melintang. Tiang yang rendah tersangkut, tiang yang diangkat tinggi lewat |
+| Padang kerbau | Tiga kerbau rebah di jalan. Aba-aba membuat yang di depan bangun dan minggir; kerbau yang tersenggol juga bangun |
+
+Cuacanya selalu basah dan mendung.
+
+### Bot dan formasi
+
+- **Jalan ke pegangan:** bot berjalan lurus bila garisnya tidak menembus rumah. Bila menembus, ia memutari sudut rumah lewat jalur terpendek. Di jembatan sudut itu ditarik ke lantai jembatan.
+- **Formasi berat sebelah:** tanpa pemimpin, tim menurunkan rumah dan satu bot pindah bila kepindahannya memangkas beban terberat sampai di bawah 60%.
 
 ## HouseInteriorSystem
 

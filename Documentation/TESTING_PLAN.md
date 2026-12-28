@@ -1,17 +1,19 @@
 # Rencana dan Hasil Pengujian
 
-Terakhir dijalankan 25 Desember 2026.
+Terakhir dijalankan 28 Desember 2026. Baris Blender dan Unreal berasal dari 25 dan 27 Desember.
 
 ## Ringkasan
 
 | Jenis | Alat | Hasil |
 |---|---|---|
-| Unit dan fungsional | `Tools/test_core.sh` | 66 dari 66 tes lulus |
+| Unit dan fungsional | `Tools/test_core.sh` | 90 dari 90 tes lulus |
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
-| Main bersama versi web | `Web/test_party.mjs` | 4, 5, dan 8 orang selesai pada jaringan tiruan; claude.ai sungguhan **BELUM DIUJI** |
-| Playtest bot | `pr_playtest 24` | 360 dari 360 perjalanan selesai |
-| Teks | `Tools/check_strings.py` | 208 kunci lengkap dalam 2 bahasa |
+| Main bersama versi web | `Web/test_party.mjs` | Empat perjalanan penuh (4, 5, dan 8 orang, dua level, dua mode) pada jaringan tiruan; claude.ai sungguhan **BELUM DIUJI** |
+| Versi web | `Web/test.mjs` | 40 pertandingan penuh, 19 suara, simpanan, rekor, bayangan, dan pemetaan gamepad |
+| Lint | `Tools/lint.sh` | Lolos: ESLint, sintaks Python dan bash |
+| Playtest bot | `pr_playtest` | 1.020 dari 1.020 perjalanan selesai di dua level dan dua mode |
+| Teks | `Tools/check_strings.py` | 262 kunci lengkap dalam 2 bahasa |
 | Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 20 aset |
 | Berkas FBX | `Tools/Blender/check_fbx.py` | 20 dari 20 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
 | Pemeriksaan sintaks modul Unreal | Tiruan API buatan sendiri | 23 berkas lolos di g++ dan clang |
@@ -27,19 +29,28 @@ Pemeriksaan sintaks memakai tiruan API yang ditulis untuk proyek ini. Ia menangk
 
 ## Playtest bot
 
-Bot tidak curang: mereka memakai input dan permintaan yang sama dengan pemain. Keterampilan rendah berarti lambat bereaksi dan kurang kompak. Tiap baris merangkum 24 perjalanan.
+Bot tidak curang: mereka memakai input dan permintaan yang sama dengan pemain. Keterampilan rendah berarti lambat bereaksi dan kurang kompak. Mode Cerita, semua bot.
 
-| Keterampilan | Tim | Selesai | Waktu (dtk) | Integritas | Miring maks | Barang jatuh | Skor | Bintang |
-|---|---|---|---|---|---|---|---|---|
-| 0,95 | 4 | 24 | 218 | 99,1 | 6,5° | 8,4 | 9.207 | 4,54 |
-| 0,95 | 5 | 24 | 211 | 98,8 | 5,1° | 6,7 | 9.354 | 4,75 |
-| 0,95 | 8 | 24 | 210 | 99,8 | 4,6° | 5,2 | 9.514 | 4,92 |
-| 0,80 | 4 | 24 | 219 | 98,4 | 7,6° | 8,6 | 8.870 | 4,25 |
-| 0,80 | 5 | 24 | 212 | 98,9 | 5,1° | 7,8 | 9.294 | 4,67 |
-| 0,80 | 8 | 24 | 213 | 99,7 | 5,2° | 6,2 | 9.394 | 4,83 |
-| 0,25 | 4 | 24 | 234 | 88,7 | 10,2° | 11,0 | 8.113 | 3,62 |
-| 0,25 | 5 | 24 | 220 | 90,9 | 6,1° | 13,0 | 8.579 | 3,92 |
-| 0,25 | 8 | 24 | 222 | 98,4 | 5,7° | 11,2 | 9.069 | 4,33 |
+| Level | Keterampilan | Tim | Selesai | Waktu (dtk) | Integritas | Miring maks | Barang jatuh | Skor | Bintang |
+|---|---|---|---|---|---|---|---|---|---|
+| Kampung Halaman | 0,95 | 4 | 6 dari 6 | 225 | 99,4 | 5,5° | 13,2 | 8.870 | 4,17 |
+| Kampung Halaman | 0,95 | 5 | 6 dari 6 | 214 | 98,8 | 6,0° | 8,0 | 9.433 | 5,00 |
+| Kampung Halaman | 0,95 | 8 | 6 dari 6 | 213 | 100,0 | 4,6° | 5,5 | 9.449 | 4,83 |
+| Kampung Halaman | 0,80 | 4 | 12 dari 12 | 221 | 98,8 | 5,6° | 10,2 | 9.060 | 4,50 |
+| Kampung Halaman | 0,80 | 5 | 12 dari 12 | 214 | 98,0 | 6,3° | 8,3 | 9.280 | 4,75 |
+| Kampung Halaman | 0,80 | 8 | 12 dari 12 | 213 | 100,0 | 4,8° | 7,6 | 9.379 | 4,83 |
+| Kampung Halaman | 0,25 | 4 | 24 dari 24 | 241 | 88,3 | 11,7° | 12,5 | 8.003 | 3,54 |
+| Kampung Halaman | 0,25 | 5 | 24 dari 24 | 222 | 92,7 | 6,1° | 13,5 | 8.583 | 3,88 |
+| Kampung Halaman | 0,25 | 8 | 24 dari 24 | 222 | 97,7 | 5,8° | 9,6 | 8.988 | 4,42 |
+| Jalan Berlumpur | 0,95 | 4 | 6 dari 6 | 186 | 99,8 | 8,0° | 10,3 | 8.642 | 4,00 |
+| Jalan Berlumpur | 0,95 | 5 | 6 dari 6 | 183 | 98,2 | 5,2° | 7,2 | 9.202 | 4,67 |
+| Jalan Berlumpur | 0,95 | 8 | 6 dari 6 | 171 | 100,0 | 4,4° | 6,2 | 9.569 | 5,00 |
+| Jalan Berlumpur | 0,80 | 4 | 12 dari 12 | 187 | 94,5 | 7,3° | 10,2 | 8.564 | 4,08 |
+| Jalan Berlumpur | 0,80 | 5 | 12 dari 12 | 184 | 97,3 | 5,7° | 7,5 | 8.992 | 4,33 |
+| Jalan Berlumpur | 0,80 | 8 | 12 dari 12 | 173 | 100,0 | 4,7° | 5,8 | 9.583 | 5,00 |
+| Jalan Berlumpur | 0,25 | 4 | 24 dari 24 | 208 | 72,9 | 9,0° | 15,8 | 7.129 | 3,04 |
+| Jalan Berlumpur | 0,25 | 5 | 24 dari 24 | 196 | 85,0 | 6,8° | 16,8 | 7.997 | 3,46 |
+| Jalan Berlumpur | 0,25 | 8 | 24 dari 24 | 189 | 98,9 | 6,8° | 12,0 | 8.979 | 4,25 |
 
 **Yang bisa disimpulkan:** level selalu bisa diselesaikan, tim kecil lebih sulit, dan bot kikuk mendapat nilai lebih rendah.
 
