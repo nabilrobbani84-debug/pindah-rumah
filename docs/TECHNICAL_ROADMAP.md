@@ -1,0 +1,79 @@
+# Peta Jalan Teknis
+
+Sasaran: **Pindah Rumah: Gotong Royong Challenge**, gim pesta kooperatif 3D yang langsung jalan di browser. Dasarnya [GAME_AUDIT.md](GAME_AUDIT.md); rancangan permainannya di [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md).
+
+Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diuji ditulis **BELUM SELESAI**.
+
+## Pegangan teknis
+
+1. **Aturan hanya di `Source/PRSimCore`.** Browser, bot, uji, dan main bersama memakai kode yang sama.
+2. **Host memegang simulasi.** Pemain lain mengirim input, bukan posisi rumah.
+3. **Tidak ada pustaka baru** kecuali terbukti perlu. Saat ini hanya three.js.
+4. **Tidak ada tombol kosong.** Mode atau layar baru muncul setelah berfungsi.
+5. **Alat drama AI tetap di luar** kode dan build gim.
+
+## Tonggak
+
+| # | Isi | Dianggap selesai bila | Status |
+|---|---|---|---|
+| 1 | **Inti kooperatif.** Bot mengikuti pemain, putar rumah, peringatan miring, umpan balik benturan, kamera mengikuti jalur, simpanan yang rusak tidak mematikan gim | Pemain tunggal menentukan arah, laju, putaran, dan berhentinya rumah; satu orang bersama bot menyelesaikan level di semua ukuran tim | Dikerjakan |
+| 2 | **Level dan mode pertama.** Level menjadi data, pilih mode dan level, Cerita dan Balap Waktu, dunia 2 Jalan Berlumpur, rekor pribadi, gamepad | Dua level selesai oleh bot dan pemimpin tiruan; rekor tersimpan | Belum mulai |
+| 3 | **Kemajuan.** XP, koin, tokoh dan kosmetik yang terbuka, pencapaian, tantangan harian | Aturan hadiah teruji; tidak ada yang bisa dibeli dengan uang | Belum mulai |
+| 4 | **Dunia 3 sampai 5.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir | Tiap dunia punya mekanik dan uji penyelesaian sendiri | Belum mulai |
+| 5 | **Mode Tantangan dan Tanpa Akhir** | Seed yang sama menghasilkan rintangan yang sama | Belum mulai |
+| 6 | **Polesan gambar, suara, dan layar.** Material kayu, oklusi ambien, ekspresi, musik bernuansa Nusantara, menu utama baru | Perbandingan gambar sebelum dan sesudah; laju frame tidak turun | Belum mulai |
+| 7 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
+| 8 | **Kinerja perangkat nyata.** Detail bertingkat, pemuatan per level, pelepasan sumber daya | 60 FPS di PC sasaran, 30 FPS atau lebih di ponsel menengah, diukur di perangkatnya | Belum mulai |
+
+Kinerja dijaga di setiap tonggak; tonggak 8 adalah pembuktiannya. Lint ditambahkan di tonggak 2.
+
+### Rincian tonggak 1
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| Bot membaca arah, laju, angkat, dan kuda-kuda pengangkat manusia | `PRBots.cpp` | Maju, mundur, samping, diam, dan turun benar-benar diikuti |
+| Bot memilih pegangan yang membagi beban paling rata terhadap posisi pemain | `PRBots.cpp` | Beban terbesar per orang dibatasi untuk setiap pegangan pemain |
+| Input putar | `PRHouseCarrying`, `PRMatch`, jembatan, main bersama | Rumah berputar 45 derajat tanpa bergeser jauh, dan berhenti saat dilepas |
+| Pemimpin tiruan menyelesaikan level bersama bot | `TestMatch.cpp` | Tim 4 sampai 8 |
+| Sisi rendah ditandai di dunia dan tepi layar, benturan mengguncang dan menyebut sebabnya | `Web/js` | Uji browser |
+
+## Kinerja
+
+| Hal | Sekarang (mutu tinggi) | Anggaran |
+|---|---|---|
+| Segitiga | sampai 878 ribu | 500 ribu |
+| Panggilan gambar | sampai 329 | 200 |
+| Unduhan pertama, terkompresi | sekitar 460 KB ditambah three.js | 1,5 MB |
+| Langkah simulasi | 0,01 ms | 0,2 ms |
+
+Kompresi tekstur belum dibutuhkan: semua tekstur dibuat dari rumus saat memuat. Bila nanti memakai berkas gambar, formatnya KTX2.
+
+## Pilihan teknologi main bersama
+
+Kebutuhannya: 2 sampai 4 orang, satu pemegang simulasi, sekitar 85 byte per snapshot, 20 kiriman per detik, sambung ulang, dan berjalan di GitHub Pages.
+
+| Pilihan | Kelebihan | Kekurangan | Penilaian |
+|---|---|---|---|
+| Saluran `room` claude.ai | Sudah jalan, tanpa server | Hanya di claude.ai, semua harus masuk akun | Dipertahankan |
+| WebRTC antarpemain | Latensi rendah, lalu lintas gratis | Tetap butuh server perantara dan TURN; sebagian jaringan seluler menolak | Cadangan |
+| **Ruang WebSocket di Cloudflare Durable Objects**, host tetap di browser | Satu ruang satu objek, kode ruang alami, ada paket gratis, tidak ada kunci di browser | Butuh akun Cloudflare; host yang keluar mengakhiri sesi kecuali dibuat pindah host | **Disarankan** |
+| Simulasi di server (WebAssembly yang sama) | Paling adil, tidak bergantung pada host | Server aktif sepanjang permainan, biaya lebih besar | Langkah lanjutan bila ada papan peringkat bersaing |
+
+Hitungan kasar paket gratis (halaman harga Cloudflare, dibaca 28 Desember 2026): 13.000 GB-detik per hari dengan objek 128 MB cukup untuk sekitar 28 jam ruang aktif per hari. Pesan masuk dihitung 20 banding 1 dari 100.000 permintaan, jadi sekitar 7 jam permainan empat orang per hari.
+
+Papan peringkat mingguan juga butuh server ini. Skor yang dikirim browser bisa dipalsukan, jadi papan peringkat harus memutar ulang inputnya di server atau ditandai tidak resmi. Tidak ada kunci rahasia di kode browser.
+
+## Risiko
+
+| Risiko | Penanganan |
+|---|---|
+| `Level01` dipakai langsung di banyak tempat, jadi level kedua menuntut perombakan | Tonggak 2 dimulai dari sana, dengan uji lama sebagai pengaman |
+| Kelancaran di ponsel belum diketahui | Pemilik mencoba di ponselnya; angka dicatat sebelum menambah efek |
+| Bot yang terlalu pintar membuat gim terasa main sendiri | Bot mengikuti dan menyeimbangkan, tidak menentukan arah |
+| Unsur budaya keliru | Ditinjau penutur atau ahli Bugis sebelum rilis |
+
+## Keputusan yang menunggu pemilik
+
+1. Akun Cloudflare untuk ruang main bersama dan papan peringkat, atau tetap di claude.ai saja.
+2. Kapan situs GitHub Pages di `main` diperbarui dari hasil build `develop`.
+3. Siapa yang meninjau unsur budaya Bugis.

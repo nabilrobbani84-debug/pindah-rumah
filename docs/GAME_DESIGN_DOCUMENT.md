@@ -1,0 +1,107 @@
+# Dokumen Desain: Pindah Rumah, Gotong Royong Challenge
+
+Dokumen ini memuat arah gim versi browser. Angka aturan yang sudah berjalan ada di [Documentation/GAME_DESIGN_DOCUMENT.md](../Documentation/GAME_DESIGN_DOCUMENT.md). Tanda **(ada)** berarti sudah bisa dimainkan; selain itu masih rancangan.
+
+## Visi
+
+Sekelompok orang mengangkat satu rumah panggung Bugis dan membawanya melewati kampung, lumpur, sungai, gunung, dan pantai. Nenek tetap duduk di dalam.
+
+Prinsip yang dipinjam dari gim sejenis, tanpa meniru aset atau tokohnya:
+
+| Dari | Prinsip | Wujudnya di sini |
+|---|---|---|
+| Human: Fall Flat | Fisika sebagai lelucon | Rumah miring, orang terpeleset, lemari tumbang |
+| Overcooked | Peran dan waktu yang menekan | Pengangkat di luar, penjaga di dalam, aba-aba bersama |
+| Moving Out | Barang besar, jalan sempit | Memutar rumah agar muat di jembatan dan gang |
+| Gang Beasts | Tokoh yang lucu | Mata membelalak, sarung berkibar, teriakan |
+
+## Pegangan desain
+
+1. **Paham dalam sepuluh detik.** Pegang, angkat, jalan. Sisanya dipelajari sambil lalu.
+2. **Pemain memimpin.** Rumah pergi ke mana pemain mau. Bot membantu, tidak mengambil alih.
+3. **Selalu ada pilihan cepat atau aman.** Berjalan cepat membuat rumah bergoyang.
+4. **Salah itu lucu dan bisa dipulihkan.** Tidak ada layar kalah.
+5. **Rasa Nusantara nyata.** Rumah panggung, *songkok*, sarung, kelapa, dan kata aba-aba, bukan hiasan umum.
+
+## Menit pertama
+
+| Detik | Yang terjadi |
+|---|---|
+| 0 sampai 5 | Tekan Mulai main. Kamera di belakang rumah, bot sudah menuju pegangannya |
+| 5 sampai 12 | Petunjuk menunjuk pegangan terdekat: pegang |
+| 12 sampai 18 | Tahan Spasi. Seluruh tim mengangkat bersama pemain |
+| 18 sampai 60 | Tahan W. Tim mengikuti; rumah mulai bergoyang bila terlalu cepat |
+
+## Gotong royong dengan bot
+
+- Bila ada pengangkat manusia, bot mengikuti arah, laju, putaran, angkat, dan kuda-kudanya. Beberapa manusia dirata-rata, jadi harus sepakat.
+- Bot menempati pegangan yang membuat beban paling rata terhadap posisi pemain, dan mengangkat sisi yang rendah.
+- Bila pemain melepas rumah, tim menurunkannya dan menunggu. Bila pemain terjatuh, tim menahan rumah di tempat.
+- Bot hanya menentukan jalan sendiri bila tidak ada pengangkat manusia, misalnya saat pemain menjadi penjaga.
+
+## Kendali
+
+| Tindakan | Papan ketik | Sentuh | Gamepad (tonggak 2) |
+|---|---|---|---|
+| Bergerak | WASD | Tongkat kiri | Stik kiri |
+| Pegang, tahan | E | Pegang | X |
+| Angkat, turunkan | Spasi, C | Angkat, Turun | A, B |
+| **Putar rumah** | Z, X | Dua tombol putar | LB, RB |
+| Kuda-kuda | Shift | Kuda-kuda | RT |
+| Aba-aba | Q | Aba-aba | Y |
+
+Kamera menoleh pelan mengikuti jalur saat pemain berjalan dan tidak sedang memutar kamera. Bisa dimatikan.
+
+## Membaca bahaya
+
+Kemiringan punya tiga tahap: stabil, goyah (5 derajat), dan bahaya (10 derajat). Tiap tahap terlihat di tiga tempat sekaligus: penanda di sudut yang rendah, warna di tepi layar pada arah yang sama, dan bunyi kayu. Benturan mengguncang kamera sesuai kerasnya dan menyebut apa yang tertabrak.
+
+## Mode
+
+| Mode | Isi | Tonggak |
+|---|---|---|
+| Cerita | Lima dunia berurutan, dua bintang membuka yang berikutnya | 2 |
+| Balap Waktu | Level yang sudah terbuka, tanpa kejadian acak, bayangan waktu terbaik | 2 |
+| Tantangan | Aturan khusus per hari, misalnya hujan terus atau tanpa kuda-kuda | 5 |
+| Tanpa Akhir | Potongan jalur yang makin sulit sampai rumah ambruk | 5 |
+| Main Bersama | 2 sampai 4 orang, bot mengisi sisanya **(ada, di claude.ai)** | 7 untuk kode ruang |
+
+## Dunia
+
+| # | Dunia | Mekanik khas | Rintangan | Suasana |
+|---|---|---|---|---|
+| 1 | Kampung Bugis **(ada)** | Belajar memegang dan berjalan serempak | Ayam, gerobak, pagar | Pagi cerah, sawah hijau |
+| 2 | Jalan Berlumpur | Licin; laju dan kuda-kuda menentukan | Kubangan, akar, kerbau yang rebah di jalan | Mendung, tanah merah |
+| 3 | Penyeberangan Sungai | Jembatan sempit; rumah harus diputar agar muat | Jembatan bergoyang, arus, rakit | Kabut pagi, bambu |
+| 4 | Kampung Gunung | Tanjakan dan turunan; beban pindah ke sisi bawah | Batu menggelinding, tangga sawah | Sore keemasan, awan rendah |
+| 5 | Kampung Pesisir | Pasir memperlambat, angin mendorong dinding rumah | Perahu, ombak pasang, angin kencang | Langit luas, layar perahu |
+
+Level yang sekarang memuat contoh lumpur, jembatan, dan sungai. Dunia 1 akan dipersingkat menjadi tutorial setelah dunia 2 dan 3 ada.
+
+## Kemajuan
+
+- **XP** dari setiap perjalanan yang selesai; naik tingkat membuka tokoh.
+- **Koin** dari bintang, barang selamat, dan tantangan harian; dipakai untuk sarung, songkok, dan warna atap.
+- **Pencapaian** untuk hal yang lucu maupun yang sulit, misalnya nenek tidak pernah jatuh, atau ambruk tiga kali tetapi tetap sampai.
+- **Tantangan harian** memakai seed dari tanggal, jadi semua orang mendapat rintangan yang sama.
+- **Rekor pribadi** per level, disimpan di peramban.
+- Kosmetik tidak pernah memengaruhi tenaga atau laju. Tidak ada pembelian dengan uang.
+
+## Gambar
+
+Tiga dimensi bergaya, bukan realistis: bentuk bersih, warna hangat, bayangan lembut. Rumah adalah bintangnya, dengan papan kayu, atap rumbia, *timpalaja* bersusun, dan ukiran. Setiap efek harus lolos ukuran kinerja lebih dulu.
+
+## Suara
+
+Musik petik pentatonis yang makin cepat saat rumah goyah **(ada, dasar)**. Arah berikutnya: bunyi yang terinspirasi *kacaping* dan gendang, dibuat sendiri dari sintesis. Kayu berderit mengikuti tegangan rumah, nenek menegur sebelum jatuh.
+
+## Aksesibilitas
+
+Ada sekarang: dua bahasa, ukuran HUD, warna aman buta warna, keterangan bunyi, guncangan bisa dimatikan, kepekaan kamera. Main bersama dan kendali lanjutan tidak pernah wajib.
+
+## Ukuran keberhasilan
+
+1. Pemain baru mengangkat rumah kurang dari 20 detik setelah menekan Mulai main.
+2. Pemain yang mundur, berhenti, atau berputar melihat rumah menurut dalam setengah detik.
+3. Pemain yang selalu berlari mendapat bintang lebih sedikit daripada yang mengatur laju.
+4. Ada minimal satu kejadian lucu per menit.

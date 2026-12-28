@@ -1,0 +1,125 @@
+# Audit Gim Pindah Rumah (versi browser)
+
+Tanggal: 28 Desember 2026. Kode yang diaudit: cabang `develop`, commit `7c0bd55`.
+
+Cara audit: seluruh berkas sumber gim dibaca, gim dijalankan di Chromium, dan pengaruh pemain diukur dengan program kecil yang memakai simulasi yang sama. Kolom "Status" di bagian 9 diperbarui setelah tiap tonggak.
+
+**Kesimpulan:** fondasinya kuat dan tidak perlu ditulis ulang. Masalah terbesarnya ada pada permainan: bot membawa rumah sendiri ke tujuan, jadi pemain tunggal hanya menumpang.
+
+## 1. Isi repositori
+
+| Tempat | Isi | Bagian dari gim? |
+|---|---|---|
+| `develop`: `Source/PRSimCore` | Seluruh aturan permainan, C++20 murni, 2.000 baris | Ya |
+| `develop`: `Web` | Versi browser: WebAssembly dan three.js | Ya |
+| `develop`: `Source/PindahRumah` | Pembungkus Unreal, belum pernah dikompilasi | Ya, jalur terpisah |
+| `main`: `docs/` | Hasil build versi browser untuk GitHub Pages | Ya, hasil jadi |
+| `main`: skill drama AI dan `CLAUDE.md` | Alat produksi drama | **Tidak.** Dibiarkan di luar gim |
+
+`main` dan `develop` tidak punya riwayat bersama.
+
+## 2. Putaran permainan yang ada
+
+Menu, pilih peran dan tokoh, pegang rumah, angkat, lewati tujuh bagian sejauh 200 m, turunkan di umpak, lihat skor bintang. Dua bintang membuka tantangan berikutnya. Satu level, tiga tingkat kesulitan, sekitar 3 sampai 4 menit.
+
+## 3. Gerakan dan fisika rumah
+
+`PRHouseCarrying.cpp`. Rumah adalah benda tegar enam derajat kebebasan, 120 langkah kecil per detik.
+
+- Sepuluh pegangan. Tiap pengangkat adalah pegas peredam vertikal dan pendorong horizontal, dibatasi tenaga dan cengkeraman kaki.
+- Kemiringan muncul dari posisi orang, medan, muatan, dan ayunan langkah. Pagar pengaman mulai 14 derajat, batas keras 22 derajat.
+- Benturan dihitung antara denah rumah dan lingkaran rintangan, lalu mengurangi keutuhan rumah.
+- Aman dari input rusak: angka tak hingga ditolak dan besarnya dibatasi.
+
+Yang kurang: **tidak ada kendali memutar rumah**. Rumah hanya berputar bila pemegang depan dan belakang bergerak berlawanan, yang mustahil dilakukan satu orang.
+
+## 4. Perilaku bot
+
+`PRBots.cpp`. Bot memilih pegangan, mengikuti jalur, menghindari rintangan, beristirahat, dan menjaga perabot. Mereka andal: 30 dari 30 perjalanan selesai.
+
+Masalahnya, bot tidak pernah membaca keinginan pemain. Pengukuran selama 20 detik setelah pemain memegang rumah, mulai dari x = 4 m, rata-rata 4 seed:
+
+| Yang dilakukan pemain | Tim 4 | Tim 5 (bawaan) | Tim 7 |
+|---|---|---|---|
+| Memegang lalu diam | maju ke 20,5 m | maju ke 22,7 m | maju ke 25,5 m |
+| Mendorong maju | 30,4 m | 30,2 m | 29,8 m |
+| **Menarik mundur sekuat tenaga** | tetap maju, rumah berputar 96 derajat | **tetap maju ke 15,2 m** | **tetap maju ke 22,2 m** |
+| Menurunkan rumah (C) | tetap maju ke 8,9 m | tetap maju ke 10,3 m | tetap maju ke 25,8 m |
+| Tidak memegang sama sekali | tidak pernah berangkat | terseret, 80 m dalam 375 dtk, tidak selesai | selesai sendiri |
+
+Akibat lain: bot mengangkat tanpa menunggu irama pemain, sehingga tim 4 menjatuhkan rata-rata 3 dari 8 barang sebelum sempat berjalan.
+
+## 5. Kendali
+
+| Perangkat | Status |
+|---|---|
+| Papan ketik dan tetikus | Lengkap, kecuali memutar rumah |
+| Sentuh | Tongkat gerak dan tombol, diuji hanya pada ukuran layar ponsel |
+| Gamepad | Belum ada di browser |
+| Kepekaan kamera, volume, mutu gambar | Ada |
+
+Kamera tidak pernah menoleh sendiri, jadi pemain papan ketik tanpa tetikus akan melenceng saat jalur berbelok.
+
+## 6. Tampilan dan gambar
+
+- Menu satu panel, HUD, jeda, setelan, cara main, main bersama, dan hasil. Belum ada pilihan mode atau level.
+- Tekstur dan suara dibuat dari rumus, jadi tidak ada aset berlisensi dan unduhan kecil.
+- Bahaya miring hanya terlihat dari satu lingkaran kecil di bawah layar. Benturan tidak mengguncang kamera dan tidak menyebut apa yang tertabrak.
+- Tokoh pemain sendiri sering tertutup rumah; hanya ada panah kecil di atas kepalanya.
+
+## 7. Kinerja
+
+Diukur di Chromium dengan pengolah grafis perangkat lunak. **Kartu grafis dan ponsel sungguhan belum pernah diukur**, jadi 60 FPS belum terbukti.
+
+| Hal | Rendah | Sedang | Tinggi |
+|---|---|---|---|
+| Segitiga per frame | 328 sampai 488 ribu | 553 sampai 789 ribu | 578 sampai 878 ribu |
+| Panggilan gambar | 117 sampai 232 | 247 sampai 329 | 245 sampai 329 |
+
+| Hal | Hasil |
+|---|---|
+| Satu langkah simulasi | sekitar 0,01 ms |
+| Pose, tokoh, dan dunia per frame (JavaScript) | sekitar 0,15 ms |
+| Unduhan | 1,25 MB, atau 460 KB terkompresi, ditambah three.js |
+| Waktu muat lokal | 1,4 dtk |
+| Memori setelah masuk dan keluar level enam kali | tidak bertambah |
+
+Penghambatnya ada di GPU: padi dan rumput digambar penuh berapa pun jaraknya, dan pohon kelapa ikut digambar ulang untuk bayangan.
+
+## 8. Kelengkapan terhadap sasaran
+
+| Sasaran | Status |
+|---|---|
+| Pegang, angkat, turunkan, gerakkan | Ada |
+| Putar rumah | **Belum ada** |
+| Keseimbangan dari posisi pemain, medan tidak rata, inersia, benturan | Ada |
+| Umpan balik sudut berbahaya | Lemah |
+| Bot yang membantu pemain tunggal | **Tidak memadai** |
+| Mode Cerita, Balap Waktu, Tantangan, Tanpa Akhir | **Belum ada** |
+| Mode Main Bersama | Ada, hanya bila dibuka di claude.ai |
+| Lima dunia | Satu |
+| XP, koin, tokoh terkunci, kosmetik, pencapaian, tantangan harian, papan peringkat | **Belum ada**; baru ada skor terbaik per tantangan |
+| Cuaca dinamis, partikel, bayangan lembut | Ada |
+| Oklusi ambien | **Belum ada** |
+| Audio adaptif | Dasar: musik petik, latar, 18 efek |
+| Kode ruang dan undangan | **Belum ada** |
+| Lint dan pemeriksaan tipe | **Belum ada** |
+
+## 9. Bug yang bisa diulang
+
+| # | Langkah | Yang terjadi | Status |
+|---|---|---|---|
+| A1 | Tim 5, pegang rumah, angkat, tahan S | Rumah tetap maju | Terbuka |
+| A2 | Tim 4, jangan memegang rumah | Rumah tidak pernah berangkat dan tidak ada penjelasan | Terbuka |
+| A3 | Tim 5, jangan memegang rumah | Bot menyeret rumah 6 menit tanpa selesai | Terbuka |
+| A4 | Tim 4, pegang dan angkat | Tiga barang jatuh sebelum berjalan | Terbuka |
+| A5 | Angkat, lalu tekan C di tengah jalan | Bot tetap mengangkat dan menyeret sisi pemain | Terbuka |
+| A6 | Coba memutar rumah | Tidak ada caranya | Terbuka |
+| A7 | Simpanan peramban berisi mutu gambar atau bahasa yang tidak dikenal | Gim berhenti di layar memuat, selamanya | Terbuka |
+| A8 | Tabrak batu atau pagar | Hanya bunyi dan debu; tidak jelas apa yang terjadi | Terbuka |
+| A9 | Main hanya dengan papan ketik, tahan W | Kamera tidak mengikuti belokan, rumah keluar jalur | Terbuka |
+| A10 | Pindah pegangan ke tempat yang tidak biasa | Bot tidak menyesuaikan; satu sudut kosong dan terseret | Terbuka |
+
+## 10. Yang harus dijaga
+
+Simulasi di satu tempat dengan ujinya, main bersama yang sudah teruji, dua bahasa, pilihan aksesibilitas, dan unduhan kecil. Semua perubahan ditambahkan di atasnya.
