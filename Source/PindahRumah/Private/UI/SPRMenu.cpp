@@ -242,7 +242,7 @@ TSharedRef<SWidget> SPRMenu::BuildLobby()
     for (int32 I = 0; I < PRSim::kMaxPlayers; ++I) { Slots->AddSlot().AutoHeight() [ BuildLobbySlot(I) ]; }
 
     TSharedRef<SHorizontalBox> Characters = SNew(SHorizontalBox);
-    for (int32 I = 0; I < PRSim::kCharacterCount; ++I)
+    for (int32 I = 0; I < PRSim::kStarterCharacters; ++I)
     {
         const auto Taken = [this, I]() { const APRGameState* S = State(); return S && S->Slots.ContainsByPredicate([I](const FPRLobbySlot& Slot) { return Slot.bUsed && Slot.Character == I; }); };
         Characters->AddSlot().FillWidth(1.0f).Padding(2.0f)

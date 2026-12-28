@@ -10,7 +10,7 @@
 namespace PRSim
 {
 constexpr int kMinPlayers = 4;
-constexpr int kCharacterCount = 8;
+constexpr int kCharacterCount = 12, kStarterCharacters = 8; // sisanya terbuka lewat tingkat (PRProgress.h)
 
 enum class SessionPhase : unsigned char { Lobby, Countdown, InMatch, Results };
 enum class JoinError : unsigned char { None, Full, InvalidName, InvalidToken, MatchRunning };

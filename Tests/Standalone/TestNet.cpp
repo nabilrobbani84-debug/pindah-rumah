@@ -139,7 +139,7 @@ PR_TEST(Sesi_BotMenjadiPenjagaBilaTidakAdaYangMemintanya)
 PR_TEST(Sesi_BatasDelapanDanKarakterUnik)
 {
     Session S; for (int I = 0; I < 8; ++I) { EXPECT_TRUE(S.Join("P", "t" + std::to_string(I)).Error == JoinError::None); } EXPECT_TRUE(S.Join("P", "t8").Error == JoinError::Full);
-    EXPECT_TRUE(!S.SelectCharacter(0, S.GetSlots()[1].Character)); S.Leave(1); EXPECT_TRUE(S.SelectCharacter(0, 1)); EXPECT_TRUE(!S.SelectCharacter(0, 8));
+    EXPECT_TRUE(!S.SelectCharacter(0, S.GetSlots()[1].Character)); S.Leave(1); EXPECT_TRUE(S.SelectCharacter(0, 1)); EXPECT_TRUE(S.SelectCharacter(0, kCharacterCount - 1) && !S.SelectCharacter(0, kCharacterCount));
 }
 PR_TEST(Sesi_SambungUlangTokenDanHost)
 {

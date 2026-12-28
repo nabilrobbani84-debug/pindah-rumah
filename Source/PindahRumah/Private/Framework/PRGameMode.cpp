@@ -305,9 +305,9 @@ void APRGameMode::SyncState()
             for (const PRSim::SessionSlot& S : Lobby.GetSlots()) { if (S.bUsed && S.Character == Look) { return true; } }
             return false;
         };
-        while (IsTaken(NextLook) && NextLook < PRSim::kCharacterCount - 1) { ++NextLook; }
+        while (IsTaken(NextLook) && NextLook < PRSim::kStarterCharacters - 1) { ++NextLook; }
         Out.Character = static_cast<uint8>(NextLook);
-        NextLook = FMath::Min(NextLook + 1, PRSim::kCharacterCount - 1);
+        NextLook = FMath::Min(NextLook + 1, PRSim::kStarterCharacters - 1);
     }
     if (State->Slots != Slots) { State->Slots = MoveTemp(Slots); }
 

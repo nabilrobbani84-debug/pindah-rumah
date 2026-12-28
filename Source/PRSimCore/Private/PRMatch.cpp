@@ -129,6 +129,7 @@ void MatchSim::KnockDown(MatchPlayer& P, double Seconds, CueType Why)
     House.Detach(P.Id);
     P.Mode = PlayerMode::Down;
     P.DownTime = Seconds;
+    ++(Why == CueType::PlayerSwept ? Stats.Swept : Stats.Slips)[static_cast<size_t>(P.Id)];
     Push(Why, P.Id, 0, Seconds, P.Pos);
 }
 
@@ -324,6 +325,7 @@ void MatchSim::WakeBuffalo(int Index)
 {
     if (Index < 0 || HerdUp[static_cast<size_t>(Index)]) { return; }
     HerdUp[static_cast<size_t>(Index)] = true;
+    ++Stats.HerdMoved;
     Push(CueType::BuffaloUp, Index, 0, 1.0, Level.HerdAt(Index).Base);
 }
 

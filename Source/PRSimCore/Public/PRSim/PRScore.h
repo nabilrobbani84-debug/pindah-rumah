@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "PRSim/PRInterior.h"
 
 namespace PRSim
@@ -13,6 +15,8 @@ struct MatchStats
     int CalloutsSynced = 0;
     int Collapses = 0;
     int CheckpointResets = 0;
+    int HerdMoved = 0; // kerbau yang bangun dan memberi jalan
+    std::array<int, kMaxPlayers> Slips{}, Swept{}; // per slot pemain
 };
 
 enum class MatchMode : unsigned char { Story, TimeAttack, Count }; // Balap Waktu: tanpa kejadian acak, yang dinilai waktu
