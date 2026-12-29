@@ -4,7 +4,7 @@
 
 Gerak prosedural **teruji** di simulasi inti. Mesh karakter masih **placeholder** dari bentuk dasar. Karakter manusia realistis dengan rangka **BELUM ADA**.
 
-Di versi web, tokoh digambar `Web/js/figures.js`: wajah dengan mata, kelopak, bibir, dan alis; tangan yang menggenggam; kaki berjari yang menapak bergulir; baju berkerah dan sarung berlipit. Mereka berkedip, melirik, dan bernapas. Gayanya tetap disederhanakan, bukan realistis.
+Di versi web, tokoh digambar `Web/js/figures.js`: wajah dengan mata, kelopak, bibir, dan alis; tangan yang menggenggam; kaki berjari yang menapak bergulir; baju berkerah dan sarung berlipit. Mereka berkedip, melirik, dan bernapas, dan rautnya mengikuti kejadian. Gayanya tetap disederhanakan, bukan realistis.
 
 ## Tokoh
 
@@ -21,9 +21,12 @@ Delapan tokoh dengan proporsi dewasa sekitar 1,7 m. Pembedanya warna baju, sarun
 | Pulih | Bangun bertahap, lalu bebas bergerak |
 | Kaki di medan | Tinggi tiap kaki dibaca dari tanah |
 | Mengikuti rumah miring | Penjaga dan nenek condong mengikuti lantai |
-| Ekspresi | Mata, alis, dan mulut berubah menurut rasa takut dan beban |
+| Ekspresi | `PRFace` menghitung tujuh raut dari keadaan permainan: takut, mengejan, gembira, sedih, kesal, sakit, dan berbicara. Di versi web mata, kelopak, alis, mulut, dan gigi mengikutinya |
+| Gerak tubuh | Melambai, bersorak, lesu, dan memalu, dengan peralihan halus dari dan ke pegangan rumah |
 
 Hasil uji: pada satu perjalanan 59 langkah, lompatan terbesar 0,225 m per frame dan kaki tidak pernah menembus tanah. Karakter tidak pernah berpindah seketika, kecuali saat kembali ke titik aman.
+
+Raut dihitung dari `Snapshot`, jadi host dan tamu melihat wajah yang sama tanpa kiriman tambahan. `APRCharacter::AnimateBody` di Unreal **belum memakai** `PRFace` dan gerak tubuh yang baru.
 
 ## Nenek
 

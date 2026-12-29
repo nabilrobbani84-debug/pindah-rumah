@@ -153,7 +153,7 @@ HUD menaruh alat keseimbangan di kiri bawah, tujuan di tengah atas, dan petunjuk
 
 ## 16. Arah audio
 
-Kayu yang berderit memberi tahu tegangan sebelum mata melihatnya. Musik petikan sederhana mengikuti ketegangan. Lihat [AUDIO_DESIGN.md](AUDIO_DESIGN.md).
+Kayu yang berderit memberi tahu tegangan sebelum mata melihatnya. Lima lagu asli, satu untuk tiap dunia, mengikuti keadaan rumah. Lihat [AUDIO_DESIGN.md](AUDIO_DESIGN.md).
 
 ## 17. Arah visual
 

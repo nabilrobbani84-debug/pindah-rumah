@@ -16,6 +16,16 @@ Semua halaman ditulis dengan Slate. Tampilannya **belum pernah dilihat di Unreal
 | Setelan | Mutu gambar, suara, musik, kamera, ukuran HUD, aksesibilitas, bahasa |
 | Hasil | Bintang, lima nilai, jumlah, dan status tantangan berikutnya |
 
+Layar awal versi web:
+
+| Halaman | Isi |
+|---|---|
+| Awal | Papan nama berbentuk rumah, **Mulai main**, Pilih perjalanan, Main Bersama, Tokoh dan peran, Pencapaian, Cara main, Setelan, dan kartu pemain (nama, tingkat, koin) |
+| Pilih perjalanan | Mode, dunia dengan gambar kecil, aturan atau kode jalur, tantangan, cuaca, ukuran tim, dan tombol main |
+| Tokoh dan peran | Peran, dua belas tokoh, dan Lemari; kamera mendekat ke tim |
+
+Tiap tombol di halaman awal menuliskan pilihan yang sedang berlaku, jadi pemain baru cukup menekan **Mulai main**. Escape atau tombol B kembali ke halaman awal, dan tombol panah berpindah antartombol. Papan nama ikut miring bersama rumah di belakangnya, kecuali bila perangkat meminta gerak dikurangi. Halaman awal tidak perlu digulir di layar 360 × 640 sampai 1920 × 1080.
+
 Mode di versi web:
 
 | Mode | Pilihan di menu | Yang khusus saat bermain |

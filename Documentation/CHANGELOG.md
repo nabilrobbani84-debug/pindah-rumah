@@ -2,6 +2,23 @@
 
 ## Belum dirilis
 
+### 29 Desember 2026, tonggak 8: musik, raut wajah, dan menu utama
+
+Diuji di browser tanpa kartu grafis dan dengan bot. **Belum dinilai orang sungguhan**, dan musiknya belum didengar telinga manusia. Unreal belum menampilkan raut, gerak, dan menu ini. Aturan permainan tidak berubah.
+
+**Ditambahkan**
+- Lima lagu asli, satu untuk tiap dunia, dengan bunyi yang terinspirasi kacapi, suling, gendang, gong, dan bilah bambu Bugis. Gendang masuk saat rumah berjalan, irama merapat saat goyah, melodi berhenti saat roboh, dan penutupnya berbeda untuk sampai dan gagal.
+- Suara sorak, keluhan, dan palu kayu.
+- Raut wajah pemain, nenek, dan warga: takut, mengejan, gembira, sedih, kesal, sakit, dan berbicara.
+- Gerak tubuh: bersorak saat sampai, memalu saat membangun kembali rumah, dan lesu saat gagal.
+- Kamera mendekat saat mulai dan mengitari rumah saat sampai.
+- Menu utama baru dengan papan nama yang ikut miring bersama rumah, halaman perjalanan dengan gambar tiap dunia, serta halaman tokoh dan peran.
+
+**Diubah**
+- Tangan berpindah halus ke pegangan rumah dan kembali, tidak lagi melompat.
+- Musik dicampur utas suara peramban, jadi kerjanya di utas permainan turun.
+- Catatan tentang prototipe pindah ke bagian bawah Setelan.
+
 ### 29 Desember 2026, tonggak 7: Mode Tantangan dan Mode Tanpa Akhir
 
 Diuji di browser tanpa kartu grafis dan dengan bot, belum oleh orang sungguhan. Unreal belum menampilkan kedua mode ini.

@@ -177,6 +177,33 @@ Alat uji yang sama seperti di atas, tanpa kartu grafis. Etape berikutnya disusun
 
 Kelima level tetap tidak berubah gambarnya: dibandingkan dengan build tonggak 6 di preset Ultra, kurang dari 0,08% piksel berbeda lebih dari 2 tingkat dari 255.
 
+## Beban musik, raut, dan menu utama di versi web
+
+Dibandingkan dengan build tonggak 7 di mesin tanpa kartu grafis, berselang-seling, satu pengukuran setiap kali. Preset Kualitas Ultra, Kampung Halaman, benih perjalanan yang sama.
+
+| Ukuran | Tonggak 7 | Tonggak 8 |
+|---|---|---|
+| Kerja JavaScript per frame, suara menyala, rata-rata | 2,78 dan 2,83 ms | 2,52 dan 2,51 ms |
+| Yang sama, 5% terlama | 4,4 dan 4,4 ms | 3,5 dan 3,4 ms |
+| Kerja JavaScript per frame, suara mati, rata-rata | 3,62 dan 3,70 ms | 3,63 dan 3,46 ms |
+| Yang sama, 5% terlama | 5,3 dan 5,3 ms | 4,9 dan 4,7 ms |
+| Panggilan gambar di tiga tempat yang sama | 345, 327, 310 | 345, 327, 310 |
+| Segitiga di tempat yang sama | 1.676.544; 1.266.304; 1.501.834 | 1.678.112; 1.268.068; 1.503.990 |
+| Menggambar satu frame sampai selesai, meter 30 dan 120 | 929 dan 1.191 ms | 970 dan 1.179 ms |
+| Jeda terpanjang saat ganti level | 57 sampai 362 ms | 56 sampai 398 ms |
+| Satu perjalanan penuh di Kampung Gunung saat badai, preset Seimbang: frame terlama dan program gambar baru | 23 ms, tidak ada | 23 ms, tidak ada |
+| Membuat satu potong suara latar dan musik | 1,21 ms, 5% terlama 1,57 ms | 0,40 ms, 5% terlama 0,73 ms |
+| Unduhan pertama tanpa three.js, terkompresi | 1.053 KB | 1.187 KB |
+
+- Kerja prosesor tidak naik. Dengan suara menyala justru turun, karena musik sekarang dicampur utas suara peramban dan bukan dihitung nada demi nada di utas permainan.
+- Pengukuran bergoyang sekitar 0,3 ms antarulangan, jadi selisih yang lebih kecil dari itu tidak berarti. Dua pengukuran lain dengan benih yang tidak dikunci memberi 2,19 dan 2,45 ms untuk build lama serta 2,84 dan 2,89 ms untuk yang baru; perjalanannya tidak dijamin sama, jadi tidak dipakai untuk menyimpulkan.
+- Menyiapkan bunyi satu lagu dilakukan satu nada setiap kali: rata-rata 1,34 ms, terlama 4,83 ms. Satu lagu memakai 3,6 sampai 3,9 MB memori.
+- Enam perjalanan penuh berturut-turut: memori JavaScript 13,4 sampai 15,4 MB, dan geometri, tekstur, serta simpul halaman tidak menumpuk.
+- Tambahan unduhan terutama lima gambar kecil dunia, sekitar 110 KB.
+- Kelima preset diperiksa ulang; 4K Sinematik tetap menggambar 3840 × 2160.
+
+Waktu menggambar di atas berasal dari perender perangkat lunak. FPS di kartu grafis dan ponsel sungguhan tetap **BELUM DIUKUR**.
+
 ## Perlu diukur di Windows
 
 | Hal | Perintah | Sasaran |

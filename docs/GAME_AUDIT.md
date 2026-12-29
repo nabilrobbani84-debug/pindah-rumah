@@ -105,7 +105,7 @@ Kolom kedua adalah keadaan saat audit, kolom ketiga keadaan setelah tonggak 7.
 | XP, koin, tokoh terkunci, kosmetik, pencapaian, tantangan harian, papan peringkat | **Belum ada**; baru ada skor terbaik per tantangan | Ada, kecuali papan peringkat yang **belum ada** |
 | Cuaca dinamis, partikel, bayangan lembut | Ada, empat jenis yang terutama mengubah licinnya tanah | Delapan jenis dengan pengaruh sendiri, termasuk petir |
 | Oklusi ambien | **Belum ada** | Ada, bisa dimatikan |
-| Audio adaptif | Dasar: musik petik, latar, 18 efek | Dasar, 23 efek |
+| Audio adaptif | Dasar: musik petik, latar, 18 efek | Ada: lima lagu yang mengikuti keadaan rumah, latar, 26 efek; semuanya masih sementara |
 | Kode ruang dan undangan | **Belum ada** | **Belum ada** |
 | Gamepad | **Belum ada** | Ada, diuji dengan gamepad tiruan |
 | Lint dan pemeriksaan tipe | **Belum ada** | Lint ada; pemeriksaan tipe **belum ada** |

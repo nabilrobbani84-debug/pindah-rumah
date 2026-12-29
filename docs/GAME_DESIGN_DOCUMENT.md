@@ -176,7 +176,17 @@ Tiga dimensi bergaya, bukan realistis: bentuk bersih, warna hangat, bayangan lem
 
 ## Suara
 
-Musik petik pentatonis yang makin cepat saat rumah goyah **(ada, dasar)**. Arah berikutnya: bunyi yang terinspirasi *kacaping* dan gendang, dibuat sendiri dari sintesis. Kayu berderit mengikuti tegangan rumah, nenek menegur sebelum jatuh.
+Lima lagu asli, satu untuk tiap dunia, dengan bunyi yang terinspirasi *kacaping*, suling, gendang, gong, dan bilah bambu **(ada, sementara)**. Lagunya mengikuti rumah: gendang masuk saat rumah berjalan, irama makin rapat saat goyah, melodi berhenti saat roboh, dan penutupnya berbeda untuk sampai dan gagal. Malam dan hujan membuatnya lebih lembut. Kayu berderit mengikuti tegangan rumah, nenek menegur sebelum jatuh.
+
+Semuanya dibuat dari rumus, bukan salinan lagu daerah, dan belum ditinjau pemusik setempat.
+
+## Raut dan gerak
+
+Wajah menceritakan keadaan tanpa HUD: takut saat rumah miring, mengejan saat beban berat, meringis saat terjatuh, dan tertawa saat sampai. Tim bersorak dengan tangan terangkat, memalu saat membangun kembali rumah, dan lesu saat gagal. Nenek dan warga ikut bereaksi. Semuanya hanya tampilan dan tidak mengubah aturan.
+
+## Menu
+
+Layar awal hanya menanyakan satu hal: main atau tidak. Tombol **Mulai main** langsung memulai pilihan terakhir. Yang lain ada di halamannya sendiri: perjalanan (mode, dunia, aturan, cuaca, tim), tokoh dan peran, serta main bersama. Papan nama gimnya berbentuk rumah panggung dan ikut miring bersama rumah di belakangnya.
 
 ## Aksesibilitas
 

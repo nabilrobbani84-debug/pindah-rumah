@@ -23,7 +23,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 | 5 | **Gambar versi web.** Preset sampai 4K, tekstur PBR, cahaya dan bayangan, air, tumbuhan, rumah, dan tokoh | Perbandingan gambar sebelum dan sesudah; setelan tersimpan; aturan permainan tidak berubah | Selesai di browser (29 Desember 2026); laju frame di kartu grafis dan ponsel sungguhan belum diukur |
 | 6 | **Kinerja versi web.** Beban prosesor dan kartu grafis, ganti level tanpa macet, kebijakan resolusi, pemantau | Angka sebelum dan sesudah dari alat yang sama; gambar tidak berubah; aturan permainan tidak berubah | Selesai di browser (29 Desember 2026); FPS di kartu grafis dan ponsel sungguhan belum diukur |
 | 7 | **Mode Tantangan dan Tanpa Akhir.** Delapan aturan khusus; jalur dari kode yang makin berat | Seed yang sama menghasilkan rintangan yang sama | Selesai di browser (29 Desember 2026); Unreal belum menampilkan kedua mode |
-| 8 | **Polesan suara dan layar.** Ekspresi, musik bernuansa Nusantara, menu utama baru | Dinilai orang sungguhan; laju frame tidak turun | Belum mulai |
+| 8 | **Polesan suara dan layar.** Ekspresi, musik bernuansa Nusantara, menu utama baru | Dinilai orang sungguhan; laju frame tidak turun | Selesai dibuat di browser (29 Desember 2026), dan beban per frame tidak naik; penilaian orang sungguhan **BELUM SELESAI**; Unreal belum menampilkannya |
 | 9 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
 | 10 | **Pembuktian di perangkat nyata.** Mengukur dan menyetel di PC dan ponsel sungguhan | 60 FPS di PC sasaran, 30 FPS atau lebih di ponsel menengah, diukur di perangkatnya | Belum mulai |
 
@@ -130,6 +130,20 @@ Simulasi inti tidak berubah di tonggak ini.
 
 **Belum diuji:** orang sungguhan, terutama apakah aturan dan laju bertambah beratnya jalur terasa pas. Kampung Gunung dengan empat orang tetap yang terberat.
 
+### Rincian tonggak 8
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| Lima lagu asli, satu untuk tiap dunia, yang mengikuti keadaan rumah | `PRMusic.h`, `PRMusic.cpp`, `PRSynth.cpp`, `music.js`, `sound.js` | `TestMusik.cpp`, sebelas uji: tangga nada, urutan waktu, perubahan saat genting, penutup, dan campuran yang tidak pecah |
+| Raut wajah dan gerak tubuh pemain, nenek, dan warga menurut kejadian | `PRFace.h`, `PRFace.cpp`, `PRBody.cpp`, `figures.js` | `Raut_MengikutiKejadian`, `Tubuh_BersorakMemakuDanLesuTanpaSentakan`; dilihat dari dekat di tiga preset, siang, senja, dan malam |
+| Kamera mendekat saat mulai dan mengitari rumah saat sampai | `main.js` | Dilihat di browser; diam bila perangkat meminta gerak dikurangi |
+| Layar awal, halaman perjalanan, serta halaman tokoh dan peran | `index.html`, `main.js` | Tujuh ukuran layar, dua bahasa, papan ketik, sentuh, dan gamepad tiruan |
+| Gambar kecil tiap dunia, diambil dari permainannya sendiri | `Web/img`, `Tools/level_pictures.js` | Dilihat di halaman perjalanan |
+
+Aturan permainan tidak berubah di tonggak ini.
+
+**Belum diuji:** orang sungguhan. Musiknya diperiksa lewat angka, belum didengar telinga manusia. Bunyinya terinspirasi alat musik Bugis dan belum ditinjau pemusik setempat.
+
 ## Kinerja
 
 | Hal | Sekarang | Anggaran |
@@ -137,7 +151,7 @@ Simulasi inti tidak berubah di tonggak ini.
 | Segitiga, Performa | sampai 1,14 juta | 1 juta |
 | Segitiga, Ultra | sampai 1,91 juta | 2 juta |
 | Panggilan gambar, Performa dan Ultra | sampai 325 dan 513 | 300 dan 500 |
-| Unduhan pertama, terkompresi | sekitar 1060 KB ditambah three.js | 1,5 MB |
+| Unduhan pertama, terkompresi | sekitar 1190 KB ditambah three.js | 1,5 MB |
 | Langkah simulasi | 0,01 ms | 0,2 ms |
 
 Anggaran segitiga dan panggilan gambar dinaikkan di tonggak 5, dan baru sah setelah diukur di perangkat nyata. Kompresi tekstur belum dibutuhkan: semua tekstur dibuat dari rumus saat memuat. Bila nanti memakai berkas gambar, formatnya KTX2.

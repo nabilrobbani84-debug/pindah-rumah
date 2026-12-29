@@ -6,20 +6,23 @@ Terakhir dijalankan 29 Desember 2026. Baris Unreal berasal dari 25 dan 27 Desemb
 
 | Jenis | Alat | Hasil |
 |---|---|---|
-| Unit dan fungsional | `Tools/test_core.sh` | 143 dari 143 tes lulus |
+| Unit dan fungsional | `Tools/test_core.sh` | 156 dari 156 tes lulus |
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
 | Main bersama versi web | `Web/test_party.mjs` | Sembilan perjalanan penuh (4, 5, dan 8 orang, lima level, empat mode, cuaca pilihan) dan satu jalur Tanpa Akhir pada jaringan tiruan, termasuk pakaian, hadiah tiap tamu, dan tamu yang terputus di tengah jalur; dua jendela browser untuk kedua mode baru; claude.ai sungguhan **BELUM DIUJI** |
-| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 23 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, aturan Mode Tantangan, kode jalur dan pergantian etape, bayangan, pemetaan gamepad, pilihan grafis, kebijakan resolusi, ukuran kanvas, saran, peringatan, dan pemantau kinerja |
+| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 26 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, aturan Mode Tantangan, kode jalur dan pergantian etape, bayangan, pemetaan gamepad, pilihan grafis, kebijakan resolusi, ukuran kanvas, saran, peringatan, dan pemantau kinerja |
 | Gambar versi web | Playwright, dilihat satu per satu | Lima level; cerah, hujan deras, badai, kabut; siang, sore, senja, malam; semua preset dan setelan paling ringan; etape Tanpa Akhir di kelima alam; ponsel tiruan. Tanpa galat di konsol |
 | Setelan grafis | Playwright | Pilihan utama dan preset diterapkan dan tersimpan; 4K menghasilkan kanvas 3840 x 2160 dan tidak turun walau perangkat lambat; saran muncul dan bisa diterapkan |
 | Kinerja versi web | Playwright, versi lama dan baru berselang-seling | Prosesor, waktu gambar, memori, pergantian level, shader baru, dan sesi panjang; lihat [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
 | Gambar tidak berubah | Perbandingan piksel lama dan baru | Lima level, siang, senja, malam, hujan, kabut, dan badai |
+| Layar awal versi web | Playwright | Tujuh ukuran layar dari 360 × 640 sampai 1920 × 1080, dua bahasa: tidak ada yang terpotong atau bergeser, tombol minimal 44 piksel; papan ketik, gamepad tiruan, dan dua jendela main bersama sampai layar hasil |
+| Raut dan gerak tubuh | Playwright, dilihat satu per satu | Sepuluh raut dan empat gerak dari dekat; sorak di tujuan pada tiga preset, siang, senja, dan malam |
+| Musik | Uji inti dan pencampuran luring | Lima lagu tanpa bunyi pecah, puncak di bawah 0,57. **Belum didengar orang** |
 | Dua belas tokoh | Playwright | Semuanya bisa dipilih dan masuk permainan tanpa galat |
 | Laju frame dan VRAM versi web | Kartu grafis sungguhan | **BELUM DIUJI** |
 | Lint | `Tools/lint.sh` | Lolos: ESLint, sintaks Python dan bash |
 | Playtest bot | `pr_playtest` | 2.400 dari 2.400 perjalanan Cerita dan Balap Waktu selesai; 7.200 perjalanan Tantangan dan 300 jalur Tanpa Akhir tanpa ada yang macet |
-| Teks | `Tools/check_strings.py` | 538 kunci lengkap dalam 2 bahasa |
+| Teks | `Tools/check_strings.py` | 543 kunci lengkap dalam 2 bahasa |
 | Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 21 aset |
 | Berkas FBX | `Tools/Blender/check_fbx.py` | 21 dari 21 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
 | Pemeriksaan sintaks modul Unreal | Tiruan API buatan sendiri | 23 berkas lolos di g++ dan clang |
