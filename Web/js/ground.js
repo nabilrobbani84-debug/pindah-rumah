@@ -81,18 +81,20 @@ export function groundMaterial(baker, weather) {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 layers; varying vec4 vLayers; varying vec2 vPlane; varying vec3 vUpward;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayers = layers; vPlane = position.xz; vUpward = normal;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray layerMap; uniform float soak, rain, clock; varying vec4 vLayers; varying vec2 vPlane; varying vec3 vUpward; ${DROPS}`)
+      precision highp sampler2DArray; uniform sampler2DArray layerMap; uniform float soak, rain, clock; varying vec4 vLayers; varying vec2 vPlane; varying vec3 vUpward; ${DROPS}
+      // Corak lebar hampir tidak berubah antarpiksel, jadi cukup satu cuplikan biasa tanpa penyaringan miring yang mahal.
+      float broadAt(vec2 uv, float layer, float spread, vec2 px, vec2 py){ float size = float(textureSize(layerMap, 0).x) * spread; return textureLod(layerMap, vec3(uv, layer), max(0., .5 * log2(max(length(px) * length(py) * size * size, 1e-9)))).r; }`)
       .replace('#include <map_fragment>', `
         vec2 p = vPlane / ${baker.metres.toFixed(1)}, px = dFdx(p), py = dFdy(p); const mat2 TURN = mat2(.8, .6, -.6, .8) * .391;
         float weights[5]; weights[0] = max(0., 1. - dot(vLayers, vec4(1.))); weights[1] = vLayers.x; weights[2] = vLayers.y; weights[3] = vLayers.z; weights[4] = vLayers.w;
-        float broad = textureGrad(layerMap, vec3(p * .061, 0.), px * .061, py * .061).r, patches = textureGrad(layerMap, vec3(p.yx * .17, 1.), px.yx * .17, py.yx * .17).r;
+        float broad = broadAt(p * .061, 0., .061, px, py), patches = vLayers.x > 0. ? broadAt(p.yx * .17, 1., .17, px, py) : 0.;
         vec4 soilMix = vec4(0.); float soilTotal = 0.;
         float least = max(.006, .05 * max(max(weights[0], weights[1]), max(weights[2], max(weights[3], weights[4])))); // sumbangan lapisan setipis ini di bawah satu tingkat warna
         for (int i = 0; i < 5; i++) { float w = weights[i]; if (w < least) continue; vec4 near_ = textureGrad(layerMap, vec3(p, i), px, py); near_.yz -= .5;
           #ifdef RICH
           vec4 wide = textureGrad(layerMap, vec3(TURN * p + .37, i), TURN * px, TURN * py); wide.yz = (wide.yz - .5) * mat2(.8, .6, -.6, .8); near_ = mix(near_, wide, i == 1 ? .5 : .34);
           #endif
-          float k = pow(w * (.22 + near_.x + .3 * (broad - .5)), 3.); soilMix += near_ * k; soilTotal += k; }
+          float k = w * (.22 + near_.x + .3 * (broad - .5)); k = k * k * k; soilMix += near_ * k; soilTotal += k; }
         soilMix /= max(soilTotal, 1e-6);
         float level = smoothstep(.96, .995, normalize(vUpward).y) * (1. - .75 * vLayers.x) * (1. - .8 * vLayers.z), pool = smoothstep(.0, .13, soak * .56 - .1 - soilMix.x * .55 - (broad - .42) * .7) * level * smoothstep(.35, .8, soak);
         diffuseColor.rgb *= mix(.42, 1.5, soilMix.x) * mix(.8, 1.22, broad) * mix(vec3(1.), mix(vec3(.66, .92, .56), vec3(1.12, 1.08, .74), patches * 1.4), vLayers.x) * mix(1., .52, soak * (1. - .55 * vLayers.x)) * mix(1., .55, pool);`)

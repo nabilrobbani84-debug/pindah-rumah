@@ -428,6 +428,8 @@ MatchMode ToMode(int Mode)
 }
 
 // Sky: cuaca pilihan pemain, atau -1 supaya berganti sepanjang jalan. Rule hanya dibaca Mode Tantangan. Untuk Tanpa Akhir, Level adalah tempat etape pertamanya.
+// Gambar tertinggal tepat satu langkah: cukup untuk interpolasi tanpa menebak, dan tombol terasa secepat mungkin.
+constexpr double kShowDelay = 1.0 / 60.0;
 void NewGame(double Seed, int Level, int Mode, int Rule, int Sky, double Difficulty, double Skill, double Delay, bool bSteady = false)
 {
     delete G;
@@ -462,7 +464,7 @@ void SetHumanInput(int Slot, double X, double Y, double Lift, double Turn, bool 
 }
 void StartSolo(double Seed, int Level, int Mode, int Rule, int Sky, int Team, bool bHuman, bool bGuard, double Difficulty, double Skill)
 {
-    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, kShowDelay);
     Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
     const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
     for (int I = 0; I < Team; ++I) { G->Sim.AddPlayer(I, I == GuardSlot ? PlayerRole::Guard : PlayerRole::Carrier); }
@@ -629,7 +631,7 @@ const char* PR_EXPORT(pr_party_name)(int Slot) { return ValidSlot(Slot) ? Party.
 // Mulai pertandingan dari isi lobi. Bot mengisi sampai Team orang; urutannya sama dengan APRGameMode::StartMatch.
 void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Mode, int Rule, int Sky, int Team, double Difficulty, double Skill, int Self)
 {
-    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, kShowDelay);
     const auto& Members = Party.GetSlots();
     bool bGuard = false;
     int Count = 0;

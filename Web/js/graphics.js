@@ -201,6 +201,13 @@ export async function buildGraphics(renderer, scene, camera, { coarse = false } 
       if (chain) chain.render(time); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
       if (measuring) { gl.endQuery(clock.TIME_ELAPSED_EXT); measuring = false; }
     },
+    // Waktu satu gambar penuh di perangkat ini, dalam milidetik, sampai kartu grafisnya benar-benar selesai. Dipanggil di balik layar muat.
+    probe(time) {
+      const px = new Uint8Array(4), shot = (count) => { const from = performance.now(); for (let i = 0; i < count; i++) api.render(time); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - from) / count; };
+      shot(1); const rough = shot(1); if (rough > 60) return rough; // sudah jelas
+      for (const until = performance.now() + 150; performance.now() < until;) shot(2); // kartu yang menganggur butuh waktu untuk naik ke kecepatan penuh
+      return Math.min(shot(4), shot(4), shot(4));
+    },
     get programs() { return renderer.info.programs?.length ?? 0; }, get gpuMs() { return clock ? gpuMs : 0; }, objects: () => renderer.info.memory.geometries + renderer.info.memory.textures,
     stats() { const { render, memory } = renderer.info; return { gpuMs: clock ? gpuMs : null, output, inner, calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, bytes: (chain?.bytes() ?? 0) + output.width * output.height * 8 + api.extraBytes() }; },
   };

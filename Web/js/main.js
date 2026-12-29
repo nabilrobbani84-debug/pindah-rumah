@@ -6,7 +6,7 @@ import { makeParty } from './party.js';
 import { makeCareer } from './career.js';
 import { makeBoard } from './board.js';
 import { makeRooms, serverAddress, inviteLink, takeInvite } from './rooms.js';
-import { CHOICES, PRESETS, SCALE, preset, named, recommend, fourK, lighter, risk, native4K } from './quality.js';
+import { CHOICES, PRESETS, SCALE, preset, named, recommend, fourK, lighter, risk, native4K, fitting, untuned } from './quality.js';
 import { makeMonitor } from './monitor.js';
 import { HOURS, defaults, readPrefs, keepRecord, levelOpen, canPlay, today } from './prefs.js';
 import { makeRecorder, loadGhost } from './ghost.js';
@@ -61,7 +61,7 @@ try {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.2, 900), maps = textures.makeTextures(), materials = kit.makeMaterials(maps, baker);
   const graphics = await graphicsModule.buildGraphics(renderer, scene, camera, { coarse });
   // Pemain yang belum pernah memilih mendapat mutu yang cocok untuk kartu grafisnya.
-  if (!saved?.gfx && saved?.quality !== 0 && saved?.quality !== 1) prefs.gfx = base.gfx = recommend(graphics.gpu);
+  base.gfx = recommend(graphics.gpu); if (!prefs.picked && untuned(prefs.tuned, graphics.gpuName, 0)) { prefs.gfx = { ...base.gfx }; prefs.tuned = null; }
   await loaded(70);
   const built = world.buildWorld(scene, renderer, maps, materials, baker, graphics.behind, graphics.compile); graphics.extraBytes = built.bytes;
   core.showLevel(prefs.level);
@@ -174,6 +174,7 @@ function press(code) {
   else if (code === 'Space') { if (S[K.MyMode] === Mode.Carrying) lifted = true; }
   else if (code === 'KeyC') lifted = false;
   else if (code === 'KeyQ') act.callout();
+  else if (code === 'KeyG') ease();
 }
 addEventListener('keydown', (event) => {
   if (event.target instanceof HTMLInputElement || document.querySelector('dialog[open]') || stage !== 'match') return;
@@ -506,10 +507,16 @@ function watch(ms, now) {
 // Perangkat tidak sanggup mempertahankan targetnya: beri tahu, tawarkan satu langkah, dan biarkan pemain memilih. Tidak ada yang diubah sendiri.
 function suggest(cause) {
   if (cause !== 'gpu') { refused = true; if (cause === 'cpu') { notice(t('Web.AdviceCpu')); advise({ text: 'Web.AdviceCpu' }); } return; }
-  const step = lighter(prefs.gfx, view.graphics.output); if (!step) { refused = true; return; }
+  let step = lighter(prefs.gfx, view.graphics.output); if (!step) { refused = true; return; }
+  if (step.kind === 'effects' && monitor.read().mean > 30) { const more = lighter(step.gfx, view.graphics.output); if (more?.kind === 'effects') step = more; } // jauh di bawah target: satu tingkat tidak akan terasa
   advise({ text: { effects: 'Web.AdviceEffects', scale: 'Web.AdviceScale', resolution: 'Web.AdviceResolution' }[step.kind], gfx: step.gfx, value: step.kind === 'resolution' ? `${step.gfx.resolution}p` : '' }); notice(t('Web.AdviceNotice'));
 }
+const slowBrowser = () => (view.graphics.gpu === 'none' && !refused ? { text: 'Web.AdviceNoGpu' } : null);
+// Saran juga bisa dijawab tanpa berhenti bermain: tombol G, atau disentuh.
+function ease() { if (advice?.gfx) { sound.click(); setGraphics(advice.gfx); notice(t('Web.Eased')); } }
+$('ease').addEventListener('click', ease);
 function advise(next) {
+  next ??= slowBrowser(); $('ease').hidden = !next?.gfx; if (next?.gfx) setKeyed($('ease'), t(touch.on ? 'Web.EaseTouch' : 'Web.Ease'));
   if (!next && !advice) return; advice = next;
   for (const box of document.querySelectorAll('.advice')) {
     box.hidden = !advice; if (!advice) { box.replaceChildren(); continue; }
@@ -650,7 +657,7 @@ function buildSettings() {
 let detailsOpen = false;
 const PRESET_LABELS = { full: ['Settings.PresetFull', 'Web.PresetFull'], performance: ['Settings.PresetPerformance', 'Web.PresetPerformance'], balanced: ['Settings.PresetBalanced', 'Web.PresetBalanced'], ultra: ['Settings.PresetUltra', 'Web.PresetUltra'], cinematic: ['Settings.Cinematic', 'Web.PresetCinematic'] };
 const LABELS = { ultra: 'Settings.Ultra', full: 'Settings.PolicyFull', adaptive: 'Settings.PolicyAdaptive', auto: 'Settings.Auto', 1080: 'Settings.P1080', 1440: 'Settings.P1440', 2160: 'Settings.P2160', off: 'Settings.Off', low: 'Settings.Low', medium: 'Settings.Medium', high: 'Settings.High', fxaa: 'Settings.Fxaa', smaa: 'Settings.Smaa', day: 'Settings.Day', dusk: 'Settings.Dusk', night: 'Settings.Night' };
-function setGraphics(next) { refused = false; prefs.gfx = named(next); applyGraphics(); syncGraphics(); save(); }
+function setGraphics(next) { refused = false; prefs.picked = true; prefs.gfx = named(next); applyGraphics(); syncGraphics(); save(); }
 // Samakan isi layar setelan dengan pilihan yang berlaku tanpa membangunnya ulang, supaya fokus tidak hilang.
 function syncGraphics() {
   for (const input of $('fields').querySelectorAll('input[name=preset]')) input.checked = input.value === prefs.gfx.preset;
@@ -899,7 +906,18 @@ for (const { level } = plan(); view.world.prepare(level), !view.world.ready(leve
 begin('menu');
 // Semua program bahan disusun dan dicoba sekali di balik layar muat, dengan rumah tertutup dan terbuka, supaya permainan tidak tersendat saat sesuatu muncul pertama kali.
 await Promise.all([view.graphics.compile(), view.studio.compile()]); await loaded(98);
-for (const inside of [true, false]) { view.house.update(S, 0, inside, true); view.world.update(S, 0, 0, view.camera, housePos); view.graphics.warm(); await loaded(99); }
+const rehearse = async () => { for (const inside of [true, false]) { view.house.update(S, 0, inside, true); view.world.update(S, 0, 0, view.camera, housePos); view.graphics.warm(); await loaded(99); } };
+await rehearse();
+// Mutu yang belum pernah dipilih pemain dicocokkan dengan kecepatan perangkat yang sebenarnya, sekali saja, dan pemain diberi tahu.
+const area = view.graphics.inner.width * view.graphics.inner.height; let eased = false;
+if (!prefs.picked && view.graphics.gpu !== 'none' && untuned(prefs.tuned, view.graphics.gpuName, area)) {
+  setText($('loading-text'), t('Web.Tuning'));
+  for (;;) {
+    moveCamera(0, 0); setMood(0); await loaded(99); const next = fitting(prefs.gfx, view.graphics.probe(0)); if (next === prefs.gfx) break;
+    prefs.gfx = next; eased = true; applyGraphics(); await Promise.all([view.graphics.compile(), view.studio.compile()]); await rehearse();
+  }
+  prefs.tuned = { gpu: view.graphics.gpuName, pixels: area }; syncGraphics(); save();
+}
 await loaded(100);
-$('loading').hidden = true; connectParty();
+$('loading').hidden = true; connectParty(); if (eased) notice(t('Web.Tuned')); advise(null);
 last = performance.now(); requestAnimationFrame(frame);

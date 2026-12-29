@@ -163,6 +163,34 @@ Pemuatan pertama lebih lama karena semua program gambar dan bentuk kini disiapka
 
 **Percobaan yang dibatalkan atau diperbaiki.** Salinan bahan versi pertama membuat tanah digambar sebelum benda yang menutupinya, dan waktu gambar naik 4 sampai 25%. Bentuk keduanya, objek turunan, membuat kerja prosesor di Performa Optimal naik sekitar 10%. Yang dipakai sekarang salinan sungguhan dengan urutan gambar yang sama seperti semula.
 
+## Laporan "masih terasa lag", sebelum dan sesudah
+
+Diukur 29 Desember 2026 pada 640 x 360 tanpa kartu grafis (SwiftShader), satu peramban setiap kali, meter ke-60, waktu tersingkat dari empat gambar. Hanya untuk perbandingan. FPS di perangkat sungguhan **BELUM DIUKUR**.
+
+| Preset, level, jam | Sebelum | Sesudah |
+|---|---|---|
+| Paling ringan, Kampung Halaman, siang | 474 ms | 329 ms (-31%) |
+| Performa Optimal, Jalan Berlumpur, siang | 684 ms | 565 ms (-17%) |
+| Performa Optimal, Kampung Gunung, malam | 628 ms | 522 ms (-17%) |
+| Seimbang, Penyeberangan Sungai, siang, hujan | 929 ms | 742 ms (-20%) |
+| Seimbang, Kampung Halaman, malam | 820 ms | 636 ms (-22%) |
+| Kualitas Ultra, Kampung Halaman, siang | 869 ms | 721 ms (-17%) |
+| Kualitas Ultra, Kampung Pesisir, malam | 830 ms | 650 ms (-22%) |
+| Resolusi Penuh, Kampung Gunung, siang | 761 ms | 636 ms (-16%) |
+| 4K Sinematik (efeknya saja, pada 640 x 360), Jalan Berlumpur, siang | 1.477 ms | 1.307 ms (-12%) |
+| 4K Sinematik (efeknya saja), Penyeberangan Sungai, malam | 1.175 ms | 1.091 ms (-7%) |
+
+| Penyebab | Bukti | Perbaikan |
+|---|---|---|
+| Bahan tanah memakan 46 sampai 60% waktu gambar | Tanpa tanah, 1.050 ms menjadi 415 ms | Penyaringan miring 16x menjadi 8x; corak lebar cukup satu cuplikan biasa |
+| Kartu kelas bawah dan kartu yang namanya tidak dikenal selalu mendapat Kualitas Ultra | `gpuClass` hanya membaca nama | Di balik layar muat pertama, satu gambar diukur dan mutu dicocokkan; pemain diberi tahu; resolusi tidak disentuh |
+| Pilihan otomatis tersimpan seolah pilihan pemain | `prefs.gfx` tanpa penanda | `picked` dan `tuned`; simpanan lama yang sama dengan pilihan otomatis diukur ulang sekali |
+| Gambar tertinggal 35 ms dari simulasi | `NewGame(..., 0.035)` | Tepat satu langkah, 16,7 ms, jadi tanggapan tombol 18 ms lebih cepat |
+| Saran keringanan tersembunyi di menu Jeda, dan satu tingkatnya hampir tidak terasa | `suggest` | Tombol G atau sentuhan di layar permainan; turun dua tingkat bila frame di atas 30 ms |
+| Peramban tanpa akselerasi grafis tidak diberi tahu | `gpuClass` 'none' | Pesan di layar awal, Jeda, dan Setelan |
+
+Kerja prosesor (4,7 ms per frame di Ultra) bukan penghambat, jadi tidak diubah. Shader tanah lama dan baru ditukar di pemandangan yang dibekukan, 960 x 540, tujuh gabungan preset, level, dan jam: selisih rata-rata paling besar 0,18 dari 255, dan paling banyak 0,06% nilai warna berubah lebih dari 8 tingkat. Uji baru di `Web/test.mjs` memeriksa gerak rumah pada 30 sampai 144 Hz: beda laju antarframe di bawah 2 cm. Pengukuran pertama menambah waktu muat satu kali.
+
 ## Beban etape Tanpa Akhir di versi web
 
 Alat uji yang sama seperti di atas, tanpa kartu grafis. Etape berikutnya disusun sedikit demi sedikit sambil bermain, lalu ditukar di balik layar yang tertutup sebentar.

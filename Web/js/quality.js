@@ -55,6 +55,18 @@ export function lighter(gfx, output) {
   const short = Math.min(output.width, output.height), smaller = ['1440', '1080'].find((r) => Number(r) < short * 0.95);
   return smaller ? { kind: 'resolution', gfx: named({ ...gfx, resolution: smaller }) } : null;
 }
+// Mutu otomatis: nama kartu hanya tebakan awal. Di balik layar muat pertama satu gambar diukur, lalu dipilih anak tangga yang benar-benar muat.
+// Anggarannya 11 ms dari 16,7 ms, sebab saat bermain masih ada simulasi, hujan, dan pemandangan yang lebih ramai. Resolusi tidak pernah ikut diturunkan.
+const LADDER = [preset('ultra'), preset('balanced'), preset('performance'), lightest()], BUDGET = 11, LAST = 18; // anak tangga terakhir tanpa bayangan, jadi baru dipakai bila memang perlu
+const rungOf = (gfx) => LADDER.findIndex((rung) => Object.keys(TABLE.ultra).every((key) => rung[key] === gfx[key]));
+export const automatic = (gfx) => rungOf(gfx) >= 0;
+export function fitting(gfx, ms) {
+  const at = rungOf(gfx), end = LADDER.length - 1; if (at < 0 || at === end || ms <= (at === end - 1 ? LAST : BUDGET)) return gfx;
+  return { ...LADDER[Math.min(at + (ms > BUDGET * 2.5 && at < end - 1 ? 2 : 1), end)] };
+}
+// Ukur lagi bila kartunya berganti atau gambarnya jauh lebih besar daripada saat terakhir diukur.
+export const untuned = (tuned, gpu, pixels) => !tuned || tuned.gpu !== gpu || pixels > tuned.pixels * 1.5;
+
 // Peringatan sebelum perangkat kewalahan: 'gpu' bila kartunya terlalu lemah untuk pilihan ini, 'memory' bila perkiraan memorinya terlalu besar, atau ''.
 export function risk(gfx, { gpu, bytes, inner, memory = 8 }) {
   const heavy = inner.width * inner.height > ({ none: 1e6, weak: 2.6e6, strong: 9e6 }[gpu]), rich = gfx.ao === 'high' || gfx.post === 'ultra' || gfx.shadow === 'ultra';

@@ -2,6 +2,14 @@
 
 ## Belum dirilis
 
+### 29 Desember 2026: lebih ringan dan lebih tanggap
+
+- Tanah, bahan termahal di setiap gambar, kini jauh lebih murah. Waktu gambar turun 7 sampai 31% di alat uji tanpa perbedaan yang terlihat.
+- Mutu gambar awal diukur di perangkat pemain, bukan ditebak dari nama kartu grafisnya. Resolusi tidak pernah diturunkan otomatis.
+- Gambar mengikuti tombol 18 ms lebih cepat.
+- Saat permainan terasa berat, efek bisa diringankan langsung dengan tombol G atau sentuhan.
+- Peringatan bila akselerasi grafis browser mati.
+
 ### 29 Desember 2026, tonggak 9: main bersama lintas situs dan papan peringkat
 
 Kode dan ujinya selesai di peniru Cloudflare. **Server belum dipasang**, jadi kode ruang dan papan peringkat belum tampil di halaman mana pun, dan empat jaringan sungguhan belum dicoba. Aturan permainan tidak berubah.

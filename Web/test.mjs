@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, RACE, DAILY, CHALLENGE, ENDLESS, Rules, ROUTES, legCode, legOf, routeOf, coreMode, Medals, Badges, Goals, Weathers, Struck, Cue, WearNames, WearKinds, WEAR_PER_KIND, CHARACTERS, progress } from '../out/web/js/core.js';
 import texts from '../out/web/js/strings.js';
-import { CHOICES, PRESETS, preset, named, lightest, recommend, gpuClass, outputSize, sceneSize, fourK, makeGovernor, lighter, risk, native4K } from '../out/web/js/quality.js';
+import { CHOICES, PRESETS, preset, named, lightest, recommend, gpuClass, outputSize, sceneSize, fourK, makeGovernor, lighter, risk, native4K, fitting, automatic, untuned } from '../out/web/js/quality.js';
 import { makeMonitor } from '../out/web/js/monitor.js';
 import { defaults, readPrefs, keepRecord, levelOpen, emptyRecord, canPlay, today } from '../out/web/js/prefs.js';
 import { makeRecorder, readGhost } from '../out/web/js/ghost.js';
@@ -71,6 +71,15 @@ assert.deepEqual(readPrefs({ lang: 'en', team: 7, tier: 3, unlocked: 2, best: { 
   assert.equal(readPrefs({ hour: 'dusk' }, base).hour, 'dusk'); assert.equal(readPrefs({ hour: 'pagi buta' }, base).hour, 'auto');
   for (const [name, kind] of [['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)', 'none'], ['ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', 'weak'], ['ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)', 'weak'], ['ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11)', 'strong'], ['ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)', 'weak'], ['ANGLE (AMD, AMD Radeon RX 7800 XT Direct3D11)', 'strong'], ['ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11)', 'strong'], ['ANGLE (Apple, ANGLE Metal Renderer: Apple M2)', 'strong'], ['Adreno (TM) 730', 'weak'], ['Mali-G78', 'weak'], ['', 'strong']]) assert.equal(gpuClass(name), kind, name);
   assert.equal(gpuClass('Apple GPU', true), 'weak'); assert.equal(recommend('none').shadow, 'off'); assert.equal(recommend('weak').preset, 'performance'); assert.equal(recommend('strong').preset, 'ultra');
+  // Mutu otomatis: turun sampai muat, tidak pernah naik, tidak menyentuh resolusi, dan tidak mengubah pilihan pemain sendiri.
+  { const speed = (power) => (gfx) => power * ({ ultra: 1, balanced: 0.8, performance: 0.45, custom: 0.15 }[gfx.preset]), settle = (gfx, cost) => { for (let i = 0; i < 6; i++) { const next = fitting(gfx, cost(gfx)); if (next === gfx) return gfx; assert.equal(next.resolution, gfx.resolution); assert.equal(next.scale, gfx.scale); assert.equal(next.policy, gfx.policy); gfx = next; } assert.fail('tidak berhenti'); };
+    for (const [power, name] of [[4, 'ultra'], [11, 'ultra'], [13, 'balanced'], [24, 'performance'], [39, 'performance'], [90, 'custom'], [2000, 'custom']]) assert.equal(settle(preset('ultra'), speed(power)).preset, name, `${power} ms`);
+    assert.deepEqual(settle(preset('ultra'), speed(2000)), lightest()); assert.equal(settle(preset('performance'), speed(4)).preset, 'performance');
+    for (const mine of [preset('cinematic'), preset('full'), named({ ...ultra, texture: 'low' })]) { assert.equal(fitting(mine, 500), mine); assert(!automatic(mine)); }
+    assert(untuned(null, 'A', 1) && untuned({ gpu: 'A', pixels: 100 }, 'B', 100) && untuned({ gpu: 'A', pixels: 100 }, 'A', 200) && !untuned({ gpu: 'A', pixels: 100 }, 'A', 120)); }
+  // Simpanan lama: pilihan otomatis diukur ulang, pilihan pemain dibiarkan.
+  for (const [saved, picked] of [[{}, false], [{ gfx: ultra }, false], [{ gfx: preset('performance') }, false], [{ gfx: preset('cinematic') }, true], [{ gfx: preset('full') }, true], [{ quality: 0 }, true], [{ gfx: ultra, picked: true }, true], [{ gfx: preset('balanced'), picked: false }, false]]) assert.equal(readPrefs(saved, base).picked, picked, JSON.stringify(saved));
+  assert.deepEqual(readPrefs({ tuned: { gpu: 'A', pixels: 5 } }, base).tuned, { gpu: 'A', pixels: 5 }); for (const bad of [5, { gpu: 5, pixels: 5 }, { gpu: 'A', pixels: -1 }, { gpu: 'A' }]) assert.equal(readPrefs({ tuned: bad }, base).tuned, null);
   assert(fourK({ coarse: false, limit: 16384 }) && !fourK({ coarse: true, limit: 16384 }) && !fourK({ coarse: false, limit: 2048 }));
 }
 // Ukuran gambar: 4K berarti tepat 3840 x 2160 di layar 16:9, dan tidak pernah melewati batas kartu grafis.
@@ -146,10 +155,19 @@ for (let sky = -1; sky < Weathers.length; sky++) {
   if (sky >= 0) assert.deepEqual([...seen], [sky]); else assert(seen.size > 1, 'cuaca berganti'); if (sky === 4) assert(bolts > 2, `hanya ${bolts} petir`); else if (sky >= 0) assert.equal(bolts, 0);
 }
 
+// Kehalusan: gambar tertinggal paling lama satu langkah, dan pada laju layar apa pun rumah maju merata tanpa sentakan antarframe.
+for (const hz of [30, 60, 75, 90, 120, 144]) {
+  core.start({ seed: 3, level: 0, sky: 0, team: 6, human: false, guard: false, difficulty: 0.6 }); for (let i = 0; i < 60 * 25; i++) core.step();
+  let spare = 0, was = null, worst = 0, sum = 0, n = 0; const steps = [];
+  for (let i = 0; i < hz * 4; i++) { spare += 1 / hz + (i % 2 ? 0.0004 : -0.0004); while (spare >= STEP) { spare -= STEP; core.step(); } const x = core.view(spare, 1 / hz)[K.Pos]; if (was !== null) steps.push(x - was); was = x; }
+  for (let i = 1; i < steps.length; i++) { worst = Math.max(worst, Math.abs(steps[i] - steps[i - 1])); sum += Math.abs(steps[i]); n++; }
+  assert(sum / n > 0 && worst < 0.02, `${hz} Hz: sentakan ${worst.toFixed(4)} m, rata-rata ${(sum / n).toFixed(4)} m`);
+}
+
 // Berlari tanpa henti merobohkan rumah; tim membangunnya lagi dan perjalanan berlanjut.
 {
   core.start({ seed: 6, level: 4, sky: 0, team: 6, human: true, guard: false, difficulty: 0.6 }); core.autopilot(true); let S = core.view(0, STEP), warned = 0, fell = 0, ruin = 0; const heard = new Set();
-  for (let i = 0; i < 60 * 300 && !fell; i++) { const x = S[K.Pos], dy = core.path(x + 4) - S[K.Pos + 1], l = Math.hypot(4, dy); core.autopilot(S[K.MyMode] !== Mode.Carrying || x < 8); core.input(4 / l, dy / l, 0); core.step(); S = core.view(0, STEP); if (S[K.Topple] > 0.3 && !warned) warned = i; if (S[K.Phase] === Phase.Broken) fell = i; if (S[K.Topple] === 0) warned = 0; for (const cue of core.takeCues()) heard.add(cue.type); }
+  for (let i = 0; i < 60 * 300 && !fell; i++) { const x = S[K.Pos], dy = core.path(x + 4) - S[K.Pos + 1], l = Math.hypot(4, dy); core.autopilot(S[K.MyMode] !== Mode.Carrying || x < 8); core.input(4 / l, dy / l, 0); core.step(); S = core.view(0, STEP); if (S[K.Topple] > 0.3 && !warned) warned = i; if (S[K.Phase] === Phase.Broken) fell = i; else if (S[K.Topple] === 0) warned = 0; for (const cue of core.takeCues()) heard.add(cue.type); }
   assert(fell && warned && fell - warned > 45, `peringatan ${fell - warned} langkah sebelum roboh`); assert(heard.has(Cue.HouseCollapsed)); core.autopilot(true);
   for (let i = 0; i < 60 * 40 && S[K.Phase] === Phase.Broken; i++) { core.step(); S = core.view(0, STEP); ruin = Math.max(ruin, S[K.Ruin]); } assert.equal(S[K.Phase], Phase.Carrying); assert(ruin > 0.99 && S[K.Ruin] === 0); const at = S[K.Pos];
   for (let i = 0; i < 60 * 30; i++) core.step(); assert(core.view(0, STEP)[K.Pos] > at + 5, 'perjalanan berlanjut setelah dibangun');
@@ -180,8 +198,8 @@ for (let sky = -1; sky < Weathers.length; sky++) {
     assert.equal(S[K.Place], legCode(42, 0)); let failed = 0, rests = 0;
     for (let i = 0; i < 60 * 1800 && S[K.Phase] !== Phase.Finished; i++) {
       core.step(); S = core.view(0, STEP); assert(S[K.Meters] >= far - 1e-9, 'jarak tidak pernah berkurang'); far = S[K.Meters]; if (S[K.Phase] === Phase.Rest) { rests++; assert(S[K.Rest] >= 0 && S[K.Rest] <= 5); }
-      if (S[K.Place] !== shown) { shown = S[K.Place]; core.showLevel(shown); assert.equal(legOf(shown), began, 'etape diumumkan lebih dulu'); assert(Math.abs(S[K.Pos] - 6) < 1, 'rumah mulai di awal etape'); legs.push(JSON.stringify([core.look(shown), core.shape()])); }
       for (const cue of core.takeCues()) { if (cue.type === Cue.LegBegan) began = cue.a; if (cue.type === Cue.PhaseChanged && cue.a === Phase.Finished) failed = cue.b; }
+      if (S[K.Place] !== shown) { shown = S[K.Place]; core.showLevel(shown); assert.equal(legOf(shown), began, 'etape diumumkan lebih dulu'); assert(Math.abs(S[K.Pos] - 6) < 1, 'rumah mulai di awal etape'); legs.push(JSON.stringify([core.look(shown), core.shape()])); }
       if (legs.length === 3) { const x = S[K.Pos], dy = core.path(x + 4) - S[K.Pos + 1], l = Math.hypot(4, dy); core.autopilot(S[K.MyMode] !== Mode.Carrying); core.input(4 / l, dy / l, 0); } // lalu tergesa sampai habis
     }
     assert.equal(S[K.Phase], Phase.Finished, 'perjalanan berakhir'); assert.equal(S[K.Failed], 1); assert.equal(failed, 1); assert(rests > 60); const trip = core.trip(S[K.Human], { tier: 1, people: 1, day: 0 }); assert.equal(trip.mode, 3); assert.equal(trip.legs, legOf(S[K.Place])); assert.equal(trip.meters, Math.floor(far)); assert.equal(core.score().stars, 0); return { legs, trip };

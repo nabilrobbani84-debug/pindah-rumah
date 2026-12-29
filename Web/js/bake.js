@@ -83,7 +83,7 @@ export function makeBaker(renderer) {
       if (mode < 1.5) { outColor = vec4(normalize(vec3(-slope(vUv), 1.)) * .5 + .5, 1.); return; }
       float around = 0.; for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996, r = .004 + .0016 * float(i); around += relief(vUv + vec2(cos(a), sin(a)) * r); }
       outColor = vec4(clamp(1. - max(0., around / 12. - h) * 1.9, .25, 1.), clamp(tint(vUv, h).a, .05, 1.), 0., 1.); }`);
-  const target = (options) => { const t = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, ...options }); t.texture.anisotropy = most; return t; };
+  const target = (options) => { const t = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, ...options }); t.texture.anisotropy = Math.min(8, most); return t; };
 
   const sets = {}, jobs = [];
   for (const [name, recipe] of Object.entries(RECIPES)) {
@@ -91,7 +91,7 @@ export function makeBaker(renderer) {
     for (const texture of [map, normalMap, orm]) texture.repeat.set(1 / recipe.metres[0], 1 / recipe.metres[1]);
     shader.uniforms.bump.value = recipe.bump; shader.uniforms.size.value.set(...recipe.metres); sets[name] = { map, normalMap, orm }; jobs.push({ shader, targets, hero: !!recipe.hero });
   }
-  const ground = new T.WebGLArrayRenderTarget(4, 4, LAYERS.length, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); ground.texture.anisotropy = most;
+  const ground = new T.WebGLArrayRenderTarget(4, 4, LAYERS.length, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); ground.texture.anisotropy = Math.min(8, most); // terukur: 16x memakan waktu jauh lebih lama dan selisih gambarnya 0,003 dari 255
   const layers = LAYERS.map((name) => { const [bump, relief, rough] = GROUND[name], shader = material(`float relief(vec2 uv){ ${relief} } ${slope} void main(){ float h = relief(vUv); vec2 n = clamp(slope(vUv) * -.33 + .5, 0., 1.); outColor = vec4(h, n, ${rough}); }`); shader.uniforms.bump.value = bump; shader.uniforms.size.value.set(GROUND_METRES, GROUND_METRES); return shader; });
 
   let level = null, bytes = 0;
