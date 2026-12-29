@@ -20,6 +20,8 @@ constexpr double kVillagerSpots[kLevelCount][kVillagers][2] = {
     {{12.0, 4.8}, {26.0, -5.2}, {44.0, 5.2}, {57.0, -5.0}, {58.5, 5.2}, {163.0, -5.0}, {168.0, 5.4}, {177.0, -6.2}},
     {{12.0, 4.8}, {30.0, -5.0}, {56.5, 5.0}, {87.0, -5.0}, {113.0, 5.2}, {145.0, -5.2}, {162.0, 5.4}, {199.0, 6.2}},
     {{12.0, 4.8}, {32.0, -5.4}, {50.0, -5.4}, {53.0, 5.6}, {89.0, -5.2}, {121.0, 5.4}, {138.0, -5.6}, {173.0, 6.2}}};
+// Tempat dalam satu angka: di bawah kLevelCount level tetap, mulai kLegs etape Tanpa Akhir. Sama dengan legCode di Web/js/core.js.
+constexpr int kLegs = 1000, kLegsPerRoute = kMaxLeg + 1;
 constexpr int kGripsAt = 80, kItemsAt = 140, kPlayersAt = 220, kBodiesAt = 280, kBodySize = 56, kStateSize = kBodiesAt + kBodies * kBodySize;
 constexpr int kCueSize = 7, kMaxCues = 64;
 
@@ -38,6 +40,43 @@ struct Walker
     PlayerMode LastMode = PlayerMode::Down;
 };
 
+// Penonton di level tetap memakai letak di atas; di etape yang dirakit letaknya dicari di tepi jalan yang kering dan kosong.
+struct Crowd
+{
+    double Spots[kVillagers][2] = {};
+    int Count = 0;
+
+    void Place(const LevelMap& L)
+    {
+        Count = 0;
+        if (L.Route() < 0)
+        {
+            for (const double (&At)[2] : kVillagerSpots[static_cast<int>(L.Id())]) { Spots[Count][0] = At[0]; Spots[Count++][1] = At[1]; }
+            return;
+        }
+        for (int I = 0; I < kVillagers; ++I)
+        {
+            const double Side = I % 2 ? -1.0 : 1.0;
+            for (double X = 12.0 + (L.GoalX() + 2.0 - 12.0) * I / (kVillagers - 1), End = X + 9.0; X < End; X += 1.5)
+            {
+                if (!IsClear(L, X, Side * 5.6)) { continue; }
+                Spots[Count][0] = X;
+                Spots[Count++][1] = Side * 5.6;
+                break;
+            }
+        }
+    }
+    static bool IsClear(const LevelMap& L, double X, double Off)
+    {
+        const double Y = L.PathY(X) + Off, Ground = L.Sample(X, L.PathY(X)).Height;
+        const TerrainSample At = L.Sample(X, Y);
+        if (L.DeckHalf(X) > 0.0 || At.WaterDepth > 0.0 || std::fabs(At.Height - Ground) > 0.8) { return false; }
+        for (const Beast& B : L.Def().Herd) { if (std::fabs(B.X - X) < 3.0) { return false; } }
+        for (const Obstacle& O : L.GetObstacles()) { if ((O.Base - Vec3(X, Y, O.Base.Z)).Length2D() < O.Radius + 1.0) { return false; } }
+        return true;
+    }
+};
+
 struct Trail { double Time = -1.0; Vec3 Pos; };
 constexpr int kTrail = 150; // 2,5 detik jejak prediksi
 
@@ -48,6 +87,7 @@ struct Game
     InterpolationBuffer Buffer;
     Snapshot View, Latest;
     LevelMap ViewLevel;
+    Crowd Watching;
     Figure Figures[kBodies];
     PlayerInput Inputs[kMaxPlayers];
     Walker Walkers[kMaxPlayers];
@@ -73,6 +113,7 @@ Game* G = nullptr;
 LevelMap Dry; // level yang sedang digambar, dalam keadaan kering dan diam
 // Level yang gambarnya sedang disiapkan sedikit demi sedikit sementara level lama masih dimainkan. Selama bDrafting, pertanyaan tentang medan dijawab dari sini.
 LevelMap Draft;
+int DraftPlace = -1;
 bool bDrafting = false;
 const LevelMap& Plan() { return bDrafting ? Draft : Dry; }
 const LevelMap& Live() { return bDrafting ? Draft : G ? G->ViewLevel : Dry; }
@@ -93,7 +134,7 @@ TripReport Trip;
 Reward Gained;
 Figure Dolls[2]; // peraga: 0 untuk gambar kecil, 1 yang berdiri di depan rumah saat lemari dibuka
 double DollData[kBodySize];
-static_assert(sizeof(Progress) == 10 * sizeof(int) && sizeof(TripReport) == 20 * sizeof(int) && sizeof(Reward) == 8 * sizeof(int));
+static_assert(sizeof(Progress) == 18 * sizeof(int) && sizeof(TripReport) == 23 * sizeof(int) && sizeof(Reward) == 12 * sizeof(int));
 
 void Put(double*& Out, const Vec3& V) { *Out++ = V.X; *Out++ = V.Y; *Out++ = V.Z; }
 
@@ -325,7 +366,8 @@ void AnimateGrandma(double Time, double Dt)
 bool AnimateVillager(int Index, double Dt)
 {
     const Snapshot& V = G->View;
-    const double (&Spot)[2] = kVillagerSpots[static_cast<int>(G->ViewLevel.Id())][Index];
+    if (Index >= G->Watching.Count) { return false; }
+    const double (&Spot)[2] = G->Watching.Spots[Index];
     const double X = Spot[0], Y = G->ViewLevel.PathY(X) + Spot[1];
     if (std::fabs(V.Pos.X - X) > 60.0) { return false; }
     Figure& F = G->Figures[kMaxPlayers + 1 + Index];
@@ -354,18 +396,32 @@ void WriteFigure(const Figure& F, bool bVisible, double* Out)
 
 LevelId ToLevel(int Level) { return static_cast<LevelId>(Level >= 0 && Level < kLevelCount ? Level : 0); }
 
-// Sky: cuaca pilihan pemain, atau -1 supaya berganti sepanjang jalan.
-void NewGame(double Seed, int Level, int Mode, int Sky, double Difficulty, double Skill, double Delay)
+LevelMap ToMap(int Place) { return Place >= kLegs ? LevelMap((Place - kLegs) / kLegsPerRoute, (Place - kLegs) % kLegsPerRoute) : LevelMap(ToLevel(Place)); }
+int PlaceOf(const LevelMap& L) { return L.Route() < 0 ? static_cast<int>(L.Id()) : kLegs + L.Route() * kLegsPerRoute + L.Leg(); }
+// Mode di halaman web: Tantangan Harian (2) memakai aturan Cerita, jadi nomor sesudahnya bergeser satu.
+MatchMode ToMode(int Mode)
+{
+    constexpr MatchMode Modes[] = {MatchMode::Story, MatchMode::TimeAttack, MatchMode::Story, MatchMode::Challenge, MatchMode::Endless};
+    return Modes[Mode >= 0 && Mode < 5 ? Mode : 0];
+}
+
+// Sky: cuaca pilihan pemain, atau -1 supaya berganti sepanjang jalan. Rule hanya dibaca Mode Tantangan. Untuk Tanpa Akhir, Level adalah tempat etape pertamanya.
+void NewGame(double Seed, int Level, int Mode, int Rule, int Sky, double Difficulty, double Skill, double Delay)
 {
     delete G;
     MatchConfig C;
-    C.Level = ToLevel(Level);
-    C.Mode = Mode == 1 ? MatchMode::TimeAttack : MatchMode::Story;
+    const LevelMap First = ToMap(Level);
+    C.Level = First.Id();
+    C.Mode = First.Route() >= 0 ? MatchMode::Endless : ToMode(Mode) == MatchMode::Endless ? MatchMode::Story : ToMode(Mode);
+    C.Rule = Rule > 0 && Rule < kTwistCount ? static_cast<Twist>(Rule) : Twist::None;
+    C.Route = std::max(0, First.Route());
+    C.Leg = First.Leg();
     C.Seed = static_cast<std::uint64_t>(Seed);
     C.Difficulty = Clamp(Difficulty, 0.0, 1.0);
     C.Sky = Sky >= 0 && Sky < kWeatherCount ? Sky : -1;
     G = new Game(C, Delay);
-    G->ViewLevel = Dry = LevelMap(C.Level);
+    G->ViewLevel = Dry = First;
+    G->Watching.Place(First);
     for (int I = 0; I < kMaxPlayers; ++I) { G->Bots.emplace_back(I, Skill, C.Seed); }
     NumCues = 0;
 }
@@ -394,9 +450,9 @@ void __wasm_call_ctors();
 void PR_EXPORT(pr_boot)() { __wasm_call_ctors(); }
 
 // Tanpa manusia, semua peran dijalankan bot (dipakai latar menu dan uji).
-void PR_EXPORT(pr_start)(double Seed, int Level, int Mode, int Sky, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
+void PR_EXPORT(pr_start)(double Seed, int Level, int Mode, int Rule, int Sky, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
 {
-    NewGame(Seed, Level, Mode, Sky, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, 0.035);
     Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
     const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
     for (int I = 0; I < Team; ++I)
@@ -464,9 +520,9 @@ int PR_EXPORT(pr_party_slot)(int Slot, int Field)
 const char* PR_EXPORT(pr_party_name)(int Slot) { return ValidSlot(Slot) ? Party.GetSlots()[static_cast<size_t>(Slot)].Name.c_str() : ""; }
 
 // Mulai pertandingan dari isi lobi. Bot mengisi sampai Team orang; urutannya sama dengan APRGameMode::StartMatch.
-void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Mode, int Sky, int Team, double Difficulty, double Skill, int Self)
+void PR_EXPORT(pr_party_begin)(double Seed, int Level, int Mode, int Rule, int Sky, int Team, double Difficulty, double Skill, int Self)
 {
-    NewGame(Seed, Level, Mode, Sky, Difficulty, Skill, 0.035);
+    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, 0.035);
     const auto& Members = Party.GetSlots();
     bool bGuard = false;
     int Count = 0;
@@ -517,7 +573,7 @@ int PR_EXPORT(pr_snapshot_len)() { return static_cast<int>(Packet.size()); }
 // ---- Main bersama, sisi tamu
 void PR_EXPORT(pr_guest)(int Slot, int Level)
 {
-    NewGame(1.0, Level, 0, -1, 0.5, 0.8, 0.15);
+    NewGame(1.0, Level, 0, 0, -1, 0.5, 0.8, 0.15);
     G->bGuest = true;
     G->Human = ValidSlot(Slot) ? Slot : 0;
 }
@@ -527,7 +583,7 @@ int PR_EXPORT(pr_receive)(int Length, double Now, double At, int GuardItem)
     if (!G || !G->bGuest || Length <= 0 || Length > static_cast<int>(sizeof(Text))) { return 0; }
     const std::vector<std::uint8_t> Bytes(reinterpret_cast<const std::uint8_t*>(Text), reinterpret_cast<const std::uint8_t*>(Text) + Length);
     Snapshot In;
-    if (!DecodeSnapshot(Bytes, In) || In.Level != Dry.Id()) { return 0; }
+    if (!DecodeSnapshot(Bytes, In) || (In.Route < 0 ? In.Level != Dry.Id() || Dry.Route() >= 0 : In.Route != Dry.Route())) { return 0; }
     G->Buffer.Push(In, Now);
     if (G->Buffer.Size() > 1 && In.Tick < G->Latest.Tick) { return 1; } // terlambat: cukup untuk interpolasi
     G->Latest = In;
@@ -574,6 +630,7 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
     if (!G) { return; }
     G->Buffer.Sample(Now, G->View);
     Snapshot& V = G->View;
+    if (V.Route >= 0 && (V.Route != G->ViewLevel.Route() || V.Leg != G->ViewLevel.Leg())) { G->ViewLevel = LevelMap(V.Route, V.Leg); G->Watching.Place(G->ViewLevel); } // etape berikutnya
     G->ViewLevel.SetWetness(V.Wetness);
     G->ViewLevel.SetBridgeRoll(V.BridgeRoll);
     G->ViewLevel.SetClock(V.Clock);
@@ -609,7 +666,8 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
         LocalUp.X, LocalUp.Y, static_cast<double>(G->Human), V.Herd[0], V.Herd[1], V.Herd[2],
         static_cast<double>(V.Forecast), V.Wind, G->ViewLevel.Wash(), V.Topple, V.Sway,
         V.Phase == MatchPhase::Broken ? 1.0 - SmoothStep(0.0, 1.0, V.Repair) : 0.0,
-        V.Falling.IsActive() ? static_cast<double>(V.Falling.Kind) : -1.0, V.Falling.Pos.X, V.Falling.Pos.Y, V.Falling.Pos.Z, V.Falling.Left};
+        V.Falling.IsActive() ? static_cast<double>(V.Falling.Kind) : -1.0, V.Falling.Pos.X, V.Falling.Pos.Y, V.Falling.Pos.Z, V.Falling.Left,
+        static_cast<double>(PlaceOf(G->ViewLevel)), V.Meters, V.Rest, static_cast<double>(V.bFailed)};
     static_assert(kMaxHerd == 3);
     static_assert(sizeof(Head) / sizeof(double) <= kGripsAt);
     std::copy(std::begin(Head), std::end(Head), S);
@@ -700,6 +758,8 @@ int PR_EXPORT(pr_price)(int Wear) { return WearPrice(Wear); }
 int PR_EXPORT(pr_unlock_level)(int Character) { return UnlockLevel(Character); }
 int PR_EXPORT(pr_level_for)(int Xp) { return LevelForXp(Xp); }
 int PR_EXPORT(pr_level_xp)(int Level) { return XpForLevel(Level); }
+int PR_EXPORT(pr_rule_of_day)(int Day) { return static_cast<int>(RuleOfDay(Day)); }
+int PR_EXPORT(pr_route_of_day)(int Day) { return RouteOfDay(Day); }
 int PR_EXPORT(pr_daily)(int Day, int Field)
 {
     const DailyChallenge D = GetDaily(Day);
@@ -724,12 +784,12 @@ double* PR_EXPORT(pr_sample)(double X, double Y, int bBase)
     return SampleData;
 }
 // Bentuk level: jumlah bagian, tujuan, panjang, lalu pasangan (awal, jenis) tiap bagian.
-void PR_EXPORT(pr_level)(int Level) { Dry = LevelMap(ToLevel(Level)); }
+void PR_EXPORT(pr_level)(int Level) { Dry = ToMap(Level); }
 // Mulai atau lanjutkan rancangan level; -1 mengembalikan semua pertanyaan medan ke level yang sedang dimainkan.
 void PR_EXPORT(pr_draft)(int Level)
 {
     bDrafting = Level >= 0;
-    if (bDrafting && Draft.Id() != ToLevel(Level)) { Draft = LevelMap(ToLevel(Level)); }
+    if (bDrafting && Level != DraftPlace) { Draft = ToMap(Level); DraftPlace = Level; }
 }
 double* PR_EXPORT(pr_stages)()
 {
@@ -743,6 +803,8 @@ double* PR_EXPORT(pr_stages)()
 }
 // Titian di X: tengahnya, yang ikut bergeser bersama rakit, dan setengah lebarnya (0 di jalan biasa).
 double PR_EXPORT(pr_deck)(double X, int bHalf) { return bHalf ? Plan().DeckHalf(X) : Live().DeckMid(X); }
+// Level yang suasananya dipakai sebuah tempat.
+int PR_EXPORT(pr_look)(int Level) { return static_cast<int>(ToMap(Level).Id()); }
 double PR_EXPORT(pr_elevation)(double X) { return Plan().Elevation(X); }
 // Ukuran level: 0 dalamnya air atau jurang di samping titian, 1 panjang satu ruas rakit.
 double PR_EXPORT(pr_measure)(int Index) { return Index == 0 ? Plan().Def().Chasm : LevelMap::kPontoon; }

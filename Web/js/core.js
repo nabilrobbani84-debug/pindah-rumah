@@ -3,17 +3,24 @@ import code from './wasm.js';
 
 export const STEP = 1 / 60;
 export const Mode = { Free: 0, Carrying: 1, Inside: 2, Down: 3 };
-export const Phase = { Preparing: 0, Carrying: 1, Broken: 2, Finished: 3 };
+export const Phase = { Preparing: 0, Carrying: 1, Broken: 2, Finished: 3, Rest: 4 };
 export const Balance = ['Balance.Resting', 'Balance.Stable', 'Balance.Unsteady', 'Balance.Critical'];
 export const Sections = ['Start', 'RiceField', 'Mud', 'Bridge', 'River', 'Village', 'Goal', 'Wallow', 'Slope', 'Roots', 'Pasture',
   'Grove', 'Narrow', 'Raft', 'Climb', 'Terrace', 'Ridge', 'Descent', 'Beach', 'Tide', 'Cape', 'Dunes'];
 export const Levels = ['Kampung', 'Lumpur', 'Sungai', 'Gunung', 'Pesisir']; // urutan mode Cerita
 // Kunci teks nama dan penjelasan tiap mode, dan nama medali menurut urutan MatchMode dan Medal di PRScore.h.
-export const Modes = [['Mode.Story', 'Mode.StoryNote'], ['Mode.Race', 'Mode.RaceNote'], ['Mode.Daily', 'Mode.DailyNote']]; // harian memakai aturan Cerita
+export const Modes = [['Mode.Story', 'Mode.StoryNote'], ['Mode.Race', 'Mode.RaceNote'], ['Mode.Daily', 'Mode.DailyNote'], ['Mode.Challenge', 'Mode.ChallengeNote'], ['Mode.Endless', 'Mode.EndlessNote']]; // harian memakai aturan Cerita
+export const RACE = 1, DAILY = 2, CHALLENGE = 3, ENDLESS = 4;
+// Aturan Mode Tantangan menurut urutan Twist di PRRules.h; yang pertama berarti tanpa aturan.
+export const Rules = [['', ''], ['Rule.Rain', 'Rule.RainNote'], ['Rule.NoBrace', 'Rule.NoBraceNote'], ['Rule.Hungry', 'Rule.HungryNote'], ['Rule.Heavy', 'Rule.HeavyNote'], ['Rule.Fragile', 'Rule.FragileNote'], ['Rule.Slippery', 'Rule.SlipperyNote'], ['Rule.Busy', 'Rule.BusyNote'], ['Rule.OneChance', 'Rule.OneChanceNote']];
+// Satu angka untuk satu tempat: di bawah Levels.length level tetap, mulai LEGS etape Tanpa Akhir. Sama dengan ToMap di bridge.cpp.
+const LEGS = 1000, LEGS_PER_ROUTE = 128;
+export const ROUTES = 10000, legCode = (route, leg) => LEGS + route * LEGS_PER_ROUTE + Math.min(leg, LEGS_PER_ROUTE - 1), legOf = (place) => (place >= LEGS ? (place - LEGS) % LEGS_PER_ROUTE : -1), routeOf = (place) => (place >= LEGS ? Math.floor((place - LEGS) / LEGS_PER_ROUTE) : -1);
+export const coreMode = (mode) => [0, 1, 0, 2, 3][mode] ?? 0; // nomor MatchMode di PRScore.h, dipakai fakta perjalanan
 export const Medals = ['', 'Medal.Bronze', 'Medal.Silver', 'Medal.Gold'];
 export const Cue = { PhaseChanged: 0, SectionReached: 1, EventWarning: 2, EventStarted: 3, EventEnded: 4, HouseImpact: 5, PlayerSlipped: 6, PlayerSwept: 7,
   CalloutStarted: 8, CalloutSuccess: 9, CalloutFailed: 10, CheckpointReset: 11, SnagReleased: 12, Interior: 13, PostCaught: 14, BuffaloUp: 15, HouseCollapsed: 16,
-  WeatherComing: 17, WeatherTurned: 18, HazardAimed: 19, HazardLanded: 20, BoulderHit: 21, PlayerStruck: 22 };
+  WeatherComing: 17, WeatherTurned: 18, HazardAimed: 19, HazardLanded: 20, BoulderHit: 21, PlayerStruck: 22, LegDone: 23, LegBegan: 24 };
 export const Inside = { ItemBump: 0, ItemFell: 1, ItemRecovered: 2, FireStarted: 3, FireOut: 4, GrandmaMood: 5, GrandmaFell: 6, GrandmaRescued: 7, GrandmaFainted: 8, GrandmaPraise: 9, GuardStunned: 10 };
 export const Event = { None: 0, Chicken: 1, Ducks: 2, Boulder: 3, BridgeSway: 4, PostSnag: 5, RoadBlock: 6, Gust: 7, Coconut: 8 };
 // Kunci teks nama dan pengaruh tiap cuaca, menurut urutan di PRWeather.h.
@@ -27,15 +34,15 @@ export const Sound = { StepDirt: 0, StepMud: 1, StepWood: 2, StepWater: 3, WoodC
 export const CHARACTERS = 12, WearKinds = ['Sarong', 'Hat', 'Roof'], WEAR_PER_KIND = 6;
 export const WearNames = [['Wear.Sarong', 'Wear.Own', 'Wear.Sarong1', 'Wear.Sarong2', 'Wear.Sarong3', 'Wear.Sarong4', 'Wear.Sarong5'], ['Wear.Hat', 'Wear.Own', 'Wear.Hat1', 'Wear.Hat2', 'Wear.Hat3', 'Wear.Hat4', 'Wear.Hat5'], ['Wear.Roof', 'Wear.Own', 'Wear.Roof1', 'Wear.Roof2', 'Wear.Roof3', 'Wear.Roof4', 'Wear.Roof5']]; // nama jenis, lalu isinya
 export const Goals = ['Goal.Stars', 'Goal.Grandma', 'Goal.Items', 'Goal.Callouts', 'Goal.Fast', 'Goal.Intact'];
-export const Badges = [['Badge.FirstTrip', 'Badge.FirstTripNote'], ['Badge.GrandmaSafe', 'Badge.GrandmaSafeNote'], ['Badge.NothingFell', 'Badge.NothingFellNote'], ['Badge.Spotless', 'Badge.SpotlessNote'], ['Badge.Phoenix', 'Badge.PhoenixNote'], ['Badge.OneVoice', 'Badge.OneVoiceNote'], ['Badge.MudGym', 'Badge.MudGymNote'], ['Badge.RiverBath', 'Badge.RiverBathNote'], ['Badge.FiveStars', 'Badge.FiveStarsNote'], ['Badge.GoldMedal', 'Badge.GoldMedalNote'], ['Badge.GuardPerfect', 'Badge.GuardPerfectNote'], ['Badge.Together', 'Badge.TogetherNote'], ['Badge.Buffalo', 'Badge.BuffaloNote'], ['Badge.SevenDays', 'Badge.SevenDaysNote'], ['Badge.AllLevels', 'Badge.AllLevelsNote'], ['Badge.WellDressed', 'Badge.WellDressedNote'], ['Badge.StormRider', 'Badge.StormRiderNote'], ['Badge.SteadyHands', 'Badge.SteadyHandsNote']];
-const PROGRESS = ['xp', 'coins', 'trips', 'badges', 'owned', 'levels', 'dailies', 'lastDaily', 'lastGoal', 'dailyBest'];
-const TRIP = ['mode', 'level', 'tier', 'day', 'stars', 'medal', 'score', 'seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'guard', 'slips', 'swept', 'people', 'storm'];
-const REWARD = ['xp', 'coins', 'levelBefore', 'levelAfter', 'badges', 'dailyFirst', 'goalMet', 'goalFirst'];
+export const Badges = [['Badge.FirstTrip', 'Badge.FirstTripNote'], ['Badge.GrandmaSafe', 'Badge.GrandmaSafeNote'], ['Badge.NothingFell', 'Badge.NothingFellNote'], ['Badge.Spotless', 'Badge.SpotlessNote'], ['Badge.Phoenix', 'Badge.PhoenixNote'], ['Badge.OneVoice', 'Badge.OneVoiceNote'], ['Badge.MudGym', 'Badge.MudGymNote'], ['Badge.RiverBath', 'Badge.RiverBathNote'], ['Badge.FiveStars', 'Badge.FiveStarsNote'], ['Badge.GoldMedal', 'Badge.GoldMedalNote'], ['Badge.GuardPerfect', 'Badge.GuardPerfectNote'], ['Badge.Together', 'Badge.TogetherNote'], ['Badge.Buffalo', 'Badge.BuffaloNote'], ['Badge.SevenDays', 'Badge.SevenDaysNote'], ['Badge.AllLevels', 'Badge.AllLevelsNote'], ['Badge.WellDressed', 'Badge.WellDressedNote'], ['Badge.StormRider', 'Badge.StormRiderNote'], ['Badge.SteadyHands', 'Badge.SteadyHandsNote'], ['Badge.AllRules', 'Badge.AllRulesNote'], ['Badge.FarAway', 'Badge.FarAwayNote']];
+const PROGRESS = ['xp', 'coins', 'trips', 'badges', 'owned', 'levels', 'dailies', 'lastDaily', 'lastGoal', 'dailyBest', 'passed0', 'passed1', 'passed2', 'passed3', 'passed4', 'lastRule', 'bestMeters', 'bestLegs'];
+const TRIP = ['mode', 'level', 'tier', 'day', 'stars', 'medal', 'score', 'seconds', 'itemsUp', 'itemFalls', 'grandmaFalls', 'collapses', 'callouts', 'integrity', 'herd', 'guard', 'slips', 'swept', 'people', 'storm', 'rule', 'legs', 'meters'];
+const REWARD = ['xp', 'coins', 'levelBefore', 'levelAfter', 'badges', 'dailyFirst', 'goalMet', 'goalFirst', 'rulePassed', 'ruleFirst', 'ruleToday', 'newBest'];
 // Indeks bagian kepala larik keadaan.
 export const K = { Tick: 0, Phase: 1, Where: 2, Balance: 3, Event: 4, Started: 5, Side: 6, Sky: 7, Time: 8, Integrity: 9, Stability: 10, Wetness: 11, BridgeRoll: 12,
   Repair: 13, Fire: 14, Callout: 15, Boost: 16, Snag: 17, Composure: 18, GrandmaPose: 19, GuardStun: 20, GuardTarget: 21, GuardItem: 22, CartX: 23, CartSide: 24,
   Distance: 25, Tilt: 26, Pos: 27, Rot: 30, Vel: 34, MyMode: 37, NearGrip: 38, MyGrip: 39, Stamina: 40, Slip: 41, Load: 42, UpX: 43, UpY: 44, Human: 45, Herd: 46,
-  Forecast: 49, Wind: 50, Wash: 51, Topple: 52, Sway: 53, Ruin: 54, Fall: 55, FallPos: 56, FallLeft: 59 };
+  Forecast: 49, Wind: 50, Wash: 51, Topple: 52, Sway: 53, Ruin: 54, Fall: 55, FallPos: 56, FallLeft: 59, Place: 60, Meters: 61, Rest: 62, Failed: 63 };
 export const GRIPS = 80, GRIP_SIZE = 6, GRIP_COUNT = 10, ITEMS = 140, ITEM_SIZE = 10, PLAYERS = 220, PLAYER_SIZE = 7, BODIES = 280, BODY_SIZE = 56, BODY_COUNT = 17, MAX_PLAYERS = 8;
 const STATE_SIZE = BODIES + BODY_COUNT * BODY_SIZE;
 
@@ -107,13 +114,16 @@ export const progress = {
   levelXp: (level) => wasm.pr_level_xp(level),
   unlockLevel: (character) => wasm.pr_unlock_level(character),
   daily(day) { const [level, tier, seed, goal, target] = [0, 1, 2, 3, 4].map((i) => wasm.pr_daily(day, i)); return { day, level, tier, seed, goal, target }; },
+  ruleOf: (day) => wasm.pr_rule_of_day(day), routeOf: (day) => wasm.pr_route_of_day(day),
+  passed: (saved, level, rule) => ((saved[`passed${level}`] >> rule) & 1) === 1, // aturan Mode Tantangan yang sudah lulus di level itu
 };
 
 const NOTHING = [];
 export const core = {
   clock: 0, // detik simulasi sejak pertandingan mulai
-  start({ seed, level = 0, mode = 0, sky = -1, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, level, mode, sky, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
-  startParty({ seed, level = 0, mode = 0, sky = -1, team, difficulty, skill = 0.8, slot }) { core.clock = 0; wasm.pr_party_begin(seed, level, mode, sky, team, difficulty, skill, slot); },
+  // level: level tetap, atau legCode untuk Tanpa Akhir. rule hanya berarti di Mode Tantangan.
+  start({ seed, level = 0, mode = 0, rule = 0, sky = -1, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, level, mode, rule, sky, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
+  startParty({ seed, level = 0, mode = 0, rule = 0, sky = -1, team, difficulty, skill = 0.8, slot }) { core.clock = 0; wasm.pr_party_begin(seed, level, mode, rule, sky, team, difficulty, skill, slot); },
   startGuest(slot, level = 0) { core.clock = 0; wasm.pr_guest(slot, level); },
   person: (slot, on) => wasm.pr_person(slot, on ? 1 : 0),
   remote: (slot, x, y, lift, flags) => wasm.pr_remote(slot, x, y, lift, flags),
@@ -166,6 +176,7 @@ export const core = {
   showLevel: (level) => wasm.pr_level(level),
   // Selama merancang, shape, features, obstacles, sample, path, dan sejenisnya menjawab untuk level itu, bukan yang sedang dimainkan. -1 mengakhirinya.
   draft: (level) => wasm.pr_draft(level),
+  look: (level) => wasm.pr_look(level), // level yang alamnya dipakai sebuah tempat
   shape() {
     const d = doubles(wasm.pr_stages(), 21), stages = Array.from({ length: d[0] }, (_, i) => ({ from: d[3 + i * 2], kind: Sections[d[4 + i * 2]] }));
     stages.forEach((stage, i) => { stage.to = stages[i + 1]?.from ?? d[2]; });

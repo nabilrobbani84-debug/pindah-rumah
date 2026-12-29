@@ -1,6 +1,6 @@
 // Alur permainan: menu, pertandingan, input, kamera, HUD, dan hasil. Aturannya ada di PRSimCore.
 import texts from './strings.js';
-import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS, Levels, Modes, Medals, Weathers, Falling, Struck, CHARACTERS, progress } from './core.js';
+import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Inside, Event, Items, Sound, GRIPS, GRIP_SIZE, GRIP_COUNT, ITEMS, ITEM_SIZE, PLAYERS, PLAYER_SIZE, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS, Levels, Modes, RACE, DAILY, CHALLENGE, ENDLESS, Rules, ROUTES, legCode, legOf, routeOf, Medals, Weathers, Falling, Struck, CHARACTERS, progress } from './core.js';
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
 import { makeCareer } from './career.js';
@@ -70,9 +70,9 @@ try {
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
 // ---- Keadaan
-let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0, sky: -1 };
+let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0, rule: 0, sky: -1 };
 let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0], fell = false, lastWash = 0, rumble = 0, toppleAt = 0;
-const RACE = 1, DAILY = 2, RACE_SEED = 7; // Balap Waktu selalu memakai benih yang sama, jadi waktu bisa dibandingkan
+const RACE_SEED = 7; // Balap Waktu selalu memakai benih yang sama, jadi waktu bisa dibandingkan
 const OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart', 'Obstacle.Buffalo', 'Obstacle.Bamboo', 'Obstacle.Boat'], ROCK = 2, CART = 5;
 let shape = core.shape(), obstacles = core.obstacles(), riverSpan = null, recorder = null, ghost = null;
 const racing = () => stage === 'match' && match.mode === RACE;
@@ -93,20 +93,46 @@ function dress(members) {
   names = Array.from({ length: MAX_PLAYERS }, (_, slot) => members.find((p) => p.slot === slot)?.name ?? '');
   fits = Array.from({ length: MAX_PLAYERS }, (_, slot) => members.find((p) => p.slot === slot)?.wear ?? [0, 0]);
 }
-// Level, tantangan, cuaca, dan tanggal untuk pilihan mode sekarang. Cuaca hanya bisa dipilih di mode Cerita. Harian ditentukan tanggal, bukan pilihan pemain.
-function plan() { const daily = prefs.mode === DAILY ? progress.daily(today()) : null; return { mode: prefs.mode, level: daily?.level ?? prefs.level, tier: daily?.tier ?? prefs.tier, team: prefs.team, day: daily?.day ?? 0, sky: prefs.mode === 0 ? prefs.sky : -1 }; }
+// Tempat, tantangan, aturan, cuaca, dan tanggal untuk pilihan mode sekarang. Cuaca hanya bisa dipilih di mode Cerita. Harian ditentukan tanggal, bukan pilihan pemain.
+const routeNow = () => (prefs.route < 0 ? progress.routeOf(today()) : prefs.route), routeText = (route) => String(route).padStart(4, '0');
+function plan() {
+  const { mode, team } = prefs, daily = mode === DAILY ? progress.daily(today()) : null, rule = mode === CHALLENGE ? prefs.rule : 0;
+  return { mode, level: mode === ENDLESS ? legCode(routeNow(), 0) : daily?.level ?? prefs.level, tier: daily?.tier ?? (rule ? 2 : mode === ENDLESS ? 1 : prefs.tier), team, day: daily || rule ? today() : 0, rule, sky: mode === 0 ? prefs.sky : -1 };
+}
+const endless = () => stage === 'match' && match.mode === ENDLESS;
+// Baca bentuk tempat yang baru ditampilkan.
+function survey() {
+  shape = core.shape(); obstacles = core.obstacles();
+  const wet = shape.stages.filter(({ kind }) => ['Bridge', 'River', 'Narrow', 'Raft'].includes(kind)); riverSpan = wet.length ? [wet[0].from + 4, wet.at(-1).to - 4] : null;
+}
+
+// ---- Tanpa Akhir: etape berikutnya disiapkan selama etape ini dijalani, lalu ditukar di balik tirai saat istirahat habis.
+let arrivedAt = 0; // waktu tirai mulai dibuka lagi
+const nextLeg = () => S[K.Place] + 1, onBreak = () => S[K.Phase] === Phase.Rest;
+// Host menahan simulasi sebentar bila daratan berikutnya belum siap, jadi tidak ada yang mulai berjalan di layar kosong.
+const holding = () => endless() && !guesting() && onBreak() && S[K.Rest] < 0.25 && !view.world.ready(nextLeg());
+function tendLegs() {
+  if (!S || trip || $('results').open) return;
+  if (S[K.Place] === view.world.place) { if (endless() && core.clock > 3) view.world.prepare(nextLeg()); return; }
+  const place = S[K.Place], enter = () => { core.showLevel(place); view.world.show(place); survey(); buildTicks(); cam.snap = true; lastWash = 1; lastIntegrity = 100; arrivedAt = last / 1000 + 0.9; };
+  if (view.world.ready(place)) enter(); else { view.world.prepare(place); trip = { level: place, then: enter, covered: true }; $('loading').hidden = false; setText($('loading-text'), t('Web.Loading')); } // tamu yang belum sempat menyiapkannya
+}
+function drawVeil(now) {
+  const box = $('veil'), closing = endless() && onBreak() ? clamp((0.8 - S[K.Rest]) / 0.55, 0, 1) : 0, opening = endless() ? clamp((arrivedAt - now) / 0.55, 0, 1) : 0, shade = Math.max(closing, opening);
+  if (box.hidden !== !shade) box.hidden = !shade; if (!shade) return;
+  const place = closing ? nextLeg() : S[K.Place]; setText($('veil-title'), t('Hud.Leg', legOf(place) + 1)); setText($('veil-note'), t(`Level.${Levels[core.look(place)]}`)); setStyle(box, 'opacity', shade.toFixed(3));
+}
 // next: 'menu', 'wardrobe', atau 'match'. started = kejadian 'start' dari party.js; tanpa itu pertandingan dimainkan sendiri bersama bot.
 function begin(next, started = null) {
-  stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true; cam.touched = -9; lastMode = -1; lastBalance = 0; moving = [0, 0]; fell = false; lastWash = 1; rumble = toppleAt = 0;
+  stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true; cam.touched = -9; lastMode = -1; lastBalance = 0; moving = [0, 0]; fell = false; lastWash = 1; rumble = toppleAt = 0; arrivedAt = 0;
   const human = next === 'match', dressing = next === 'wardrobe'; if (!dressing) career.leave();
-  match = started ? { level: started.level, mode: started.mode, tier: started.tier, team: started.team, day: started.mode === DAILY ? started.day : 0, sky: started.sky } : human ? plan() : { ...plan(), mode: 0, day: 0 };
-  const { level, mode, tier, team, day, sky } = match, seed = mode === RACE ? RACE_SEED : day ? progress.daily(day).seed : Math.floor(Math.random() * 1e9);
+  match = started ? { level: started.level, mode: started.mode, tier: started.tier, team: started.team, day: started.day, rule: started.rule, sky: started.sky } : human ? plan() : { ...plan(), mode: 0, day: 0, rule: 0 };
+  const { level, mode, tier, team, day, rule, sky } = match, seed = mode === RACE ? RACE_SEED : mode === DAILY ? progress.daily(day).seed : Math.floor(Math.random() * 1e9);
   dress(started ? started.members : [{ slot: dressing ? -1 : 0, character: prefs.character, name: '', wear: prefs.wear }]); // di lemari pemain digantikan peraga
   seats = '';
-  if (!started) { role = prefs.role; core.start({ seed, level, mode, sky, team: human ? team : 6, human: human || dressing, guard: human && role === 'guard', difficulty: human ? TIERS[tier - 1] : 0.35, skill: 0.8 }); }
-  else if (hosting()) core.startParty({ seed, level, mode, sky, team, difficulty: TIERS[tier - 1], slot: started.slot });
-  view.world.show(level); shape = core.shape(); obstacles = core.obstacles();
-  const wet = shape.stages.filter(({ kind }) => ['Bridge', 'River', 'Narrow', 'Raft'].includes(kind)); riverSpan = wet.length ? [wet[0].from + 4, wet.at(-1).to - 4] : null;
+  if (!started) { role = prefs.role; core.start({ seed, level, mode, rule, sky, team: human ? team : 6, human: human || dressing, guard: human && role === 'guard', difficulty: human ? TIERS[tier - 1] : 0.35, skill: 0.8 }); }
+  else if (hosting()) core.startParty({ seed, level, mode, rule, sky, team, difficulty: TIERS[tier - 1], slot: started.slot });
+  view.world.show(level); survey(); $('veil').hidden = true;
   recorder = human && mode === RACE ? makeRecorder() : null; ghost = recorder && loadGhost(Levels[level]);
   view.figures.setLooks(order, fits); view.house.setRoof(started ? started.roof : prefs.wear[2]); view.world.reset(); core.takeCues(); $('notices').replaceChildren();
   S = core.view(0, 0);
@@ -246,7 +272,7 @@ function onCue(q) {
     case Cue.BoulderHit: sound.play(Sound.HouseImpact, ...q.pos, 1); sound.play(Sound.WoodCreak, ...house, 1); w.burst('dust', ...q.pos, 24, 3, 0.15); shake = Math.max(shake, 0.8); if (live) flash('Hud.House'); say('Notice.Boulder', 'bad'); break;
     case Cue.PlayerStruck: sound.play(Sound.Shout, ...player, 1); w.burst('dust', ...player, 8, 1.6, 0.08); say(Struck[q.b] ?? 'Notice.Slipped', 'bad', nameOf(q.a)); break;
     case Cue.HouseCollapsed:
-      fell = true; shake = 1; sound.play(Sound.Collapse, ...house, 1); w.burst('dust', house[0], house[1], house[2] - 1, 48, 3.8, 0.26); if (live) { flash('Hud.House'); say('Notice.Collapsed', 'bad'); caption('Caption.Collapse'); }
+      fell = true; shake = 1; sound.play(Sound.Collapse, ...house, 1); w.burst('dust', house[0], house[1], house[2] - 1, 48, 3.8, 0.26); if (live) { flash('Hud.House'); caption('Caption.Collapse'); }
       break;
     case Cue.PlayerSlipped: sound.play(Sound.Shout, ...player, 0.8); sound.play(Sound.StepMud, ...player, 0.9); w.burst('mud', ...player, 16, 2.6, 0.05); say('Notice.Slipped', 'bad', nameOf(q.a)); break;
     case Cue.PlayerSwept: sound.play(Sound.Splash, ...player, 1); w.burst('water', ...player, 24, 3.4, 0.06); say('Notice.Swept', 'bad', nameOf(q.a)); break;
@@ -258,8 +284,10 @@ function onCue(q) {
     case Cue.PostCaught: sound.play(Sound.WoodCreak, ...q.pos, 1); sound.play(Sound.HouseImpact, ...q.pos, 0.4); w.burst('mud', ...q.pos, 12, 1.8, 0.05); shake = Math.max(shake, 0.4); say('Notice.PostCaught', 'bad'); break;
     case Cue.BuffaloUp: sound.play(Sound.Buffalo, ...q.pos, 1); w.burst('mud', ...q.pos, 18, 1.6, 0.06); caption('Caption.Buffalo'); say('Notice.Buffalo', 'good'); break;
     case Cue.SectionReached: if (live) { sound.ui(Sound.GrandmaPraise, 0.4); notice(t(`Section.${Sections[q.a]}`), 'good'); } break;
+    case Cue.LegDone: if (live) { sound.ui(Sound.Fanfare, 0.6); say(q.value >= 0.5 ? 'Notice.LegDone' : 'Notice.LegClean', 'good', q.a, Math.round(q.value)); } else if (!guesting()) finishAt = core.clock + 3; break; // latar menu cukup satu etape
     case Cue.PhaseChanged:
-      if (q.a === Phase.Finished) { finishAt = core.clock + 3; if (live) { sound.ui(Sound.Fanfare, 0.8); notice(t('Hud.Arrived'), 'good'); } }
+      if (q.a === Phase.Broken && !q.b) say('Notice.Collapsed', 'bad'); // q.b: perjalanan gagal, jadi tidak ada yang dibangun lagi
+      if (q.a === Phase.Finished) { finishAt = core.clock + (q.b ? 0.6 : 3); if (live && !q.b) { sound.ui(Sound.Fanfare, 0.8); notice(t('Hud.Arrived'), 'good'); } } // q.b: gagal
       else if (q.a === Phase.Carrying && fell) { fell = false; sound.play(Sound.GrandmaPraise, ...house, 0.8); w.burst('dust', house[0], house[1], house[2] - 1.5, 16, 1.6, 0.14); say('Notice.Rebuilt', 'good'); }
       break;
     case Cue.Interior: {
@@ -295,7 +323,11 @@ const trackFill = $('track').querySelector('i'), trackHouse = $('track').querySe
 function buildHud() {
   $('meters').replaceChildren(...['Hud.House', 'Hud.Grandma', ...(guardRole() ? [] : ['Hud.Stamina'])].map((key) => { const row = document.createElement('div'); row.className = 'meter'; const name = document.createElement('span'), box = document.createElement('div'), bar = document.createElement('i'); name.textContent = t(key); box.append(bar); row.append(name, box); meters[key] = bar; return row; }));
   if (guardRole()) { delete meters['Hud.Stamina']; meters.items = document.createElement('div'); $('meters').append(meters.items); } else delete meters.items;
-  seats = ''; $('pace').hidden = !racing() && !match.day; if (match.day) { setText($('pace'), t('Hud.Goal', career.goalText(progress.daily(match.day)))); $('pace').style.color = ''; }
+  seats = ''; $('pace').hidden = !match.mode; $('pace').style.color = '';
+  if (match.mode === DAILY) setText($('pace'), t('Hud.Goal', career.goalText(progress.daily(match.day)))); else if (match.mode === CHALLENGE) { const [name, note] = Rules[match.rule].map((key) => t(key)), more = document.createElement('span'); more.textContent = `: ${note}`; $('pace').replaceChildren(name, more); } // di layar sempit cukup namanya
+  buildTicks();
+}
+function buildTicks() {
   for (const old of $('track').querySelectorAll('b')) old.remove();
   for (const { from } of shape.stages.slice(1)) { const tick = document.createElement('b'); tick.style.left = `${(from / shape.goal) * 100}%`; $('track').append(tick); }
 }
@@ -332,7 +364,8 @@ function updateHud(now) {
   if (words) {
   let fallen = 0; for (let i = 0; i < 8; i++) fallen += S[ITEMS + i * ITEM_SIZE + 7] === 2 ? 1 : 0;
   if (meters.items) { setText(meters.items, fallen ? t('Web.ItemsDown', fallen) : t('Web.AllUpright')); meters.items.style.color = fallen ? 'var(--bad)' : ''; }
-  setText($('objective'), S[K.Phase] === Phase.Finished ? t('Hud.Arrived') : t('Hud.Objective', t(`Section.${Sections[S[K.Where]]}`), Math.max(0, Math.round(S[K.Distance])), time(S[K.Time])));
+  setText($('objective'), S[K.Failed] ? t('Hud.Failed') : onBreak() ? t('Hud.Rest', legOf(nextLeg()) + 1) : S[K.Phase] === Phase.Finished ? t('Hud.Arrived') : t('Hud.Objective', t(`Section.${Sections[S[K.Where]]}`), Math.max(0, Math.round(S[K.Distance])), time(S[K.Time])));
+  if (endless()) { const best = prefs.progress.bestMeters; setText($('pace'), t(best ? 'Hud.Endless' : 'Hud.EndlessFirst', legOf(S[K.Place]) + 1, Math.floor(S[K.Meters]), best)); $('pace').style.color = best && S[K.Meters] > best ? 'var(--good)' : ''; }
   if (racing() && S[K.Phase] !== Phase.Finished) {
     // Lebih cepat atau lebih lambat dari bayangan di jarak yang sama; tanpa bayangan, target emas yang ditampilkan.
     const ahead = ghost ? S[K.Time] - ghost.timeAt(S[K.Pos]) : 0;
@@ -364,11 +397,11 @@ function updateHud(now) {
 
   const phase = S[K.Phase], event = S[K.Event];
   let warning = event ? t(core.warning(event)) : '';
-  if (phase === Phase.Broken) warning = `${t('Hud.Collapsed')} ${t('Hud.Repairing', `${Math.round(S[K.Repair] * 100)}%`)}`; else if (falling) warning = t('Hud.Topple'); else if (S[K.Callout] && phase !== Phase.Finished) warning = t('Hud.CalloutOpen');
+  if (S[K.Failed]) warning = t('Hud.Failed'); else if (phase === Phase.Broken) warning = `${t('Hud.Collapsed')} ${t('Hud.Repairing', `${Math.round(S[K.Repair] * 100)}%`)}`; else if (falling) warning = t('Hud.Topple'); else if (S[K.Callout] && phase !== Phase.Finished) warning = t('Hud.CalloutOpen');
   if (together() && party.waiting) warning = t(WAITING[party.waiting]);
   $('warning').hidden = !warning; setText($('warning'), warning); $('warning').classList.toggle('urgent', falling);
 
-  const grab = S[K.NearGrip] >= 0 && phase !== Phase.Broken && phase !== Phase.Finished;
+  const grab = S[K.NearGrip] >= 0 && phase !== Phase.Broken && phase !== Phase.Finished && phase !== Phase.Rest;
   $('prompt').hidden = !grab; if (grab) setKeyed($('prompt'), t('Prompt.Grab'));
   const key = prefs.tutorial && phase !== Phase.Finished && !grab ? core.tutorial() : '';
   if (key !== tutorialKey && now - tutorialSince > (tutorialKey ? 0.9 : 0.25)) { tutorialKey = key; tutorialSince = now; } else if (key === tutorialKey) tutorialSince = Math.min(tutorialSince, now);
@@ -443,7 +476,7 @@ const monitor = makeMonitor(), CAUSE = { shader: 'Web.CauseShader', loading: 'We
 let statsAt = 0, heapAt = 0, heapBytes = 0, advice = null, refused = false, counted = null;
 function watch(ms, now) {
   const { graphics, world } = view, halted = paused || $('results').open, idle = !!compiling || !!trip || stage !== 'match';
-  if (now > heapAt) { monitor.heap(heapBytes = performance.memory?.usedJSHeapSize ?? 0, 5000); heapAt = now + 5; if (stage === 'match' && !world.pending && counted !== shape) { counted = shape; monitor.level(match.level, graphics.objects()); } }
+  if (now > heapAt) { monitor.heap(heapBytes = performance.memory?.usedJSHeapSize ?? 0, 5000); heapAt = now + 5; if (stage === 'match' && !world.pending && counted !== shape) { counted = shape; monitor.level(S[K.Place], graphics.objects()); } }
   if (!halted) monitor.frame(ms, scriptMs, graphics.gpuMs, graphics.programs, idle || world.preparing); // saat dijeda tidak ada yang digambar, jadi tidak dinilai
   graphics.showStats = prefs.stats || monitor.strained; // waktu kartu grafis baru diukur ketika ada gunanya
   if (prefs.gfx.policy === 'adaptive') { if (monitor.strained) world.relief = true; else if (monitor.easy) world.relief = false; } else world.relief = false;
@@ -483,19 +516,25 @@ document.addEventListener('click', (event) => { const open = event.target.closes
 
 // trip = fakta perjalanan menurut pemain di halaman ini, untuk XP, koin, dan pencapaian.
 function showResults(score, trip) {
-  const race = match.mode === RACE, daily = match.day > 0, next = match.level + 1, wasOpen = next < Levels.length && levelOpen(prefs.records, next), best = prefs.progress.lastDaily === match.day ? prefs.progress.dailyBest : 0;
-  const record = daily ? { before: best, fresh: score.total > best } : keepRecord(prefs.records, { ...match, score });
-  career.reward(trip, match);
-  const opened = !race && !daily && score.next && match.tier === prefs.unlocked && match.tier < 3; if (opened) prefs.unlocked++; save();
-  const hasNext = !race && !daily && next < Levels.length && levelOpen(prefs.records, next), levelNew = hasNext && !wasOpen;
+  const { mode } = match, race = mode === RACE, daily = mode === DAILY, story = mode === 0, far = mode === ENDLESS, ruled = mode === CHALLENGE, failed = !score.stars && (far || ruled);
+  const next = match.level + 1, wasOpen = next < Levels.length && levelOpen(prefs.records, next), mine = prefs.progress, best = far ? mine.bestMeters : mine.lastDaily === match.day ? mine.dailyBest : 0;
+  // Mode Tantangan dicatat sebagai aturan yang lulus, jadi nilainya tidak masuk rekor Cerita.
+  const record = far ? { before: best, fresh: trip.meters > best } : daily ? { before: best, fresh: score.total > best } : ruled ? { before: 0, fresh: false } : keepRecord(prefs.records, { ...match, score });
+  const gain = career.reward(trip, match);
+  const opened = story && score.next && match.tier === prefs.unlocked && match.tier < 3; if (opened) prefs.unlocked++; save();
+  const hasNext = story && next < Levels.length && levelOpen(prefs.records, next), levelNew = hasNext && !wasOpen;
   if (race && record.fresh) recorder?.save(Levels[match.level]);
   if (document.pointerLockElement) document.exitPointerLock();
   $('stars').innerHTML = Array.from({ length: 5 }, (_, i) => `<svg viewBox="0 0 24 24" class="${i < score.stars ? 'on' : ''}" aria-hidden="true"><path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6Z"/></svg>`).join('');
-  $('stars').hidden = race; $('medals').hidden = !race; if (race) showMedals(score.race.medal);
-  const say = race ? [t('Results.Final', exact(score.race.total)), record.fresh ? t('Results.NewRecord') : t('Results.Record', exact(record.before))]
+  $('stars').hidden = race || failed; setText($('results').querySelector('h2'), t(failed ? 'Results.Failed' : 'Results.Title')); $('medals').hidden = !race; if (race) showMedals(score.race.medal);
+  const rule = ruled ? t(Rules[match.rule][0]) : '', place = `Level.${Levels[core.look(match.level)]}`;
+  const say = far ? [t('Results.Far', trip.meters.toLocaleString(locale())), record.fresh ? (record.before ? t('Results.NewRecord') : '') : t('Results.FarRecord', record.before.toLocaleString(locale()))]
+    : ruled ? [failed ? t('Results.RuleLost') : t('Results.Stars', score.stars, time(score.seconds)), gain.rulePassed ? t('Results.RulePassed', rule, t(place)) : t('Results.RuleMissed', rule)]
+    : race ? [t('Results.Final', exact(score.race.total)), record.fresh ? t('Results.NewRecord') : t('Results.Record', exact(record.before))]
     : [t('Results.Stars', score.stars, time(score.seconds)), record.before ? (record.fresh ? t('Results.NewRecord') : t('Results.Record', record.before.toLocaleString(locale()))) : '', levelNew ? t('Results.LevelOpen', t(`Level.${Levels[next]}`)) : '', opened ? t('Results.Unlocked') : score.next || daily ? '' : t('Results.TryAgain')];
   $('results-note').textContent = say.filter(Boolean).map((line) => line.replace(/ {2,}/g, ', ').replace(/([^.!])$/, '$1.')).join(' ');
-  $('scores').replaceChildren(...(race ? [['Results.Time', exact(score.seconds)], ['Results.ItemsDown', plus(score.race.items)], ['Results.GrandmaFell', plus(score.race.grandma)], ['Results.HouseDamage', plus(score.race.house)], ['Results.Total', exact(score.race.total)]]
+  $('scores').hidden = ruled && failed;
+  $('scores').replaceChildren(...(far ? [['Results.Legs', trip.legs], ['Results.Time', exact(score.seconds)], ['Results.Collapses', trip.collapses], ['Results.Route', routeText(routeOf(match.level))]] : race ? [['Results.Time', exact(score.seconds)], ['Results.ItemsDown', plus(score.race.items)], ['Results.GrandmaFell', plus(score.race.grandma)], ['Results.HouseDamage', plus(score.race.house)], ['Results.Total', exact(score.race.total)]]
     : [['Results.Time', score.time], ['Results.House', score.house], ['Results.Furniture', score.furniture], ['Results.Grandma', score.grandma], ['Results.Teamwork', score.teamwork], ['Results.Total', score.total]].map(([key, value]) => [key, value.toLocaleString(locale())])).map(([key, value]) => { const row = document.createElement('tr'); if (key === 'Results.Total') row.className = 'total'; for (const text of [t(key), value]) { const cell = document.createElement('td'); cell.textContent = text; row.append(cell); } return row; }));
   $('next').hidden = !hasNext || guesting(); $('next').classList.toggle('main', levelNew); $('again').classList.toggle('main', !levelNew); if (hasNext) setText($('next'), t('Results.Next', t(`Level.${Levels[next]}`)));
   $('again').hidden = guesting(); setText($('to-menu'), t(together() ? 'Results.Lobby' : 'Web.ToMenu')); $('to-menu').classList.toggle('main', guesting());
@@ -539,9 +578,14 @@ function buildMenu() {
 function buildLevels() {
   const small = (text) => { const e = document.createElement('small'); e.textContent = text; return e; };
   $('modes').replaceChildren(...Modes.map(([name, note], i) => { const option = radio('mode', i, [t(name), ...(i === DAILY ? career.dailyNote() : [t(note)]).map(small)], i === prefs.mode); if (i === DAILY) option.classList.add('wide'); return option; }));
-  $('levels').replaceChildren(...Levels.map((name, i) => { const open = levelOpen(prefs.records, i), mine = prefs.records[name], best = prefs.mode === RACE ? mine.race : mine.story[prefs.tier]; return radio('level', i, [t(`Level.${name}`), small(!open ? t('Web.LevelLocked', t(`Level.${Levels[i - 1]}`)) : best ? (prefs.mode === RACE ? t('Web.RaceRecord', exact(best), mine.raceTeam) : t('Results.Record', best.toLocaleString(locale()))) : t('Web.NoRecord'))], i === prefs.level, !open); })); $('levels').lastChild.classList.toggle('wide', Levels.length % 2 === 1);
-  $('tiers-box').hidden = $('weather-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY;
+  $('levels').replaceChildren(...Levels.map((name, i) => { const open = levelOpen(prefs.records, i), mine = prefs.records[name], best = prefs.mode === RACE ? mine.race : prefs.mode === CHALLENGE ? 0 : mine.story[prefs.tier]; return radio('level', i, [t(`Level.${name}`), small(!open ? t('Web.LevelLocked', t(`Level.${Levels[i - 1]}`)) : best ? (prefs.mode === RACE ? t('Web.RaceRecord', exact(best), mine.raceTeam) : t('Results.Record', best.toLocaleString(locale()))) : prefs.mode === CHALLENGE ? t('Web.RulesPassed', Rules.filter((_, rule) => progress.passed(prefs.progress, i, rule)).length, Rules.length - 1) : t('Web.NoRecord'))], i === prefs.level, !open); })); $('levels').lastChild.classList.toggle('wide', Levels.length % 2 === 1);
+  // Setiap aturan menyebutkan pengaruhnya; tanda centang berarti sudah lulus di level yang sedang dipilih.
+  const todays = progress.ruleOf(today()), marked = (text) => { const e = small(text); e.className = 'mark'; return e; };
+  $('rules').replaceChildren(...Rules.slice(1).map(([name, note], i) => radio('rule', i + 1, [t(name), small(t(note)), ...(i + 1 === todays ? [marked(t('Web.RuleToday'))] : []), ...(progress.passed(prefs.progress, prefs.level, i + 1) ? [marked(`✓ ${t('Web.RulePassed')}`)] : [])], i + 1 === prefs.rule)));
+  $('route').value = routeText(routeNow()); const { bestMeters, bestLegs } = prefs.progress; setText($('route-note'), [t('Web.RouteNote'), bestMeters ? t('Web.RouteBest', bestMeters.toLocaleString(locale()), bestLegs) : ''].filter(Boolean).join(' '));
+  showBoxes(prefs.mode);
 }
+function showBoxes(mode) { $('tiers-box').hidden = $('weather-box').hidden = mode !== 0; $('levels-box').hidden = mode === DAILY || mode === ENDLESS; $('rules-box').hidden = mode !== CHALLENGE; $('route-box').hidden = mode !== ENDLESS; }
 function buildKeys() {
   const rows = [['WASD', 'Web.KeyMove'], ['', 'Web.KeyLook'], ['E', 'Web.KeyGrab'], ['Space', 'Web.KeyLift'], ['C', 'Web.KeyLower'], ['Z X', 'Web.KeyTurn'], ['Shift', 'Web.KeyBrace'], ['Q', 'Web.KeyCallout'], ['F', 'Web.KeyPush'], ['Esc', 'Web.KeyPause']];
   $('keys').replaceChildren(...rows.flatMap(([key, text]) => { const a = document.createElement('div'), b = document.createElement('p'); if (key) { a.className = 'pair'; for (const one of key.split(' ')) { const k = document.createElement('kbd'); k.textContent = usingPad ? keyName(one) : one === 'Space' && prefs.lang === 'id' ? 'Spasi' : one; a.append(k); } } else if (usingPad) { const k = document.createElement('kbd'); k.textContent = t('Web.RightStick'); a.append(k); } else a.textContent = t('Web.Mouse'); b.textContent = t(text); return [a, b]; }));
@@ -575,10 +619,15 @@ function syncGraphics() {
   const scale = $('fields').querySelector('input[name=scale]'); if (scale) { scale.value = prefs.gfx.scale; setText($('scale-value'), `${Math.round(prefs.gfx.scale * 100)}%`); const dynamic = $('fields').querySelector('input[name=dynamic]'); dynamic.checked = prefs.gfx.dynamic; dynamic.disabled = prefs.gfx.policy === 'full'; } showSizes();
 }
 function applyPrefs() { view.world.setHour(prefs.hour); document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); Object.assign(view.world, { flashes: prefs.flash, colorSafe: prefs.colorSafe, calm }); sound.setVolume(prefs.volume); save(); }
-$('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'sky') skyNote(prefs.sky); if (name === 'mode' || name === 'tier') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
-  if (name === 'level' || name === 'mode' || name === 'character' || name === 'sky') travel(() => { if (stage === 'menu') begin('menu'); }); // latarnya menyusul begitu daratannya siap
+$('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'sky') skyNote(prefs.sky); if (name === 'mode' || name === 'tier' || name === 'level') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
+  if (name === 'level' || name === 'mode' || name === 'character' || name === 'sky' || !name) travel(() => { if (stage === 'menu') begin('menu'); }); // latarnya menyusul begitu daratannya siap
   if (together()) { party.setProfile({ character: prefs.character, guard: prefs.role === 'guard' }); if (hosting()) party.setSetup(setupOf()); choseAt = performance.now(); }
 });
+// Kode jalur Tanpa Akhir: diketik, diacak, atau jalur hari ini.
+function setRoute(route) { prefs.route = route; $('route').value = routeText(routeNow()); $('route').dispatchEvent(new CustomEvent('change', { bubbles: true })); }
+$('route').addEventListener('input', () => { const digits = $('route').value.replace(/\D/g, ''); if (digits !== $('route').value) $('route').value = digits; });
+$('route').addEventListener('change', () => { const typed = parseInt($('route').value, 10); if (Number.isInteger(typed) && typed !== routeNow()) prefs.route = typed; $('route').value = routeText(routeNow()); });
+$('route-today').addEventListener('click', () => setRoute(-1)); $('route-random').addEventListener('click', () => setRoute(Math.floor(Math.random() * ROUTES)));
 $('menu').addEventListener('submit', (event) => { event.preventDefault(); if (!together()) startMatch(); else if (hosting()) { sound.start(); sound.click(true); party.go(); refreshParty(true); } });
 function startMatch() { touch.on ||= coarse && !usingPad; sound.click(true); travel(() => { begin('match'); buildHud(); }, true); }
 
@@ -652,17 +701,18 @@ function refreshParty(force = false) {
     const host = members.find((p) => p.host);
     setText($('party-title'), t('Web.PartySession', host?.name ?? '')); setText($('party-note'), hosting() ? t('Web.PartyHostNote') : party.error ? t(party.error) : party.joined ? '' : t('Web.PartyJoining')); $('party-note').hidden = !$('party-note').textContent;
     $('members').replaceChildren(...members.map((p) => { const row = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), note = document.createElement('span'); dot.style.background = view.swatch(p.character)[0]; name.textContent = p.host ? t('Lobby.HostName', p.name) : p.name; const look = t(`Character.${p.character}`); note.textContent = [p.me ? t('Web.You') : '', look === p.name ? '' : look, p.guard ? t('Role.Guard') : ''].filter(Boolean).join(', '); row.append(dot, name, note); return row; }));
-    const mine = members.find((p) => p.me), { tier, team, level, mode, sky } = party.setup, fresh = now - choseAt < 1500; // pilihan baru butuh sebentar sampai ke host
+    const mine = members.find((p) => p.me), { tier, team, level, mode, rule, sky } = party.setup, fresh = now - choseAt < 1500; // pilihan baru butuh sebentar sampai ke host
     for (const input of $('characters').querySelectorAll('input')) { const value = Number(input.value); input.disabled = members.some((p) => !p.me && p.character === value) || !canPlay(prefs.progress, value); if (mine && !fresh) input.checked = value === mine.character; }
     for (const input of $('tiers').querySelectorAll('input')) { const value = Number(input.value); input.disabled = guesting() || value > prefs.unlocked; if (guesting()) input.checked = value === tier; }
-    for (const [name, chosen] of [['level', level], ['mode', mode], ['sky', sky]]) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = guesting() || (name === 'level' && !levelOpen(prefs.records, value)); if (guesting()) input.checked = value === chosen; }
-    $('tiers-box').hidden = $('weather-box').hidden = mode !== 0; $('levels-box').hidden = mode === DAILY; skyNote(guesting() ? sky : prefs.sky);
+    for (const [name, chosen] of [['level', level], ['mode', mode], ['rule', rule], ['sky', sky]]) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = guesting() || (name === 'level' && !levelOpen(prefs.records, value)); if (guesting()) input.checked = value === chosen; }
+    showBoxes(mode); for (const id of ['route', 'route-today', 'route-random']) $(id).disabled = guesting(); if (guesting() && mode === ENDLESS) $('route').value = routeText(routeOf(level)); skyNote(guesting() ? sky : prefs.sky);
     setText($('team-note'), t('Web.PartyTeam', members.length, Math.max(0, team - members.length)));
   } else {
     for (const input of $('characters').querySelectorAll('input')) { input.disabled = !canPlay(prefs.progress, Number(input.value)); input.checked = Number(input.value) === prefs.character; }
     for (const input of $('tiers').querySelectorAll('input')) { input.disabled = Number(input.value) > prefs.unlocked; input.checked = Number(input.value) === prefs.tier; }
-    for (const name of ['level', 'mode', 'sky']) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = name === 'level' && !levelOpen(prefs.records, value); input.checked = value === prefs[name]; }
-    $('tiers-box').hidden = $('weather-box').hidden = prefs.mode !== 0; $('levels-box').hidden = prefs.mode === DAILY; skyNote(prefs.sky);
+    for (const id of ['route', 'route-today', 'route-random']) $(id).disabled = false; $('route').value = routeText(routeNow());
+    for (const name of ['level', 'mode', 'rule', 'sky']) for (const input of $('menu').querySelectorAll(`input[name=${name}]`)) { const value = Number(input.value); input.disabled = name === 'level' && !levelOpen(prefs.records, value); input.checked = value === prefs[name]; }
+    showBoxes(prefs.mode); skyNote(prefs.sky);
     setText($('team-note'), t('Web.TeamNote', prefs.team - 1));
   }
   $('host-open').disabled = partyStatus !== 'ready';
@@ -724,14 +774,15 @@ function frame(stamp) {
   const began = performance.now(), real = (stamp - last) / 1000; last = stamp;
   const still = guesting() ? false : hosting() ? $('results').open : paused || $('results').open, dt = still ? 0 : clamp(real, 0, 0.1), now = stamp / 1000;
   if (party) { for (const event of party.tick(clamp(real, 0, 0.5))) onParty(event); refreshParty(); }
-  readPad(clamp(real, 0, 0.1)); tendTrip();
+  readPad(clamp(real, 0, 0.1)); tendTrip(); const hold = holding(); if (hold) view.world.work(20);
   if (!document.hidden) { view.graphics.pace(real * 1000); watch(real * 1000, now); }
   if (resizeAt && now > resizeAt) { resizeAt = 0; view.graphics.resize(); showSizes(); wake(); }
   if (dt > 0) {
     spare += dt;
+    if (hold) spare = 0;
     while (spare >= STEP) { if (stage === 'match') sendInput(); spare -= STEP; core.step(); }
   }
-  S = core.view(spare, dt); if (racing() && S[K.Phase] !== Phase.Finished) recorder?.add(S);
+  S = core.view(spare, dt); tendLegs(); if (racing() && S[K.Phase] !== Phase.Finished) recorder?.add(S);
   if (S[K.Integrity] < lastIntegrity - 0.4) shake = Math.min(1, shake + (lastIntegrity - S[K.Integrity]) * 0.12); lastIntegrity = S[K.Integrity];
   for (const cue of core.takeCues()) { onCue(cue); party?.cue(cue); }
   for (const cue of heardCues.splice(0)) onCue(cue);
@@ -748,7 +799,7 @@ function frame(stamp) {
   sound.ambient({ wind: Math.min(1, 0.25 + 0.3 * cloud + (S[K.Event] === Event.Gust && S[K.Started] ? 0.35 : 0.5 * gale)), rain, river: shape.find('Tide') ? 0.22 : riverSpan ? 1 - clamp(Math.max(riverSpan[0] - S[K.Pos], S[K.Pos] - riverSpan[1]) / 25, 0, 1) : 0, birds: 1 - cloud, music: prefs.music, tension }); sound.update(view.camera, direction);
   creak -= dt;
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
-  if (live) { updateHud(now); placeTags(); }
+  if (live) { updateHud(now); placeTags(); drawVeil(now); }
   view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.waving); view.studio.work();
   if (draw) { setMood(real); kit.follow(); view.graphics.render(now); }
   if (finishAt && core.clock > finishAt) {

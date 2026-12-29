@@ -4,8 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OBJ=out/web-obj; DIST=out/web
-mkdir -p "$OBJ/inc/gnu" "$DIST/js"; rm -f "$OBJ"/*.o # sisa berkas yang sudah berganti nama jangan ikut ditautkan
+mkdir -p "$OBJ/inc/gnu" "$OBJ/inc/bits" "$DIST/js"; rm -f "$OBJ"/*.o # sisa berkas yang sudah berganti nama jangan ikut ditautkan
 : > "$OBJ/inc/gnu/stubs-32.h" # glibc 64-bit tidak menyertakan berkas ini; wasm32 hanya butuh keberadaannya
+# Pengganti header utas: modulnya berjalan di satu utas, dan pthread.h untuk x86 tidak bisa dibaca sebagai wasm32.
+printf '#pragma once\n#undef _GLIBCXX_HAS_GTHREADS\n#include <bits/gthr-single.h>\n' > "$OBJ/inc/bits/gthr.h"
 GCC=$(ls -d /usr/include/c++/* | sort -V | tail -1); V=$(basename "$GCC")
 FLAGS=(--target=wasm32 -std=c++20 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -fvisibility=hidden -mbulk-memory -msign-ext -mnontrapping-fptoint -nostdlibinc
   -isystem "$OBJ/inc" -isystem "$GCC" -isystem "/usr/include/x86_64-linux-gnu/c++/$V" -isystem /usr/include/x86_64-linux-gnu -isystem /usr/include -ISource/PRSimCore/Public)

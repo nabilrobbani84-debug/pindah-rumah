@@ -1,13 +1,14 @@
 // Pilihan dan rekor yang disimpan di peramban. Isinya bisa berasal dari versi lama atau rusak, jadi setiap nilai diperiksa.
-import { Levels, Modes, Weathers, CHARACTERS, WearKinds, WEAR_PER_KIND, progress } from './core.js';
+import { Levels, Modes, RACE, Rules, ROUTES, Weathers, CHARACTERS, WearKinds, WEAR_PER_KIND, progress } from './core.js';
 import { recommend, readGraphics } from './quality.js';
 
-const NUMBERS = { volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, CHARACTERS - 1, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true], level: [0, Levels.length - 1, true], mode: [0, Modes.length - 1, true], sky: [-1, Weathers.length - 1, true] };
+const NUMBERS = { volume: [0, 1], music: [0, 1], look: [0.3, 2.5], hud: [0.85, 1.4], character: [0, CHARACTERS - 1, true], team: [4, 8, true], tier: [1, 3, true], unlocked: [1, 3, true], level: [0, Levels.length - 1, true], mode: [0, Modes.length - 1, true], rule: [1, Rules.length - 1, true], route: [-1, ROUTES - 1, true], sky: [-1, Weathers.length - 1, true] };
 const SWITCHES = ['shake', 'follow', 'flash', 'colorSafe', 'captions', 'tutorial', 'stats'];
 export const HOURS = ['auto', 'day', 'dusk', 'night'];
 const within = (v, low, high) => Number.isFinite(v) && v >= low && v <= high;
 
-export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', gfx: recommend(coarse ? 'weak' : 'strong'), hour: 'auto', stats: false, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, flash: !calm, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, level: 0, mode: 0, sky: -1, records: {}, progress: {}, wear: WearKinds.map(() => 0) });
+// sky -1: cuaca berganti sendiri. route -1: jalur Tanpa Akhir hari ini.
+export const defaults = ({ coarse = false, calm = false } = {}) => ({ lang: 'id', gfx: recommend(coarse ? 'weak' : 'strong'), hour: 'auto', stats: false, volume: 0.8, music: 0.5, look: 1, hud: 1, shake: !calm, follow: true, flash: !calm, colorSafe: false, captions: false, tutorial: true, role: 'carrier', character: 0, name: '', team: 5, tier: 1, unlocked: 1, level: 0, mode: 0, rule: 1, route: -1, sky: -1, records: {}, progress: {}, wear: WearKinds.map(() => 0) });
 // Nomor hari kalender menurut jam perangkat. Semua orang yang melihat tanggal yang sama mendapat tantangan yang sama.
 export const today = (now = new Date()) => Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
 
@@ -51,7 +52,7 @@ export function readPrefs(saved, base, day = today()) {
 // Catat hasil satu perjalanan. Mengembalikan rekor sebelumnya dan apakah hasil ini memecahkannya.
 export function keepRecord(records, { level, mode, tier, team, score }) {
   const mine = (records[Levels[level]] ??= emptyRecord());
-  if (mode === 1) {
+  if (mode === RACE) {
     const before = mine.race, fresh = score.race.total > 0 && (!before || score.race.total < before);
     if (fresh) { mine.race = score.race.total; mine.raceTeam = team; }
     return { before, fresh };

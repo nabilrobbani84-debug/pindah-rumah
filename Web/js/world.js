@@ -142,12 +142,13 @@ export function buildWorld(scene, renderer, textures, materials, baker, behind, 
       if (level === shownLevel) return false;
       api.prepare(level); while (!draft.made) { draft.hurry = true; advance(Infinity); }
       const { land: next, hills } = draft.made; draft = null;
-      land?.dispose(); land = next; shownLevel = level; scene.add(land.root); land.setDensity(density); land.soil.setRich(rich); mountains.use(hills); sky.pick(hour, level); api.reset();
+      land?.dispose(); land = next; shownLevel = level; scene.add(land.root); land.setDensity(density); land.soil.setRich(rich); mountains.use(hills); sky.pick(hour, core.look(level)); api.reset();
       return true;
     },
     // Mulai menyiapkan daratan level lain di latar; work(ms) mengerjakannya paling lama ms milidetik, dipanggil sekali per frame.
     prepare(level) { if (level === shownLevel || draft?.level === level) return; drop(); draft = { level, made: null, hurry: false, progress: 0 }; draft.steps = raise(draft); },
     work(ms) { if (draft && !draft.made) advance(performance.now() + ms); },
+    get place() { return shownLevel; },
     ready: (level) => level === shownLevel || (draft?.level === level && !!draft.made),
     get progress() { return draft ? draft.progress : 1; }, get preparing() { return !!draft && !draft.made; }, get pending() { return !!draft; },
     onAnimalCall: () => {},
@@ -169,7 +170,7 @@ export function buildWorld(scene, renderer, textures, materials, baker, behind, 
       lamps.forEach((lamp, i) => { lamp.visible = i < [1, 3, 3][fine]; });
     },
     // Jam yang dipilih pemain: auto (khas tiap level), day, dusk, atau night. Hanya mengubah gambar.
-    setHour(choice) { if (choice === hour) return; hour = choice; if (shownLevel >= 0) sky.pick(hour, shownLevel); fresh = true; ambience.reset(); },
+    setHour(choice) { if (choice === hour) return; hour = choice; if (shownLevel >= 0) sky.pick(hour, core.look(shownLevel)); fresh = true; ambience.reset(); },
     // Setelah kartu grafis mengosongkan memorinya, semua hasil bakaran dibuat ulang.
     restore() { baker.rebake(); sky.restore(); ambience.restore(); farDue = true; },
     grade(mood) {

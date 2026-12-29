@@ -215,6 +215,6 @@ LevelDef MakeLeg(int Route, int Leg)
 std::shared_ptr<const LevelDef> FindDef(LevelId Id, int Route, int Leg)
 {
     if (Route < 0) { return {std::shared_ptr<const LevelDef>(), &GetLevelDef(Id)}; } // data tetap hidup selama program berjalan
-    return std::make_shared<const LevelDef>(MakeLeg(Route, Leg));
+    return std::shared_ptr<const LevelDef>(new LevelDef(MakeLeg(Route, Leg))); // make_shared butuh bagian libstdc++ yang tidak ada di wasm
 }
 } // namespace PRSim

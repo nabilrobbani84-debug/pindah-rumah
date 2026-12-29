@@ -63,6 +63,7 @@ int memcmp(const void* A, const void* B, std::size_t Size)
     for (std::size_t I = 0; I < Size; ++I) { if (L[I] != R[I]) { return L[I] - R[I]; } }
     return 0;
 }
+int strcmp(const char* A, const char* B) { while (*A && *A == *B) { ++A; ++B; } return static_cast<unsigned char>(*A) - static_cast<unsigned char>(*B); }
 std::size_t strlen(const char* Text) { std::size_t N = 0; while (Text[N]) { ++N; } return N; }
 [[noreturn]] void abort() { __builtin_trap(); }
 double round(double X) { return X < 0.0 ? __builtin_ceil(X - 0.5) : __builtin_floor(X + 0.5); }

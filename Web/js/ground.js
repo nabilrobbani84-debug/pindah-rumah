@@ -11,7 +11,7 @@ export const DROPS = `
   vec2 dropRings(vec2 p, float time){ vec2 s = vec2(0.); for (int i = 0; i < 2; i++) { vec2 q = p * (2.4 + 1.7 * float(i)) + 7. * float(i), c = floor(q); float t = time * 1.5 + dropHash(c) * 9., n = floor(t); t -= n; vec2 d = fract(q) - .5 - (vec2(dropHash(c + n), dropHash(c - n)) - .5) * .5; float l = length(d); s += d / max(l, .02) * sin((l - t * .42) * 70.) * smoothstep(.09, 0., abs(l - t * .42)) * (1. - t); } return s; }`;
 
 export function groundHeight(theme, shape, x, y) {
-  const far = Math.abs(y), dry = 1 - theme.wet(x, y), ends = smooth(-22, -70, x) + smooth(shape.goal + 30, shape.goal + 79, x);
+  const far = Math.abs(y - (theme.center?.(x) ?? 0)), dry = 1 - theme.wet(x, y), ends = smooth(-22, -70, x) + smooth(shape.goal + 30, shape.goal + 79, x);
   const rim = smooth(20, 33, far) * (2.2 + 1.2 * Math.sin(x * 0.07) + 0.6 * Math.sin(x * 0.19 + y));
   const hills = smooth(30, 105, far) * (11 + 6 * Math.sin(x * 0.045 + y * 0.02) + 3 * Math.sin(x * 0.11 - y * 0.05));
   let extra = (rim + hills) * dry;
@@ -26,7 +26,7 @@ const GRASS = linear(0.12, 0.2, 0.04), GRASS_DRY = linear(0.25, 0.25, 0.07), FOR
 function soilAt(theme, x, y, out, weights) {
   const s = core.base(x, y), off = Math.abs(y - core.path(x)), wobble = 0.5 * Math.sin(x * 0.8) + 0.35 * Math.sin(x * 2.3 + y);
   out.copy(theme.soil[s.type]);
-  const open = theme.grassy(s.type, x, y, off + wobble), forest = smooth(30, 60, Math.abs(y)) * (1 - theme.wet(x, y) * (theme.lift ? 1 : 0.6));
+  const open = theme.grassy(s.type, x, y, off + wobble), forest = smooth(30, 60, Math.abs(y - (theme.center?.(x) ?? 0))) * (1 - theme.wet(x, y) * (theme.lift ? 1 : 0.6));
   if (open > 0) out.lerp(tone.copy(GRASS).lerp(GRASS_DRY, 0.5 + 0.5 * Math.sin(x * 0.21 + Math.sin(y * 0.17) * 2)), open);
   const green = Math.min(1, Math.max(open, 0) + (1 - open) * forest); const w = MIX[s.type]; weights[0] += green; for (let i = 1; i < 4; i++) weights[i] += w[i] * (1 - green);
   return out.lerp(FOREST, forest);
@@ -43,13 +43,13 @@ export function* buildGround(material, theme, shape, features) {
   for (let y = 15.1; y <= 36; y += 1.1) ys.push(y);
   for (let y = 42; y <= 150; y += 6) ys.push(y);
   const group = new T.Group(), spots = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]], middle = [spots[0]], one = new T.Color(), sum = new T.Color(), weights = [0, 0, 0, 0];
-  const rows = ys.length, CHUNK = 72, height = (x, y) => groundHeight(theme, shape, x, y);
+  const rows = ys.length, CHUNK = 72, height = (x, y) => groundHeight(theme, shape, x, y), middleOf = theme.center ?? (() => 0); // di etape, petak halusnya mengikuti jalan
   for (let start = 0; start < xs.length - 1; start += CHUNK) {
     const columns = Math.min(CHUNK, xs.length - 1 - start) + 1;
     const position = new Float32Array(columns * rows * 3), color = new Float32Array(columns * rows * 3), layers = new Uint8Array(columns * rows * 4), normal = new Float32Array(columns * rows * 3), index = [];
     for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
       if (j === 0) yield;
-      const x = xs[start + i], y = ys[j], v = i * rows + j, near = Math.abs(y) < 24;
+      const x = xs[start + i], y = ys[j] + middleOf(x), v = i * rows + j, near = Math.abs(ys[j]) < 24;
       position.set([x, height(x, y), y], v * 3);
       const e = 0.25, dx = (height(x + e, y) - height(x - e, y)) / (2 * e), dy = (height(x, y + e) - height(x, y - e)) / (2 * e), length = Math.hypot(dx, dy, 1);
       normal.set([-dx / length, 1 / length, -dy / length], v * 3);

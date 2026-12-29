@@ -1,7 +1,7 @@
 // Uji versi web tanpa browser: jalankan setelah Web/build.sh dengan `node Web/test.mjs`.
 // Bot memegang slot manusia, jadi seluruh jalur jembatan (input, pegang, jalan bebas, keadaan) ikut teruji.
 import assert from 'node:assert/strict';
-import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, Medals, Badges, Goals, Weathers, Struck, Cue, WearNames, WearKinds, WEAR_PER_KIND, CHARACTERS, progress } from '../out/web/js/core.js';
+import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, RACE, DAILY, CHALLENGE, ENDLESS, Rules, ROUTES, legCode, legOf, routeOf, coreMode, Medals, Badges, Goals, Weathers, Struck, Cue, WearNames, WearKinds, WEAR_PER_KIND, CHARACTERS, progress } from '../out/web/js/core.js';
 import texts from '../out/web/js/strings.js';
 import { CHOICES, PRESETS, preset, named, lightest, recommend, gpuClass, outputSize, sceneSize, fourK, makeGovernor, lighter, risk, native4K } from '../out/web/js/quality.js';
 import { makeMonitor } from '../out/web/js/monitor.js';
@@ -50,7 +50,7 @@ for (const team of [4, 5, 8]) {
 }
 
 // Simpanan peramban dari versi lama atau yang rusak tidak boleh mematikan permainan.
-const base = defaults(), none = Object.fromEntries(Levels.map((name) => [name, emptyRecord()])), fresh = { xp: 0, coins: 0, trips: 0, badges: 0, owned: 0, levels: 0, dailies: 0, lastDaily: 0, lastGoal: 0, dailyBest: 0 }, clean = { ...base, records: none, progress: fresh };
+const base = defaults(), none = Object.fromEntries(Levels.map((name) => [name, emptyRecord()])), fresh = { xp: 0, coins: 0, trips: 0, badges: 0, owned: 0, levels: 0, dailies: 0, lastDaily: 0, lastGoal: 0, dailyBest: 0, passed0: 0, passed1: 0, passed2: 0, passed3: 0, passed4: 0, lastRule: 0, bestMeters: 0, bestLegs: 0 }, clean = { ...base, records: none, progress: fresh };
 for (const saved of [null, 3, 'x', [], {}, { tier: 9, team: 99, character: 42, unlocked: 7, quality: 5, best: null }, { team: 'x', tier: null, volume: 'keras', look: NaN, lang: 'xx', best: [], records: 4 }, { records: { Kampung: { story: 'x', stars: 9, race: -4, raceTeam: 99 }, Lumpur: [], Asing: {} }, level: 1, mode: 7, sky: 8, flash: 'x' }, { progress: 'x', wear: 4 }, { progress: { xp: -5, coins: 'banyak', badges: null, owned: NaN, lastDaily: -9 }, wear: [9, -1, 'x'] }, { progress: [], wear: [1, 1, 1], character: 9 }]) assert.deepEqual(readPrefs(saved, base), clean);
 assert.deepEqual(readPrefs({ lang: 'en', team: 7, tier: 3, unlocked: 2, best: { 1: 9100.4, 2: 1e9, 9: 5 }, name: 'x'.repeat(50), asing: 1 }, base), { ...clean, lang: 'en', team: 7, tier: 2, unlocked: 2, records: { ...none, Kampung: { story: { 1: 9100, 2: 10000 }, stars: 2, race: 0, raceTeam: 0 } }, name: 'x'.repeat(16) }, 'rekor versi lama pindah ke Kampung Halaman');
 
@@ -116,7 +116,7 @@ assert.equal(readPrefs({ level: 1 }, base).level, 0); assert.equal(readPrefs({ l
   assert.deepEqual(readPrefs(JSON.parse(JSON.stringify({ records })), base).records, records, 'rekor utuh setelah disimpan dan dibaca');
 }
 assert.equal(readPrefs({ sky: 4 }, base).sky, 4); assert.equal(readPrefs({ sky: 2.5 }, base).sky, -1);
-for (const key of [...Modes.flat(), ...Weathers.flat(), ...Struck, ...Medals.slice(1), ...Badges.flat(), ...Goals, ...WearNames.flat(), ...Array.from({ length: CHARACTERS }, (_, i) => `Character.${i}`), ...Levels.map((name) => `Level.${name}`)]) assert(texts.id[key] && texts.en[key], key);
+for (const key of [...Modes.flat(), ...Rules.slice(1).flat(), ...Weathers.flat(), ...Struck, ...Medals.slice(1), ...Badges.flat(), ...Goals, ...WearNames.flat(), ...Array.from({ length: CHARACTERS }, (_, i) => `Character.${i}`), ...Levels.map((name) => `Level.${name}`)]) assert(texts.id[key] && texts.en[key], key);
 
 // Kemajuan: hadiah dari pertandingan sungguhan, belanja, tokoh terkunci, dan simpanan yang selamat setelah dibaca ulang.
 {
@@ -153,6 +153,41 @@ for (let sky = -1; sky < Weathers.length; sky++) {
   assert(fell && warned && fell - warned > 45, `peringatan ${fell - warned} langkah sebelum roboh`); assert(heard.has(Cue.HouseCollapsed)); core.autopilot(true);
   for (let i = 0; i < 60 * 40 && S[K.Phase] === Phase.Broken; i++) { core.step(); S = core.view(0, STEP); ruin = Math.max(ruin, S[K.Ruin]); } assert.equal(S[K.Phase], Phase.Carrying); assert(ruin > 0.99 && S[K.Ruin] === 0); const at = S[K.Pos];
   for (let i = 0; i < 60 * 30; i++) core.step(); assert(core.view(0, STEP)[K.Pos] > at + 5, 'perjalanan berlanjut setelah dibangun');
+}
+
+// Mode Tantangan: satu aturan per perjalanan, lulus dengan dua bintang, dan aturan hari ini berhadiah sekali.
+{
+  const day = 20815, today_ = progress.ruleOf(day), known = new Set(); for (let d = day; d < day + Rules.length - 1; d++) { const rule = progress.ruleOf(d); assert(rule >= 1 && rule < Rules.length); known.add(rule); }
+  assert.equal(coreMode(CHALLENGE), 2); assert.equal(coreMode(ENDLESS), 3); assert.equal(coreMode(DAILY), 0); assert.equal(coreMode(RACE), 1); assert(known.size > 4, 'aturan harian berganti');
+  const go = (rule, level) => { core.start({ seed: 5, level, mode: CHALLENGE, rule, team: 5, human: true, guard: false, difficulty: 0.6 }); core.autopilot(true); let S, wet = 0, n = 0; do { core.step(); if (++n % 6 === 0) core.takeCues(); S = core.view(0, STEP); if (S[K.Sky] === 3) wet++; const key = n % 30 ? null : core.tutorial(); if (key) assert(texts.id[key] && texts.en[key], key); } while (S[K.Phase] !== Phase.Finished && n < 60 * 500); assert.equal(S[K.Phase], Phase.Finished, `aturan ${rule}`); return { S, n, wet, trip: core.trip(S[K.Human], { tier: 2, people: 1, day }) }; };
+  let saved = {};
+  for (let rule = 1; rule < Rules.length; rule++) {
+    const level = rule % Levels.length, { S, n, wet, trip } = go(rule, level); assert.equal(trip.mode, 2); assert.equal(trip.rule, rule); assert.equal(trip.level, level); assert.equal(S[K.Failed], 0); if (rule === 1) assert.equal(wet, n, 'hujan deras sepanjang jalan');
+    const { after, gain } = progress.collect(saved, trip, day); assert.equal(gain.rulePassed, trip.stars >= 2 ? 1 : 0); assert.equal(gain.ruleFirst, gain.rulePassed); assert.equal(gain.ruleToday, rule === today_ ? gain.rulePassed : 0); assert.equal(progress.passed(after, level, rule), !!gain.rulePassed); assert.equal(progress.passed(after, (level + 1) % 5, rule), false); saved = after;
+    const again = progress.collect(after, trip, day); assert.equal(again.gain.ruleFirst + again.gain.ruleToday, 0, 'hadiah aturan sekali saja');
+  }
+  assert.equal(readPrefs({ rule: 0 }, base).rule, 1); assert.equal(readPrefs({ rule: 99 }, base).rule, 1); assert.equal(readPrefs({ rule: 8 }, base).rule, 8);
+}
+
+// Mode Tanpa Akhir: kode yang sama memberi jalan yang sama, etape berganti tanpa mengubah kode, dan kegagalan tercatat jaraknya.
+{
+  assert.equal(legOf(legCode(137, 4)), 4); assert.equal(routeOf(legCode(137, 4)), 137); assert.equal(legOf(3), -1); assert.equal(routeOf(3), -1); assert.equal(legOf(legCode(ROUTES - 1, 500)), 127); assert.equal(routeOf(legCode(ROUTES - 1, 500)), ROUTES - 1);
+  const route = progress.routeOf(20815); assert(route >= 0 && route < ROUTES); assert.notEqual(route, progress.routeOf(20816)); for (const [saved, right] of [[-1, -1], [9999, 9999], [10000, -1], ['x', -1], [2.5, -1]]) assert.equal(readPrefs({ route: saved }, base).route, right);
+  const seenLooks = new Set(), map = (place) => { core.draft(place); const text = JSON.stringify([core.look(place), core.shape(), core.obstacles(), core.features()]); return text; };
+  for (let leg = 0; leg < 5; leg++) { const one = map(legCode(42, leg)), other = map(legCode(43, leg)); assert.equal(map(legCode(42, leg)), one, 'jalan yang sama'); assert.notEqual(one, other); seenLooks.add(core.look(legCode(42, leg))); } assert.equal(seenLooks.size, 5, 'lima etape pertama memakai lima alam');
+  const travel = (seed) => {
+    core.start({ seed, level: legCode(42, 0), mode: ENDLESS, team: 6, human: true, guard: false, difficulty: 0.3 }); core.autopilot(true); let S = core.view(0, STEP), far = 0, began = 0, shown = S[K.Place]; const legs = [];
+    assert.equal(S[K.Place], legCode(42, 0)); let failed = 0, rests = 0;
+    for (let i = 0; i < 60 * 1800 && S[K.Phase] !== Phase.Finished; i++) {
+      core.step(); S = core.view(0, STEP); assert(S[K.Meters] >= far - 1e-9, 'jarak tidak pernah berkurang'); far = S[K.Meters]; if (S[K.Phase] === Phase.Rest) { rests++; assert(S[K.Rest] >= 0 && S[K.Rest] <= 5); }
+      if (S[K.Place] !== shown) { shown = S[K.Place]; core.showLevel(shown); assert.equal(legOf(shown), began, 'etape diumumkan lebih dulu'); assert(Math.abs(S[K.Pos] - 6) < 1, 'rumah mulai di awal etape'); legs.push(JSON.stringify([core.look(shown), core.shape()])); }
+      for (const cue of core.takeCues()) { if (cue.type === Cue.LegBegan) began = cue.a; if (cue.type === Cue.PhaseChanged && cue.a === Phase.Finished) failed = cue.b; }
+      if (legs.length === 3) { const x = S[K.Pos], dy = core.path(x + 4) - S[K.Pos + 1], l = Math.hypot(4, dy); core.autopilot(S[K.MyMode] !== Mode.Carrying); core.input(4 / l, dy / l, 0); } // lalu tergesa sampai habis
+    }
+    assert.equal(S[K.Phase], Phase.Finished, 'perjalanan berakhir'); assert.equal(S[K.Failed], 1); assert.equal(failed, 1); assert(rests > 60); const trip = core.trip(S[K.Human], { tier: 1, people: 1, day: 0 }); assert.equal(trip.mode, 3); assert.equal(trip.legs, legOf(S[K.Place])); assert.equal(trip.meters, Math.floor(far)); assert.equal(core.score().stars, 0); return { legs, trip };
+  };
+  const one = travel(1), two = travel(2), same = Math.min(one.legs.length, two.legs.length); assert(same >= 3); assert.deepEqual(one.legs.slice(0, same), two.legs.slice(0, same), 'kode yang sama, jalan yang sama');
+  const first = progress.collect({}, one.trip, 20815); assert.equal(first.gain.newBest, 1); assert.equal(first.after.bestMeters, one.trip.meters); assert.equal(first.after.bestLegs, one.trip.legs); assert.equal(progress.collect(first.after, one.trip, 20815).gain.newBest, 0);
 }
 
 // Balap Waktu: hasil dan jejak rumahnya sama setiap kali diulang, dan bayangan mengikuti jejak itu.

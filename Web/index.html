@@ -79,6 +79,9 @@ legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font
 #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } #tags div { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 7px; background: rgba(11,32,27,.78); border-bottom: 3px solid; font-weight: 700; font-size: calc(13px * var(--hud)); white-space: nowrap; }
 
 /* Memuat dan galat */
+#veil { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center; padding: 24px; background: var(--panel); z-index: 3; pointer-events: none; } #veil h2 { font-size: clamp(38px, 8vw, 60px); color: var(--gold); } #veil p { font-size: 19px; } #veil[hidden] { display: none; }
+.route { display: grid; grid-template-columns: 5.2em 1fr 1fr; gap: 7px; } .route input { font-size: 21px; font-weight: 700; text-align: center; letter-spacing: .06em; font-variant-numeric: tabular-nums; padding: 8px 4px; }
+.option .mark { color: var(--good); } .option input:checked + .face .mark { color: inherit; }
 #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px; background: var(--panel); z-index: 9; }
 #loading h1 { font-size: clamp(42px, 11vw, 72px); }
 #bar { width: min(280px, 70vw); height: 14px; border-radius: 4px; background: var(--raised); overflow: hidden; } #bar i { display: block; height: 100%; width: 8%; background: var(--plaid); transition: width .3s; }
@@ -87,7 +90,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font
 #hud { position: fixed; inset: 0; pointer-events: none; font-size: calc(15px * var(--hud)); }
 .chip { background: rgba(11,32,27,.8); border-radius: 10px; }
 #journey { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 150px)); padding: 10px 16px 9px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; } #objective { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-#pace, #sky { font-size: .87em; color: var(--soft); } #sky { display: flex; justify-content: center; align-items: center; gap: 5px; white-space: nowrap; border-radius: 6px; } #sky .sky-icon:nth-of-type(2) { margin-left: 9px; }
+#pace, #sky { font-size: .87em; color: var(--soft); } #pace { white-space: pre-wrap; } #sky { display: flex; justify-content: center; align-items: center; gap: 5px; white-space: nowrap; border-radius: 6px; } #sky .sky-icon:nth-of-type(2) { margin-left: 9px; }
 #sky.coming { animation: coming 1.6s ease-out 2; } @keyframes coming { 0%, 60% { color: var(--gold); } }
 .sky-icon { display: inline-grid; width: 1.35em; height: 1.35em; flex: none; } .sky-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 #topple { fill: none; stroke: var(--bad); stroke-width: 8; }
@@ -137,7 +140,7 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 @media (max-width: 760px) {
   .side { inset: auto 0 0 0; width: auto; min-width: 0; height: min(74%, 640px); } #wardrobe { height: min(56%, 520px); } .side::after { inset: -12px 0 auto 0; width: auto; height: 12px; }
   .scroll { padding: 18px 18px 14px; gap: 15px; } .actions { padding: 11px 18px max(12px, env(safe-area-inset-bottom)); } h1 { font-size: 32px; } h1 br { display: none; } .tagline { max-width: none; margin-top: 8px; }
-  #team { display: none; } #journey { width: auto; left: max(10px, env(safe-area-inset-left)); right: 66px; transform: none; padding: 8px 12px 7px; font-size: calc(13px * var(--hud)); } #center.top { top: calc(max(12px, env(safe-area-inset-top)) + 99px); }
+  #team, #pace span { display: none; } #journey { width: auto; left: max(10px, env(safe-area-inset-left)); right: 66px; transform: none; padding: 8px 12px 7px; font-size: calc(13px * var(--hud)); } #center.top { top: calc(max(12px, env(safe-area-inset-top)) + 99px); }
   #meters { padding: 8px 10px; width: 150px; gap: 5px; font-size: 13px; top: calc(max(12px, env(safe-area-inset-top)) + 91px); bottom: auto; left: max(10px, env(safe-area-inset-left)); } .meter { grid-template-columns: 3.6em 1fr; gap: 7px; } .meter div { height: 7px; }
   .touch #center.top { top: calc(max(12px, env(safe-area-inset-top)) + 177px); }
   :root:has(#hud:not([hidden])) #stats { top: 42%; bottom: auto; font-size: 10px; padding: 5px 8px; }
@@ -163,6 +166,8 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
     <section id="party" hidden aria-live="polite"><h2 id="party-title"></h2><ul id="members"></ul><p class="note" id="party-note"></p></section>
     <fieldset><legend data-t="Web.Mode"></legend><div class="options two" id="modes"></div></fieldset>
     <fieldset id="levels-box"><legend data-t="Web.Level"></legend><div class="options two" id="levels"></div></fieldset>
+    <fieldset id="rules-box" hidden><legend data-t="Web.Rule"></legend><div class="options two" id="rules"></div></fieldset>
+    <fieldset id="route-box" hidden><legend data-t="Web.Route"></legend><div class="route"><input type="text" id="route" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" data-label="Web.Route"><button class="button" type="button" id="route-today" data-t="Web.RouteToday"></button><button class="button" type="button" id="route-random" data-t="Web.RouteRandom"></button></div><p class="note" id="route-note"></p></fieldset>
     <fieldset id="weather-box"><legend data-t="Web.Weather"></legend><div class="options three" id="weathers"></div><p class="note" id="weather-note"></p></fieldset>
     <fieldset><legend data-t="Web.Role"></legend><div class="options two">
       <label class="option"><input type="radio" name="role" value="carrier"><span class="face"><span data-t="Role.Carrier"></span><small data-t="Web.CarrierNote"></small></span></label>
@@ -199,6 +204,7 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
   <div id="touch" hidden></div>
 </div>
 <div id="stick" hidden><i></i></div>
+<div id="veil" aria-hidden="true" hidden><h2 id="veil-title"></h2><p id="veil-note"></p></div>
 
 <dialog id="pause"><div class="inner"><h2 data-t="Menu.Pause"></h2><p id="pause-note" data-t="Web.Paused"></p><div class="advice box stack" hidden></div><div class="stack"><button class="button main" type="button" id="resume" data-t="Menu.Resume"></button><button class="button" type="button" id="restart" data-t="Web.Restart"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button><button class="button" type="button" id="leave" data-t="Web.ToMenu"></button></div></div></dialog>
 <dialog id="friends"><div class="inner"><h2 data-t="Menu.Multiplayer"></h2><p id="friends-note"></p><label class="stack"><b data-t="Menu.PlayerName"></b><input type="text" id="nickname" maxlength="16" autocomplete="off" spellcheck="false"></label><p id="friends-status" role="status"></p><ul id="sessions"></ul><div class="stack"><button class="button main" type="button" id="host-open" data-t="Menu.Host"></button><button class="button" type="button" data-close data-t="Web.Close"></button></div><div class="viewer"><claude-share></claude-share></div></div></dialog>

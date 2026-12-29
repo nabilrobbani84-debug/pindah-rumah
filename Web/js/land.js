@@ -8,6 +8,7 @@ import { at, setTurn, yawTurn, smooth, mix, clamp, linear, assetInstances, insta
 import { share } from './air.js';
 import { grassTuft } from './plants.js';
 import { groundHeight, buildGround, groundMaterial } from './ground.js';
+import { legTheme } from './legs.js';
 
 const PLANK = 0.36;
 const nowhere = () => 0, inside = (x, from, to, edge = 6) => smooth(from, from + edge, x) * (1 - smooth(to - edge, to, x));
@@ -60,7 +61,7 @@ const THEMES = [
     grassy: (type, x, y, off) => (type === 4 || (type === 2 && x < 100) ? 0 : x > 86 && x < 116 ? 0.75 * smooth(3, 4.4, off) : smooth(3.7, 5.4, off)),
     tufts: (type, x, off) => (type === 0 || type === 7 || (type === 2 && x > 144)) && off > 4.6 && !(x > 87 && x < 145),
     lift: (x, y) => (inside(x, 113, 145) * 13 * smooth(-29, -37, y)), terraced: 1.35,
-    palms: 0, noPalm: () => false, pines: 78, yard: 185,
+    palms: 0, noPalm: (x, y) => x > 56 && x < 88 && Math.abs(y - core.path(x)) < 20, pines: 78, yard: 185,
     groves: [3, 47, 187],
     trees: [[-9, -11], [14, 13], [190, 13], [205, -12], [212, 8]],
     rocks: [[22, -7.5, 1.3], [33, 8, 1.6], [45, -8, 1.2], [53, 7.5, 1.1], [92, 6, 1.4], [101, -6.5, 1.7], [109, 7, 1.3], [118, 6, 2.2], [126, -8, 2.6], [135, 9, 2.1], [141, -6, 1.8], [158, 8, 1.4], [172, -8.5, 1.5]],
@@ -98,7 +99,8 @@ export function makeStock(textures, materials, plants, baker, water) {
 }
 
 export function* buildLand(level, stock, weather) {
-  const { textures, baker, water, materials, plants, pole, plain, tufts: { rice, tuft, reed } } = stock, theme = THEMES[level], shape = core.shape(), obstacles = core.obstacles(), features = core.features();
+  const { textures, baker, water, materials, plants, pole, plain, tufts: { rice, tuft, reed } } = stock, shape = core.shape(), obstacles = core.obstacles(), features = core.features(), look = core.look(level);
+  const theme = level === look ? THEMES[look] : legTheme(level, look, THEMES[look], { shape, obstacles, features, waters: { STREAM, PADDY, TEA, TORRENT, SEA } }), middle = theme.center ?? (() => 0);
   const root = new T.Group(), random = randomFrom(2024), thinned = [], canopies = [], lampSpots = [], homeSpots = [], updates = [], owned = new Set();
   const own = (material) => { owned.add(material); return material; }, add = (...objects) => root.add(...objects), floor = (x, y) => groundHeight(theme, shape, x, y);
   const soil = own(groundMaterial(baker, weather)); add(yield* buildGround(soil, theme, shape, features)); yield 0.4;
@@ -111,7 +113,7 @@ export function* buildLand(level, stock, weather) {
   // Petak sawah di tiap undakan.
   if (features.steps.length) {
     const edges = [...features.steps.map((s) => s.x), shape.find('Terrace').to];
-    edges.slice(0, -1).forEach((edge, i) => { const x0 = edge + 0.42, x1 = edges[i + 1] - 0.42; addWater(x0, x1, -19.5, 19.5, core.elevation((x0 + x1) / 2) - 0.235, PADDY); });
+    edges.slice(0, -1).forEach((edge, i) => { const x0 = edge + 0.42, x1 = edges[i + 1] - 0.42; addWater(x0, x1, middle((x0 + x1) / 2) - 19.5, middle((x0 + x1) / 2) + 19.5, core.elevation((x0 + x1) / 2) - 0.235, PADDY); });
   }
   if (features.puddles.length) {
     const murk = wet(MURK), disc = new T.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
@@ -125,11 +127,12 @@ export function* buildLand(level, stock, weather) {
   const keep = (mesh) => { mesh.userData.full = mesh.count; thinned.push(mesh); add(mesh); };
   const scatter = (geometry, list) => { if (!list.length) return; const mesh = plants.grove(geometry, plants.blades, shuffled(list), { cast: false, vary: 0.14 }); mesh.userData.full = list.length; thinned.push(mesh); add(mesh); };
   const place = (x, y, low = 0.8, high = 1.2) => { const size = mix(low, high, random()); return matrix(at(x, y, floor(x, y) - 0.015), yawTurn(random() * 6.28), new T.Vector3(mix(0.85, 1.15, random()), size, mix(0.85, 1.15, random()))); };
-  if (shape.find('RiceField')) for (let from = 23; from < 57; from += 8.5) {
+  const field = shape.find('RiceField');
+  if (field) for (let from = field.from + 3; from < field.to - 3; from += 8.5) {
     const list = [];
-    for (let x = from + 0.5; x < Math.min(57, from + 8.1); x += 0.42) for (const side of [-1, 1]) for (let off = 4.6; off < 22; off += 0.4) {
+    for (let x = from + 0.5; x < Math.min(field.to - 3, from + 8.1); x += 0.42) for (const side of [-1, 1]) for (let off = 4.6; off < 22; off += 0.4) {
       const y = core.path(x) + side * off + (random() - 0.5) * 0.14;
-      if (Math.abs(y) < 20.5 && Math.abs(off - 11.6) > 0.35) list.push(place(x, y));
+      if (Math.abs(y - middle(x)) < 20.5 && Math.abs(off - 11.6) > 0.35) list.push(place(x, y));
     }
     scatter(rice, list); yield;
   }
@@ -160,7 +163,7 @@ export function* buildLand(level, stock, weather) {
     addPalm(x, y, 6.5 + random() * 4.5);
   }
   for (const x of theme.groves) { const y = core.path(x) + (x % 2 ? -9 : 9); groves.push(matrix(at(x, y, floor(x, y)), yawTurn(random() * 6), 1)); }
-  for (let i = 0; i < 16; i++) { const x = -20 + random() * (span - 12), y = (24 + random() * 12) * (random() < 0.5 ? -1 : 1); if (theme.wet(x, y) < 0.05 && !theme.pines && !theme.ships) groves.push(matrix(at(x, y, floor(x, y)), yawTurn(random() * 6), 1 + random() * 0.4)); }
+  for (let i = 0; i < 16; i++) { const x = -20 + random() * (span - 12), y = middle(x) + (24 + random() * 12) * (random() < 0.5 ? -1 : 1); if (theme.wet(x, y) < 0.05 && !theme.pines && !theme.ships) groves.push(matrix(at(x, y, floor(x, y)), yawTurn(random() * 6), 1 + random() * 0.4)); }
   for (const o of obstacles) if (o.kind === 7) groves.push(matrix(at(o.x, o.y, o.z - 0.05), yawTurn(random() * 6), 1.05));
   const chunks = (list) => { const out = {}; for (const m of list) (out[Math.floor(m.elements[12] / 45)] ??= []).push(m); return Object.values(out); };
   for (const list of chunks(palms)) { add(plants.palms(list)); yield; }
@@ -420,7 +423,7 @@ export function* buildLand(level, stock, weather) {
   function buildPines() {
     const list = [];
     for (let tries = 0; list.length < theme.pines && tries < 600; tries++) {
-      const x = -24 + random() * span, y = core.path(x) + (10.5 + random() ** 1.3 * 34) * (random() < 0.5 ? -1 : 1); if (theme.wet(x, y) > 0.05 || (x > 56 && x < 88 && Math.abs(y - core.path(x)) < 20)) continue;
+      const x = -24 + random() * span, y = core.path(x) + (10.5 + random() ** 1.3 * 34) * (random() < 0.5 ? -1 : 1); if (theme.wet(x, y) > 0.05 || theme.noPalm(x, y)) continue;
       const size = 0.75 + random() * 0.6; list.push(matrix(at(x, y, floor(x, y) - 0.15), yawTurn(random() * 6), size));
     }
     for (const part of chunks(list)) add(plants.pines(part, stock.bark));
@@ -435,7 +438,7 @@ export function* buildLand(level, stock, weather) {
     };
     const paint = own(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide })), white = new T.Color(1, 1, 1), wood = linear(0.3, 0.18, 0.09), bench = new T.BoxGeometry(0.22, 0.05, 0.86), move = (x, y, z, sx = 1, sy = sx, sz = sx) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion(), new T.Vector3(sx, sy, sz));
     const boat = merged([[hull(4.6, 1.15, 0.62, 0.42), white], [bench, wood, move(-0.8, 0.42, 0)], [bench, wood, move(0.7, 0.42, 0)]]), paints = [[0.05, 0.28, 0.5], [0.62, 0.12, 0.08], [0.72, 0.52, 0.1], [0.06, 0.38, 0.3]];
-    const beached = obstacles.filter((o) => o.kind === 8), afloat = [[30, 19, 0.3], [76, 21, 1.1], [101, 17, -0.4], [134, 23, 0.7]], fleet = new T.InstancedMesh(boat, paint, beached.length + afloat.length), tint = new T.Color(), m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1);
+    const beached = obstacles.filter((o) => o.kind === 8), afloat = theme.afloat ?? [[30, 19, 0.3], [76, 21, 1.1], [101, 17, -0.4], [134, 23, 0.7]], fleet = new T.InstancedMesh(boat, paint, beached.length + afloat.length), tint = new T.Color(), m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1);
     beached.forEach((o, i) => { fleet.setMatrixAt(i, m4.compose(at(o.x, o.y, o.z - 0.04), yawTurn(Math.atan2(core.path(o.x + 1) - core.path(o.x - 1), 2) + 0.06 * (i % 3 - 1)), one)); });
     for (let i = 0; i < fleet.count; i++) fleet.setColorAt(i, tint.setRGB(...paints[i % paints.length], T.LinearSRGBColorSpace));
     fleet.castShadow = fleet.receiveShadow = true; fleet.frustumCulled = false; add(fleet);

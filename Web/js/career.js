@@ -1,6 +1,6 @@
 // Layar kemajuan: tingkat dan koin di menu, lemari, daftar pencapaian, dan hadiah di layar hasil.
 // Aturannya di PRProgress; di sini hanya ditampilkan dan disimpan.
-import { progress, Badges, Goals, Levels, WearKinds, WearNames, WEAR_PER_KIND, CHARACTERS } from './core.js';
+import { progress, DAILY, Rules, Badges, Goals, Levels, WearKinds, WearNames, WEAR_PER_KIND, CHARACTERS } from './core.js';
 import { today } from './prefs.js';
 
 const HAT = 1, ROOF = 2;
@@ -11,6 +11,7 @@ const ICONS = [
   'm12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7Z', 'm8 3 4 6 4-6M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13v4', 'm12 3 8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6ZM9 12l2 2 4-4', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-4 2-6 6-6s6 2 6 6M16 14c4 0 6 2 6 6',
   'M3 5c0 5 3 6 6 6h6c3 0 6-1 6-6M8 11c0 6 1 9 4 9s4-3 4-9M10 17h4', 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-4.5', 'M7 21c0-4 9-5 9-9s-7-3-7-7M6 21h12M9 5V3', 'M8 4 3 8l3 4 2-1v9h8v-9l2 1 3-4-5-4c-1 2-7 2-8 0Z',
   'M7 14a4 4 0 0 1 .4-8A5.2 5.2 0 0 1 17.4 7 3.6 3.6 0 0 1 17 14M13 10l-3 5h4l-3 6', 'M3 8h18v8H3ZM9 8v8M15 8v8M11 12h2',
+  'M6 3h12v18H6ZM9 8l1.5 1.5L13 7M9 13.5l1.5 1.5 2.5-2.5M15 8.5h1M15 14h1', 'M3 20c5 0 3-6 8-6s3-6 8-6M19 3v5h-5M4 6l3-3 3 3M5 6v4h4V6',
 ];
 const icon = (i) => { const box = document.createElement('i'); box.className = 'badge-icon'; box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>`; return box; };
 const make = (tag, text = '', className = '') => { const e = document.createElement(tag); e.textContent = text; if (className) e.className = className; return e; };
@@ -77,7 +78,8 @@ export function makeCareer(ctx) {
     const before = prefs.progress, { after, gain } = progress.collect(before, trip, today()), old = span(before.xp), now = span(after.xp), lines = [];
     prefs.progress = after; ctx.save();
     const line = (text, kind, i = -1) => { const row = make('li', '', kind); if (i >= 0) row.append(icon(i)); row.append(make('span', text)); lines.push(row); };
-    if (match.day) { if (gain.dailyFirst) line(t('Results.DailyDone'), 'good'); line(t(gain.goalMet ? 'Results.GoalMet' : 'Results.GoalMissed', goalText(progress.daily(match.day))), gain.goalMet ? 'good' : ''); }
+    if (match.mode === DAILY) { if (gain.dailyFirst) line(t('Results.DailyDone'), 'good'); line(t(gain.goalMet ? 'Results.GoalMet' : 'Results.GoalMissed', goalText(progress.daily(match.day))), gain.goalMet ? 'good' : ''); }
+    if (gain.ruleToday) line(t('Results.RuleToday'), 'good'); if (gain.ruleFirst) line(t('Results.RuleFirst', t(Rules[match.rule][0])), 'good');
     if (gain.levelAfter > gain.levelBefore) line(t('Results.LevelUp', gain.levelAfter), 'good');
     for (let i = 0; i < CHARACTERS; i++) { const at = progress.unlockLevel(i); if (at > gain.levelBefore && at <= gain.levelAfter) line(t('Results.NewCharacter', t(`Character.${i}`)), 'good'); }
     Badges.forEach(([name], i) => { if ((gain.badges >> i) & 1) line(t('Results.NewBadge', t(name)), 'good', i); });
