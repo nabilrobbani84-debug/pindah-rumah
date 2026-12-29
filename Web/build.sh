@@ -19,5 +19,7 @@ clang++ "${FLAGS[@]}" -fno-builtin -c Web/src/runtime.cpp -o "$OBJ/runtime.o" & 
 for P in "${PIDS[@]}"; do wait "$P"; done
 wasm-ld --no-entry --gc-sections --strip-all -z stack-size=262144 --allow-undefined "$OBJ"/*.o -o "$OBJ/core.wasm"
 python3 Web/pack.py "$OBJ/core.wasm" "$DIST/js"
-cp Web/index.html "$DIST/"; cp Web/js/*.js "$DIST/js/"; mkdir -p "$DIST/img"; cp Web/img/*.webp "$DIST/img/"
+# PR_SERVER: alamat server main bersama (https://...), atau titik bila halaman ini disajikan server itu sendiri. Lihat Server/README.md.
+[[ "${PR_SERVER:-}" =~ ^(\.|https?://[A-Za-z0-9.:-]+)?$ ]] || { echo "PR_SERVER harus berupa https://alamat atau titik." >&2; exit 1; }
+sed "s#\(<meta name=\"pindah-rumah:server\" content=\"\)#\1${PR_SERVER:-}#" Web/index.html > "$DIST/index.html"; cp Web/js/*.js "$DIST/js/"; mkdir -p "$DIST/img"; cp Web/img/*.webp "$DIST/img/"
 ls -la "$DIST" "$DIST/js"

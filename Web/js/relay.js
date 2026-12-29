@@ -25,7 +25,8 @@ export function makeRelay(server, { code, make, key, ready = () => {}, trouble =
   function end(reason) { if (ended) return; ended = true; up = false; stopTimer?.(); stopWatch?.(); stopFlush?.(); stopReport?.(); globalThis.removeEventListener?.('online', wake); try { ws?.close(1000); } catch { /* sudah tertutup */ } if (reason) trouble(reason); }
 
   function connect() {
-    const line = socket(url); ws = line; received = told = 0; askedAt = -1; heardAt = now();
+    let line; try { line = socket(url); } catch { dropped(0); return; } // misalnya halaman https dengan server http
+    ws = line; received = told = 0; askedAt = -1; heardAt = now();
     line.onopen = () => { if (ws === line) { sent = new Map(Object.entries(mine).map(([k, v]) => [k, JSON.stringify(v)])); line.send(JSON.stringify({ t: 'hi', v: PROTOCOL, k: key, make, p: mine })); } };
     line.onmessage = ({ data }) => { if (ws === line) { heardAt = now(); askedAt = -1; let message = null; try { message = JSON.parse(data); } catch { return; } hear(message); } };
     line.onclose = ({ code: why }) => { if (ws === line) dropped(why); };
@@ -83,6 +84,6 @@ export function makeRelay(server, { code, make, key, ready = () => {}, trouble =
       mine = next; shown = null; flush(); return Promise.resolve();
     },
     onPeers: () => () => {},
-    leave: () => end(''),
+    leave: () => { flush(true); end(''); }, // yang lain langsung tahu halaman ini pamit, bukan terputus
   };
 }

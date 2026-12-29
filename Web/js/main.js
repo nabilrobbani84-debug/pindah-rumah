@@ -4,6 +4,7 @@ import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Insid
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
 import { makeCareer } from './career.js';
+import { makeRooms, serverAddress, inviteLink, takeInvite } from './rooms.js';
 import { CHOICES, PRESETS, SCALE, preset, named, recommend, fourK, lighter, risk, native4K } from './quality.js';
 import { makeMonitor } from './monitor.js';
 import { HOURS, defaults, readPrefs, keepRecord, levelOpen, canPlay, today } from './prefs.js';
@@ -692,7 +693,7 @@ addEventListener('keydown', (event) => { if (event.code === 'Escape' && stage ==
 
 // ---- Main bersama
 const heardCues = [];
-let choseAt = 0, partyShown = '', partyChecked = 0;
+let choseAt = 0, partyShown = '', partyChecked = 0, invited = '', stranded = '', copiedAt = -1e9;
 const nickname = () => prefs.name || t(`Character.${prefs.character}`);
 const setupOf = () => ({ ...plan(), roof: prefs.wear[2] });
 const profile = () => ({ name: nickname(), character: prefs.character, guard: prefs.role === 'guard', wear: prefs.wear.slice(0, 2) });
@@ -700,43 +701,73 @@ const profile = () => ({ name: nickname(), character: prefs.character, guard: pr
 const SESSION = 'pindah-rumah-sesi';
 let remembered = {}; try { remembered = JSON.parse(sessionStorage.getItem(SESSION) || '{}'); } catch { /* penyimpanan bisa diblokir */ }
 const tabKey = typeof remembered.key === 'string' ? remembered.key : Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
-const returnUntil = performance.now() + 12000;
+const server = serverAddress(), returnUntil = performance.now() + 12000;
 let returnTo = typeof remembered.host === 'string' ? remembered.host : '';
 function rememberSession(host) { returnTo = ''; try { sessionStorage.setItem(SESSION, JSON.stringify({ key: tabKey, host })); } catch { /* tidak wajib */ } }
+if (tabKey !== remembered.key) rememberSession(''); // sejak awal, supaya muat ulang di lobi pun dikenali sebagai orang yang sama
 
 async function connectParty() {
   try {
+    if (!self.claude && server) { startRooms(); return; }
     const room = await self.claude?.use?.('room');
     if (!room) { partyStatus = 'off'; return; }
     room.onPeers(() => {}, () => { partyStatus = 'off'; }); // galat di sini selalu berarti halaman ini tidak bisa tersambung
     party = makeParty(room, tabKey); partyStatus = 'ready';
   } catch (error) { console.warn('room', error); partyStatus = 'off'; }
 }
+// ---- Ruang dengan kode, bila halaman ini dibangun dengan alamat server
+const TROUBLE = { full: 'Error.Full', missing: 'Web.RoomMissing', replaced: 'Web.RoomReplaced', old: 'Web.RoomOld', unreachable: 'Web.RoomUnreachable', absent: 'Web.RoomAbsent' };
+const rooms = makeRooms({ server, key: tabKey,
+  entered(relay, make) { party = makeParty(relay, tabKey); if (make) { const error = party.open(profile(), setupOf()); if (error) { rooms.leave(); party = null; openFriends(t(error)); return; } sound.click(true); $('friends').close(); } refreshParty(true); },
+  failed(why) {
+    const text = t(TROUBLE[why] ?? 'Web.RoomLost', rooms.code);
+    // Perjalanan host berjalan di perangkatnya sendiri, jadi ia boleh menyelesaikannya bersama bot.
+    if (hosting() && stage === 'match') { stranded = text; notice(t('Web.RoomLostHost'), 'bad'); return; }
+    const playing = stage === 'match'; if (together()) party.leave(); party = null; if (playing) { closeDialogs(); toMenu(); } openFriends(text);
+  } });
+function closeDialogs() { for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); }
+function openFriends(note) { $('friends-note').textContent = note; $('room-code').value = invited || rooms.code; if (!$('friends').open) $('friends').showModal(); if (invited || rooms.code) $('room-join').focus(); refreshParty(true); }
+function invite() { const code = takeInvite(); if (!code || (together() && code === rooms.code)) return !!code; if (together() || stage !== 'menu') { notice(t('Web.RoomBusy', code)); return true; } rooms.leave(); invited = code; openFriends(t('Web.RoomInvited', code)); return true; }
+function startRooms() { partyStatus = 'rooms'; addEventListener('hashchange', invite); if (!invite() && rooms.resume()) refreshParty(true); }
+$('room-form').addEventListener('submit', (event) => { event.preventDefault(); keepName(); sound.start(); sound.click(true); const known = rooms.enter($('room-code').value); $('friends-note').textContent = t(known ? 'Web.RoomIntro' : 'Web.RoomBadCode'); if (known) invited = ''; refreshParty(true); });
+$('friends').addEventListener('close', () => { if (partyStatus === 'rooms' && !together() && (rooms.busy || rooms.inside)) { rooms.leave(); party = null; } });
+$('room-invite').addEventListener('click', async () => {
+  const url = inviteLink(rooms.code); sound.click();
+  if (coarse && navigator.share) { try { await navigator.share({ title: document.title, text: t('Web.RoomShareText', rooms.code), url }); return; } catch (error) { if (error.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); copiedAt = performance.now(); setTimeout(() => refreshParty(true), 2600); } catch { $('room-link').value = url; $('room-link').hidden = false; $('room-link').select(); }
+  refreshParty(true);
+});
+
 function onParty(event) {
   if (event.type === 'start') {
-    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    closeDialogs();
     if (guesting()) rememberSession(party.hostPeer);
     trip = null; $('loading').hidden = true; touch.on ||= coarse; begin('match', event); buildHud(); sound.click(true);
   } else if (event.type === 'cue') heardCues.push(event.cue);
   else if (event.type === 'results') showResults(event.score, event.trip);
-  else if (event.type === 'lobby') { for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); toMenu(); }
-  else if (event.type === 'closed') { rememberSession(''); for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); toMenu(); $('friends-note').textContent = t('Error.Network'); $('friends').showModal(); }
+  else if (event.type === 'lobby') { closeDialogs(); toMenu(); }
+  else if (event.type === 'closed') { rememberSession(''); closeDialogs(); toMenu(); rooms.await(); openFriends(t(partyStatus === 'rooms' ? 'Web.RoomClosed' : 'Error.Network')); }
   else if (stage === 'match') notice(t(event.type === 'left' ? 'Web.PartyLeft' : 'Web.PartyBack', event.name), event.type === 'left' ? 'bad' : 'good');
 }
 // Panel sesi di menu dan daftar sesi di dialog. Dihitung beberapa kali per detik, digambar hanya bila berubah.
 function refreshParty(force = false) {
   const now = performance.now(); if (!force && (now - partyChecked < 200 || stage === 'match')) return; partyChecked = now;
   if (party && returnTo && !together()) { if (now > returnUntil) returnTo = ''; else if (party.sessions().some((s) => s.peer === returnTo)) party.join(returnTo, profile()); }
-  const inside = together(), members = inside ? party.roster() : [], sessions = party && !inside ? party.sessions() : [];
-  const shown = JSON.stringify([prefs.lang, partyStatus, inside && [party.state, party.phase, party.countdown, party.joined, party.error, party.setup], members, sessions, prefs.unlocked, now - choseAt < 1500]);
+  // Di ruang berkode hanya ada satu sesi, jadi yang masuk langsung ikut begitu pembuatnya terlihat.
+  if (stranded) { const text = stranded; stranded = ''; party.leave(); party = null; openFriends(text); return; }
+  if (rooms.inside && party && !together()) { const found = party.sessions()[0]; if (found) { party.join(found.peer, profile()); $('friends').close(); } else if (rooms.abandoned) { rooms.fail('absent'); return; } }
+  const inside = together(), byCode = partyStatus === 'rooms', copied = now - copiedAt < 2500, members = inside ? party.roster() : [], sessions = party && !inside ? party.sessions() : [];
+  const shown = JSON.stringify([prefs.lang, partyStatus, inside && [party.state, party.phase, party.countdown, party.joined, party.error, party.setup], members, sessions, prefs.unlocked, now - choseAt < 1500, byCode && [rooms.code, rooms.busy, rooms.inside, rooms.connected, copied, invited]]);
   if (!force && shown === partyShown) return; partyShown = shown;
 
   $('party').hidden = $('wear-roof').hidden = !inside; $('teams-box').hidden = guesting(); setText($('friends-text'), t(inside ? 'Menu.Leave' : 'Menu.Multiplayer')); $('friends-text').nextElementSibling.hidden = inside;
   const counting = inside && party.phase === SessionPhase.Countdown;
   for (const id of ['play', 'play-trip']) { $(id).disabled = counting || guesting(); setText($(id), counting ? t('Lobby.Countdown', party.countdown) : guesting() ? t('Web.PartyWaiting') : t(inside ? 'Lobby.Start' : 'Web.Play')); }
+  $('room-card').hidden = !(inside && byCode);
   if (inside) {
+    if (byCode) { setText($('room-now'), rooms.code); setText($('room-invite'), t(copied ? 'Web.RoomCopied' : coarse && navigator.share ? 'Web.RoomShare' : 'Web.RoomCopy')); } else $('room-link').hidden = true;
     const host = members.find((p) => p.host);
-    setText($('party-title'), t('Web.PartySession', host?.name ?? '')); setText($('party-note'), hosting() ? t('Web.PartyHostNote') : party.error ? t(party.error) : party.joined ? '' : t('Web.PartyJoining')); $('party-note').hidden = !$('party-note').textContent;
+    setText($('party-title'), t('Web.PartySession', host?.name ?? '')); setText($('party-note'), byCode && !rooms.connected ? t('Web.PartyOffline') : hosting() ? t('Web.PartyHostNote') : party.error ? t(party.error) : party.joined ? '' : t('Web.PartyJoining')); $('party-note').hidden = !$('party-note').textContent;
     $('members').replaceChildren(...members.map((p) => { const row = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), note = document.createElement('span'); dot.style.background = view.swatch(p.character)[0]; name.textContent = p.host ? t('Lobby.HostName', p.name) : p.name; const look = t(`Character.${p.character}`); note.textContent = [p.me ? t('Web.You') : '', look === p.name ? '' : look, p.guard ? t('Role.Guard') : ''].filter(Boolean).join(', '); row.append(dot, name, note); return row; }));
     const mine = members.find((p) => p.me), { tier, team, level, mode, rule, sky } = party.setup, fresh = now - choseAt < 1500; // pilihan baru butuh sebentar sampai ke host
     for (const input of $('characters').querySelectorAll('input')) { const value = Number(input.value); input.disabled = members.some((p) => !p.me && p.character === value) || !canPlay(prefs.progress, value); if (mine && !fresh) input.checked = value === mine.character; }
@@ -752,9 +783,10 @@ function refreshParty(force = false) {
     showBoxes(prefs.mode); skyNote(prefs.sky);
     setText($('team-note'), t('Web.TeamNote', prefs.team - 1));
   }
-  homeNotes(); $('host-open').disabled = partyStatus !== 'ready';
-  setText($('friends-status'), partyStatus === 'connecting' ? t('Web.PartyConnecting') : partyStatus === 'off' ? t('Web.PartyOff') : sessions.length ? '' : t('Web.PartyNone')); $('friends-status').hidden = !$('friends-status').textContent;
-  $('sessions').replaceChildren(...sessions.map((s) => {
+  homeNotes(); const busy = byCode && (rooms.busy || rooms.inside); $('room-form').hidden = !byCode; $('host-open').disabled = $('room-join').disabled = busy || (!byCode && partyStatus !== 'ready'); setText($('host-open'), t(byCode ? 'Web.RoomMake' : 'Menu.Host'));
+  $('room-join').classList.toggle('main', !!invited); $('host-open').classList.toggle('main', !invited);
+  setText($('friends-status'), byCode ? (rooms.busy ? t('Web.PartyConnecting') : rooms.inside ? t('Web.RoomWaiting') : '') : partyStatus === 'connecting' ? t('Web.PartyConnecting') : partyStatus === 'off' ? t('Web.PartyOff') : sessions.length ? '' : t('Web.PartyNone')); $('friends-status').hidden = !$('friends-status').textContent;
+  $('sessions').replaceChildren(...(byCode ? [] : sessions).map((s) => {
     const row = document.createElement('li'), box = document.createElement('div'), name = document.createElement('b'), note = document.createElement('span'), button = document.createElement('button');
     name.textContent = t('Web.PartySession', s.name); note.textContent = [t('Web.PartyCount', s.count), s.playing ? t('Web.PartyPlaying') : ''].filter(Boolean).join(', '); box.append(name, note);
     button.type = 'button'; button.className = 'button'; button.textContent = t('Menu.Join'); button.addEventListener('click', () => { keepName(); sound.click(true); party.join(s.peer, profile()); $('friends').close(); refreshParty(true); }); row.append(box, button); return row;
@@ -762,8 +794,8 @@ function refreshParty(force = false) {
 }
 function keepName() { prefs.name = $('nickname').value.trim().slice(0, 16); homeNotes(); save(); }
 $('nickname').addEventListener('change', keepName);
-$('friends-open').addEventListener('click', () => { sound.start(); sound.click(); if (together()) { rememberSession(''); party.leave(); refreshParty(true); return; } $('friends-note').textContent = t('Web.PartyIntro'); $('friends').showModal(); refreshParty(true); });
-$('host-open').addEventListener('click', () => { keepName(); const error = party.open(profile(), setupOf()); if (error) { $('friends-note').textContent = t(error); return; } sound.click(true); $('friends').close(); refreshParty(true); });
+$('friends-open').addEventListener('click', () => { sound.start(); sound.click(); if (together()) { rememberSession(''); party.leave(); if (partyStatus === 'rooms') { rooms.leave(); party = null; } refreshParty(true); return; } openFriends(t(partyStatus === 'rooms' ? 'Web.RoomIntro' : 'Web.PartyIntro')); });
+$('host-open').addEventListener('click', () => { keepName(); if (partyStatus === 'rooms') { invited = ''; $('friends-note').textContent = t('Web.RoomIntro'); rooms.create(); refreshParty(true); return; } const error = party.open(profile(), setupOf()); if (error) { $('friends-note').textContent = t(error); return; } sound.click(true); $('friends').close(); refreshParty(true); });
 
 // ---- Gamepad
 const DIALOGS = [...document.querySelectorAll('dialog')];

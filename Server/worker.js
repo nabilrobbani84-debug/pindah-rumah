@@ -49,9 +49,11 @@ export class RoomObject {
     this.ctx.acceptWebSocket(server, [code]); room.open(this.conn(server));
     return new Response(null, { status: 101, webSocket: client });
   }
-  async webSocketMessage(ws, text) { await this.open(this.codeOf(ws)).message(this.conn(ws), text); }
+  async webSocketMessage(ws, text) { const room = this.roomOf(ws); if (room) await room.message(this.conn(ws), text); }
   webSocketClose(ws, code) { this.leave(ws); try { if (code >= 1000 && ![1004, 1005, 1006, 1015].includes(code)) ws.close(code, ''); else ws.close(); } catch { /* sudah tertutup */ } }
   webSocketError(ws) { this.leave(ws); }
-  leave(ws) { this.open(this.codeOf(ws)).closed(this.conn(ws)); }
+  // Kabar dari sambungan yang sudah tutup bisa tiba setelah ruangnya lupa segalanya. Tanpa kode, ruang tidak boleh dibuat: nama semua orang dihitung dari kode itu.
+  roomOf(ws) { const code = this.codeOf(ws); return this.room ?? (code ? this.open(code) : null); }
+  leave(ws) { this.roomOf(ws)?.closed(this.conn(ws)); }
 }
 export { Close };

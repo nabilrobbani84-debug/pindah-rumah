@@ -89,6 +89,14 @@ for (const [count, options] of [[4, { latency: 0.06, jitter: 0.02, loss: 0.02 }]
   assert.equal(got(host, 'closed'), 0); assert(players.every((p) => !p.page.trouble)); assert(worst < 0.1, `galat ${worst}`); assert(jump < 0.1, `lompatan ${jump}`); const time = net.time - from;
   report.push(`${count} orang lewat ruang, latensi ${options.latency * 1000} ms, hilang ${options.loss * 100}%: selesai ${took.toFixed(0)} dtk, galat rumah ${worst.toFixed(3)} m, lompatan ${jump.toFixed(3)} m, pesan masuk server ${((net.up - up) / time).toFixed(0)}/dtk, keluar ${((net.down - down) / time).toFixed(0)}/dtk, unduhan per orang ${((net.bytesDown - bytes) / time / count / 1000).toFixed(1)} KB/dtk`);
   if (count === 8) continue;
+  { // Server menyala ulang, lalu satu tamu memuat ulang halamannya, semuanya di tengah perjalanan
+    host.party.reopen(); await play(net, players, 2); host.party.go(); await play(net, players, 7, () => players.every((p) => p.stage === 'match')); await play(net, players, 6); for (const p of players) p.log.length = 0;
+    const alone = [...net.lines]; net.server = new Room('BCDFG', () => net.time); for (const line of alone) { net.lines.delete(line); line.dead = true; line.onclose?.({ code: 1006 }); } await play(net, players, 6);
+    assert(players.every((p) => p.page.room.connected()), 'semua kembali setelah server menyala ulang'); assert.equal(got(host, 'left'), 0, 'tidak ada yang dianggap pergi'); for (const p of guests) assert(Math.abs(housePos(p)[0] - housePos(host)[0]) < 1.5);
+    const gone = guests[1], slot = gone.slot; gone.page.offline = true; gone.page.line.cut(); const back = new Player(net, 8, gone.name, { peer: 'peer2', key: 'kunci2' }); await play(net, [host, ...guests.filter((p) => p !== gone)], 1.5); // memuat halaman butuh waktu
+    const crew = [host, ...guests.filter((p) => p !== gone), back]; await play(net, crew, 3, () => back.party.sessions().length === 1); back.party.join(back.party.sessions()[0].peer, back.profile); await play(net, crew, 4, () => back.stage === 'match');
+    assert.equal(back.party.error, ''); assert.equal(back.slot, slot, 'kembali ke tempat semula'); assert.equal(got(host, 'back'), got(host, 'left')); await play(net, crew, 2); assert(Math.abs(housePos(back)[0] - housePos(host)[0]) < 1.5);
+  }
   // Kode yang tidak ada, jaringan mati lama, dan ruang yang tidak bisa dijangkau
   const stray = net.connect('peer9'); net.server.people.clear(); net.server.emptyAt = -Infinity; await play(net, [], 1); assert.equal(stray.trouble, 'missing');
 }
@@ -98,7 +106,7 @@ for (const [count, options] of [[4, { latency: 0.06, jitter: 0.02, loss: 0.02 }]
 
 // ---- 3. worker.js di peniru Cloudflare, dengan WebSocket sungguhan
 {
-  const server = await startServer({ origins: 'https://gim.contoh' }), ws = (origin = server.url) => (url) => new WebSocket(url, { headers: origin ? { origin } : {} }), until = async (test, what) => { for (let i = 0; i < 300; i++) { if (test()) return; await new Promise((done) => setTimeout(done, 10)); } assert.fail(what); };
+  const server = await startServer({ origins: 'https://gim.contoh', delay: 15 }), ws = (origin = server.url) => (url) => new WebSocket(url, { headers: origin ? { origin } : {} }), until = async (test, what) => { for (let i = 0; i < 300; i++) { if (test()) return; await new Promise((done) => setTimeout(done, 10)); } assert.fail(what); };
   const status = async (path, headers) => (await fetch(server.url + path, { headers })).status; assert.equal(await status('/room/abc'), 404); assert.equal(await status('/room/BCDFG'), 426); assert.equal(await status('/lain'), 404); assert.equal(await status('/../Server/room.js'), 404);
   const join = (name, options = {}) => { const page = { why: '' }; page.room = relay.makeRelay(server.url, { code: 'BCDFG', key: key(name), trouble: (reason) => { page.why = reason; }, ...options }, { socket: ws(options.origin) }); return page; };
   const seen = (page, test) => page.room.peers().some((p) => !p.sameTab && test(p.presence)), host = join('host', { make: true }); await until(() => host.room.connected(), 'host tersambung'); host.room.presence({ v: 6, host: { p: 0 } });
@@ -107,7 +115,7 @@ for (const [count, options] of [[4, { latency: 0.06, jitter: 0.02, loss: 0.02 }]
   assert.equal((await fetch(`${server.url}/room/BCDFG`, { headers: { origin: 'https://situs.lain' } })).status, 426);
   server.env.ROOMS.sleep(); host.room.presence({ host: { p: 1 } }); await until(() => seen(friend, (p) => p.host?.p === 1), 'ruang yang ditidurkan bangun dan melanjutkan'); assert(host.room.connected() && friend.room.connected());
   friend.room.presence({ v: 6, to: host.room.peers()[0].peer, in: [5, 0, 0, 0, 0] }); await until(() => seen(host, (p) => p.in?.[0] === 5), 'input sampai ke host sesudah bangun');
-  server.env.ROOMS.cut(); await until(() => !friend.room.connected(), 'server dimatikan'); await until(() => friend.room.connected() && host.room.connected() && seen(friend, (p) => p.host?.p === 1), 'server menyala lagi dan semua kembali sendiri');
+  const names = [host, friend].map((page) => page.room.peers()[0].peer); host.room.presence({ host: { p: 1, x: 1 } }); await new Promise((done) => setTimeout(done, 5)); server.env.ROOMS.cut(); await until(() => !friend.room.connected(), 'server dimatikan'); await until(() => friend.room.connected() && host.room.connected() && seen(friend, (p) => p.host?.p === 1), 'server menyala lagi dan semua kembali sendiri'); assert.deepEqual([host, friend].map((page) => page.room.peers()[0].peer), names, 'nama halaman tidak berubah');
   const twin = join('teman'); await until(() => friend.why === 'replaced', 'tab kembar menggantikan yang lama'); assert(twin.room.connected());
   for (const page of [host, twin]) page.room.leave(); await until(() => server.env.ROOMS.get('BCDFG').room().sockets.size === 0, 'semua sambungan dilepas'); await server.stop();
 }

@@ -190,7 +190,7 @@ export function makeParty(room, key) {
       publish({ v: VERSION, to: null, me: null, in: null, do: null });
       return '';
     },
-    join(peer, next) { reset(); profile = { ...next }; hostPeer = peer; state = 'guest'; publish({ v: VERSION, host: null, game: null }); },
+    join(peer, next) { reset(); profile = { ...next }; hostPeer = peer; state = 'guest'; publish({ v: VERSION, host: null, game: null, ...guestPresence() }); }, // sekaligus: halaman tanpa `to` dianggap memilih keluar
     leave,
     setProfile(next) { profile = { ...profile, ...next }; dirty = true; if (state === 'host') { lobby.character(0, profile.character); lobby.guard(0, profile.guard); } },
     setSetup(next) { setup = { ...setup, ...next }; dirty = true; },
