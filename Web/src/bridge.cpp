@@ -123,6 +123,9 @@ int NumCues = 0;
 double SampleData[8];
 std::vector<float> Sound;
 AmbientSynth Ambient;
+MusicComposer Composer{static_cast<std::uint64_t>(20250817)};
+std::vector<MusicNote> Notes;
+std::vector<double> NoteData;
 Session Party;
 char Text[1024]; // penyangga teks dan snapshot dari JavaScript
 std::vector<std::uint8_t> Packet;
@@ -392,6 +395,13 @@ void WriteFigure(const Figure& F, bool bVisible, double* Out)
     double* At = Out + 8;
     for (const Vec3* V : {&P.Pelvis, &P.Chest, &P.Neck, &P.Head}) { Put(At, *V); }
     for (const Vec3(*V)[2] : {&P.Shoulder, &P.Elbow, &P.Hand, &P.Hip, &P.Knee, &P.Foot}) { Put(At, (*V)[0]); Put(At, (*V)[1]); }
+}
+
+int WriteNotes()
+{
+    NoteData.clear();
+    for (const MusicNote& N : Notes) { NoteData.insert(NoteData.end(), {N.Time, static_cast<double>(N.Voice), static_cast<double>(N.Pitch), N.Gain, N.Length}); }
+    return static_cast<int>(Notes.size());
 }
 
 LevelId ToLevel(int Level) { return static_cast<LevelId>(Level >= 0 && Level < kLevelCount ? Level : 0); }
@@ -842,9 +852,30 @@ double* PR_EXPORT(pr_post)(int Index) { double* Out = SampleData; Put(Out, House
 
 float* PR_EXPORT(pr_sound)(int Id, int Variant) { Sound = RenderSound(static_cast<SoundId>(Id), 1.0, static_cast<std::uint64_t>(Variant) + 1); return Sound.data(); }
 int PR_EXPORT(pr_sound_len)() { return static_cast<int>(Sound.size()); }
-float* PR_EXPORT(pr_ambient)(int Count, double Wind, double Rain, double River, double Birds, double Music, double Tension)
+// Musiknya tidak ikut dicampur di sini: halaman menjadwalkan tiap nada sendiri supaya pencampurannya tidak membebani utas utama.
+float* PR_EXPORT(pr_ambient)(int Count, double Wind, double Rain, double River, double Birds)
 {
-    Ambient.Render(AmbientBuffer, std::min(Count, 16384), {Wind, Rain, River, Birds, Music, Tension});
+    AmbientParams P;
+    P.Wind = Wind; P.Rain = Rain; P.River = River; P.Birds = Birds;
+    Ambient.Render(AmbientBuffer, std::min(Count, 16384), P);
     return AmbientBuffer;
 }
+// Nada-nada berikutnya sampai detik Until. Jawabannya jumlah nada; isinya di pr_notes: waktu, alat, nada, keras, panjang.
+int PR_EXPORT(pr_music)(double Until, int Theme, int bLive, int bHurry, double Energy, double Mellow)
+{
+    MusicMood M;
+    if (bLive && G) { M = MoodOf(G->View, G->ViewLevel.GoalX() > 0.0 ? G->View.Pos.X / G->ViewLevel.GoalX() : 0.0, bHurry != 0); }
+    else { M.Energy = Energy; }
+    M.Theme = Theme;
+    M.Mellow = std::max(M.Mellow, Mellow);
+    Notes.clear();
+    Composer.Compose(std::min(Until, Composer.GetTime() + 5.0), M, Notes);
+    return WriteNotes();
+}
+void PR_EXPORT(pr_music_restart)() { Composer = MusicComposer(20250817); }
+int PR_EXPORT(pr_music_ending)(int Theme, int bWon) { Notes = MusicEnding(Theme, bWon != 0); return WriteNotes(); }
+int PR_EXPORT(pr_music_palette)(int Theme) { Notes = MusicPalette(Theme); return WriteNotes(); }
+double* PR_EXPORT(pr_notes)() { return NoteData.data(); }
+float* PR_EXPORT(pr_note)(int Voice, int Pitch, double Length) { Sound = RenderNote(static_cast<Instrument>(Voice), Pitch, Length); return Sound.data(); }
+double* PR_EXPORT(pr_voice)(int Voice) { const VoiceMix Mix = GetVoiceMix(static_cast<Instrument>(Voice)); SampleData[0] = Mix.Gain; SampleData[1] = Mix.Pan; return SampleData; }
 }

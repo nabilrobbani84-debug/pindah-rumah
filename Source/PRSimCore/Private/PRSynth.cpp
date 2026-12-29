@@ -40,13 +40,18 @@ std::vector<float> RenderSound(SoundId Id, double Intensity, std::uint64_t Seed)
     Random R(Seed * 7919 + static_cast<std::uint64_t>(Id));
     const double I = Clamp(Intensity, 0.0, 1.0);
     const double Vary = R.Range(0.93, 1.07);
-    static constexpr double kSeconds[] = {0.16, 0.24, 0.18, 0.32, 0.7, 0.35, 0.8, 0.55, 0.6, 0.9, 0.5, 0.35, 0.45, 0.5, 0.8, 0.7, 0.05, 2.4, 1.3, 3.4, 2.6, 0.9, 3.0};
+    static constexpr double kSeconds[] = {0.16, 0.24, 0.18, 0.32, 0.7, 0.35, 0.8, 0.55, 0.6, 0.9, 0.5, 0.35, 0.45, 0.5, 0.8, 0.7, 0.05, 2.4, 1.3, 3.4, 2.6, 0.9, 3.0, 2.2, 1.7, 0.3};
     static_assert(sizeof(kSeconds) / sizeof(kSeconds[0]) == static_cast<size_t>(SoundId::Count), "Durasi tiap suara harus lengkap");
     const double Dur = kSeconds[static_cast<int>(Id) % static_cast<int>(SoundId::Count)];
     std::vector<float> Out(static_cast<size_t>(Dur * kSampleRate));
     LowPass L1, L2;
     Voice V;
     double Stick = 0.0;
+    // Orang banyak: beberapa suara dengan tinggi dan saat mulai yang berbeda.
+    static constexpr int kMouths = 6;
+    Voice Crowd[kMouths];
+    double Tone[kMouths], Late[kMouths];
+    for (int K = 0; K < kMouths; ++K) { Tone[K] = R.Range(0.0, 1.0); Late[K] = K == 0 ? 0.0 : R.Range(0.0, 0.22); }
     for (size_t N = 0; N < Out.size(); ++N)
     {
         const double T = N * kDt, U = T / Dur;
@@ -101,6 +106,22 @@ std::vector<float> RenderSound(SoundId Id, double Intensity, std::uint64_t Seed)
         }
         case SoundId::Rumble: S = L1.Step(Noise, 170) * std::sin(kPi * U) * (0.6 + 0.4 * std::sin(2.0 * kPi * 7.0 * Vary * T)) * 6.0 + Ring(62 * Vary, 6, std::fmod(T, 0.21)) * 0.35 * std::sin(kPi * U); break;
         case SoundId::Wave: S = (Noise - L1.Step(Noise, 420 + 900 * std::sin(kPi * U))) * std::pow(std::sin(kPi * std::pow(U, 0.6)), 1.6) * 0.75 + L2.Step(Noise, 210) * std::sin(kPi * U) * 1.8; break;
+        case SoundId::Cheer:
+        case SoundId::Groan:
+            // Sorak naik lalu bertahan dengan tepuk tangan; keluh turun perlahan.
+            for (int K = 0; K < kMouths; ++K)
+            {
+                const double T0 = T - Late[K], U0 = Clamp(T0 / (Dur - 0.25), 0.0, 1.0);
+                if (T0 <= 0.0) { continue; }
+                const double Base = K % 2 ? 250.0 + 90.0 * Tone[K] : 140.0 + 50.0 * Tone[K];
+                const bool bCheer = Id == SoundId::Cheer;
+                const double Bend = bCheer ? 1.0 + 0.42 * SmoothStep(0.0, 0.18, U0) - 0.16 * SmoothStep(0.55, 1.0, U0) : 1.12 - 0.36 * SmoothStep(0.05, 0.9, U0);
+                const double Hold = SmoothStep(0.0, 0.05, T0) * (1.0 - SmoothStep(bCheer ? 0.5 : 0.3, 1.0, U0));
+                S += Crowd[K].Step(Base * Bend * (1.0 + 0.012 * Sine(5.0 + Tone[K], T0)), bCheer ? 620.0 + 120.0 * U0 : 660.0 - 260.0 * U0, bCheer ? 1080.0 : 1000.0 - 200.0 * U0) * Hold * 0.55;
+            }
+            if (Id == SoundId::Cheer) { for (int K = 0; K < 5; ++K) { const double T0 = std::fmod(T + Late[K], 0.19 + 0.035 * Tone[K]); S += (Noise - L1.Step(Noise, 900)) * std::exp(-90.0 * T0) * 0.3 * SmoothStep(0.25, 0.7, T) * (1.0 - SmoothStep(0.65, 1.0, U)); } }
+            break;
+        case SoundId::Hammer: S = Ring(620 * Vary, 38, T) + 0.6 * Ring(1480 * Vary, 60, T) + 0.5 * Ring(205 * Vary, 26, T) + Noise * 0.6 * std::exp(-240 * T); break;
         case SoundId::Click: S = Ring(1400, 90, T) * 0.7; break;
         default:
         {
@@ -118,8 +139,14 @@ std::vector<float> RenderSound(SoundId Id, double Intensity, std::uint64_t Seed)
 void AmbientSynth::Render(float* Out, int Count, const AmbientParams& Target)
 {
     const double K = 1.0 - std::exp(-kDt / 0.6);
-    // Pentatonis lembut; tensi menaikkan tempo dan memakai nada bawah.
-    static constexpr double kScale[] = {196.0, 220.0, 261.63, 293.66, 329.63, 392.0, 440.0};
+    const bool bMusic = Target.Music > 0.0 || P.Music > 1e-3;
+    if (bMusic)
+    {
+        Tune.assign(static_cast<size_t>(std::max(0, Count)), 0.0f);
+        MusicMood Mood;
+        Mood.Theme = Target.Theme; Mood.Energy = Target.Energy; Mood.Tension = Target.Tension; Mood.Mellow = Target.Rain;
+        Mixer.Render(Tune.data(), Count, Mood, 0.55);
+    }
     for (int N = 0; N < Count; ++N)
     {
         P.Wind += (Clamp(Target.Wind, 0, 1) - P.Wind) * K;
@@ -127,7 +154,6 @@ void AmbientSynth::Render(float* Out, int Count, const AmbientParams& Target)
         P.River += (Clamp(Target.River, 0, 1) - P.River) * K;
         P.Birds += (Clamp(Target.Birds, 0, 1) - P.Birds) * K;
         P.Music += (Clamp(Target.Music, 0, 1) - P.Music) * K;
-        P.Tension += (Clamp(Target.Tension, 0, 1) - P.Tension) * K;
         Lfo += kDt * 0.13;
         if (Lfo > 1.0) { Lfo -= 1.0; }
         const double Noise = Rng.Range(-1.0, 1.0);
@@ -148,22 +174,7 @@ void AmbientSynth::Render(float* Out, int Count, const AmbientParams& Target)
             S += std::sin(2.0 * kPi * BirdPhase) * std::sin(kPi * std::min(1.0, BirdAge / 0.34)) * 0.05 * P.Birds;
         }
 
-        NoteTime -= kDt;
-        if (NoteTime <= 0.0)
-        {
-            NoteTime = Lerp(0.62, 0.26, P.Tension) * (Rng.Index(4) == 0 ? 2.0 : 1.0);
-            Pluck& Q = Plucks[NoteIndex++ % 4];
-            Q.Freq = kScale[Rng.Index(P.Tension > 0.6 ? 4 : 7)];
-            Q.Env = 1.0;
-            Q.Phase = 0.0;
-        }
-        for (Pluck& Q : Plucks)
-        {
-            Q.Phase += Q.Freq * kDt;
-            Q.Phase -= std::floor(Q.Phase);
-            Q.Env *= 1.0 - 3.2 * kDt;
-            S += (std::sin(2.0 * kPi * Q.Phase) + 0.35 * std::sin(4.0 * kPi * Q.Phase) * Q.Env) * Q.Env * P.Music * 0.11;
-        }
+        if (bMusic) { S += Tune[static_cast<size_t>(N)] * P.Music; }
         Out[N] = static_cast<float>(std::tanh(S));
     }
 }

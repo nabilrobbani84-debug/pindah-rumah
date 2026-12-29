@@ -24,12 +24,24 @@ int main(int Argc, char** Argv)
 {
     if (Argc < 2) { std::fprintf(stderr, "pakai: pr_render_audio <folder>\n"); return 2; }
     static const char* const Names[] = {"StepDirt", "StepMud", "StepWood", "StepWater", "WoodCreak", "BambooRub", "HouseImpact", "FurnitureThud", "Clatter",
-        "Splash", "Chicken", "Duck", "Shout", "GrandmaGasp", "GrandmaPraise", "Warning", "Click", "Fanfare", "Buffalo", "Thunder", "Collapse", "Rumble", "Wave"};
+        "Splash", "Chicken", "Duck", "Shout", "GrandmaGasp", "GrandmaPraise", "Warning", "Click", "Fanfare", "Buffalo", "Thunder", "Collapse", "Rumble", "Wave", "Cheer", "Groan", "Hammer"};
     static_assert(sizeof(Names) / sizeof(Names[0]) == static_cast<size_t>(SoundId::Count), "Nama tiap suara harus lengkap");
     const std::string Dir = Argv[1];
     for (int I = 0; I < static_cast<int>(SoundId::Count); ++I)
     {
         if (!WriteWav(Dir + "/SFX_PH_" + Names[I] + ".wav", RenderSound(static_cast<SoundId>(I), 0.9, 1))) { return 1; }
+    }
+    // Tiap lagu: tenang, berjalan, hampir roboh, roboh, lalu penutupnya.
+    static const char* const Songs[] = {"Kampung", "Lumpur", "Sungai", "Gunung", "Pesisir"};
+    for (int I = 0; I < kThemeCount; ++I)
+    {
+        std::vector<float> Song(kSampleRate * 70);
+        MusicMixer Mixer(7);
+        const auto Play = [&](int From, int To, double Energy, double Tension, bool bBroken) { MusicMood M; M.Theme = I; M.Energy = Energy; M.Tension = Tension; M.bBroken = bBroken; for (int T = From * 10; T < To * 10; ++T) { Mixer.Render(Song.data() + T * (kSampleRate / 10), kSampleRate / 10, M, 0.6); } };
+        Play(0, 14, 0.0, 0.0, false); Play(14, 40, 0.6, 0.0, false); Play(40, 50, 0.8, 0.9, false); Play(50, 60, 0.0, 0.0, true);
+        for (MusicNote N : MusicEnding(I, I % 2 == 0)) { N.Time += 60.3; Mixer.Add(N); }
+        for (int T = 600; T < 700; ++T) { Mixer.Render(Song.data() + T * (kSampleRate / 10), kSampleRate / 10, {}, 0.6, false); }
+        if (!WriteWav(Dir + "/MUS_PH_" + Songs[I] + ".wav", Song)) { return 1; }
     }
     AmbientSynth A;
     std::vector<float> Bed(kSampleRate * 20);

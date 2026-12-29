@@ -70,8 +70,8 @@ try {
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
 // ---- Keadaan
-let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, tension = 0, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0, rule: 0, sky: -1 };
-let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0], fell = false, lastWash = 0, rumble = 0, toppleAt = 0;
+let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0, rule: 0, sky: -1 };
+let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0], fell = false, lastWash = 0, rumble = 0, nail = 0, mended = 1, toppleAt = 0;
 const RACE_SEED = 7; // Balap Waktu selalu memakai benih yang sama, jadi waktu bisa dibandingkan
 const OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart', 'Obstacle.Buffalo', 'Obstacle.Bamboo', 'Obstacle.Boat'], ROCK = 2, CART = 5;
 let shape = core.shape(), obstacles = core.obstacles(), riverSpan = null, recorder = null, ghost = null;
@@ -284,10 +284,10 @@ function onCue(q) {
     case Cue.PostCaught: sound.play(Sound.WoodCreak, ...q.pos, 1); sound.play(Sound.HouseImpact, ...q.pos, 0.4); w.burst('mud', ...q.pos, 12, 1.8, 0.05); shake = Math.max(shake, 0.4); say('Notice.PostCaught', 'bad'); break;
     case Cue.BuffaloUp: sound.play(Sound.Buffalo, ...q.pos, 1); w.burst('mud', ...q.pos, 18, 1.6, 0.06); caption('Caption.Buffalo'); say('Notice.Buffalo', 'good'); break;
     case Cue.SectionReached: if (live) { sound.ui(Sound.GrandmaPraise, 0.4); notice(t(`Section.${Sections[q.a]}`), 'good'); } break;
-    case Cue.LegDone: if (live) { sound.ui(Sound.Fanfare, 0.6); say(q.value >= 0.5 ? 'Notice.LegDone' : 'Notice.LegClean', 'good', q.a, Math.round(q.value)); } else if (!guesting()) finishAt = core.clock + 3; break; // latar menu cukup satu etape
+    case Cue.LegDone: if (live) { sound.ui(Sound.Fanfare, 0.6); sound.play(Sound.Cheer, house[0] + 4, house[1] + 5, house[2], 0.7); say(q.value >= 0.5 ? 'Notice.LegDone' : 'Notice.LegClean', 'good', q.a, Math.round(q.value)); } else if (!guesting()) finishAt = core.clock + 3; break; // latar menu cukup satu etape
     case Cue.PhaseChanged:
       if (q.a === Phase.Broken && !q.b) say('Notice.Collapsed', 'bad'); // q.b: perjalanan gagal, jadi tidak ada yang dibangun lagi
-      if (q.a === Phase.Finished) { finishAt = core.clock + (q.b ? 0.6 : 3); if (live && !q.b) { sound.ui(Sound.Fanfare, 0.8); notice(t('Hud.Arrived'), 'good'); } } // q.b: gagal
+      if (q.a === Phase.Finished) { finishAt = core.clock + (q.b ? 0.6 : 3); if (live) { sound.ending(!q.b); sound.play(q.b ? Sound.Groan : Sound.Cheer, house[0] + 4, house[1] + 5, house[2], 1); if (!q.b) notice(t('Hud.Arrived'), 'good'); } } // q.b: gagal
       else if (q.a === Phase.Carrying && fell) { fell = false; sound.play(Sound.GrandmaPraise, ...house, 0.8); w.burst('dust', house[0], house[1], house[2] - 1.5, 16, 1.6, 0.14); say('Notice.Rebuilt', 'good'); }
       break;
     case Cue.Interior: {
@@ -618,7 +618,7 @@ function syncGraphics() {
   for (const name of Object.keys(CHOICES)) { const select = $('fields').querySelector(`select[name=${name}]`); if (select) select.value = prefs.gfx[name]; }
   const scale = $('fields').querySelector('input[name=scale]'); if (scale) { scale.value = prefs.gfx.scale; setText($('scale-value'), `${Math.round(prefs.gfx.scale * 100)}%`); const dynamic = $('fields').querySelector('input[name=dynamic]'); dynamic.checked = prefs.gfx.dynamic; dynamic.disabled = prefs.gfx.policy === 'full'; } showSizes();
 }
-function applyPrefs() { view.world.setHour(prefs.hour); document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); Object.assign(view.world, { flashes: prefs.flash, colorSafe: prefs.colorSafe, calm }); sound.setVolume(prefs.volume); save(); }
+function applyPrefs() { view.world.setHour(prefs.hour); document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); Object.assign(view.world, { flashes: prefs.flash, colorSafe: prefs.colorSafe, calm }); sound.setVolume(prefs.volume); sound.setMusic(prefs.music); save(); }
 $('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'sky') skyNote(prefs.sky); if (name === 'mode' || name === 'tier' || name === 'level') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
   if (name === 'level' || name === 'mode' || name === 'character' || name === 'sky' || !name) travel(() => { if (stage === 'menu') begin('menu'); }); // latarnya menyusul begitu daratannya siap
   if (together()) { party.setProfile({ character: prefs.character, guard: prefs.role === 'guard' }); if (hosting()) party.setSetup(setupOf()); choseAt = performance.now(); }
@@ -755,7 +755,17 @@ function surroundings(dt) {
   const tide = shape.find('Tide'), wash = S[K.Wash], x = S[K.Pos];
   if (tide && wash > 0.05 && lastWash <= 0.05) { const near = 1 - clamp(Math.max(tide.from - x, x - tide.to) / 40, 0, 1); sound.play(Sound.Wave, x, S[K.Pos + 1] + 9, 0, 0.35 + 0.65 * near); if (near > 0.8) caption('Caption.Wave'); }
   lastWash = wash; rumble -= dt;
+  // Rumah yang roboh dipaku lagi beramai-ramai; pukulannya makin rapat menjelang selesai.
+  if (S[K.Phase] === Phase.Broken && !S[K.Failed] && S[K.Repair] > mended) { nail -= dt; if (nail <= 0) { nail = 0.42 - 0.2 * S[K.Repair] + Math.random() * 0.18; sound.play(Sound.Hammer, x + Math.random() * 5 - 2.5, S[K.Pos + 1] + Math.random() * 4 - 2, S[K.Pos + 2], 0.45 + 0.3 * Math.random()); } } mended = S[K.Repair];
   if (S[K.Event] === Event.Boulder && S[K.CartX] > 0 && rumble <= 0) { rumble = 0.5; sound.play(Sound.Rumble, S[K.CartX], core.path(S[K.CartX]), S[K.Pos + 2], 0.9); }
+}
+
+// Musik mengikuti dunia yang tampak dan layar yang dibuka. Selama menggotong, tenaga dan tegangnya datang dari keadaan rumah.
+const song = { place: -1, theme: 0, live: false, hurry: false, energy: 0, mellow: 0 };
+function sing(live, rain) {
+  if (song.place !== S[K.Place]) { song.place = S[K.Place]; song.theme = core.look(song.place); }
+  song.live = live && !$('results').open; song.hurry = racing() || match.mode === DAILY; song.energy = stage === 'menu' ? 0.45 : 0.1; song.mellow = Math.max(prefs.hour === 'night' ? 1 : 0, live ? 0 : 0.6 * rain);
+  sound.mood(song);
 }
 
 // ---- Suasana gambar: tata warna dan cahaya mengikuti cuaca dan waktu, lensa mengikuti layar yang sedang dibuka
@@ -795,8 +805,7 @@ function frame(stamp) {
   }
 
   const { cloud, rain, gale } = view.world.state, live = stage === 'match'; if (dt > 0) surroundings(dt);
-  tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0) + S[K.Topple], 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);
-  sound.ambient({ wind: Math.min(1, 0.25 + 0.3 * cloud + (S[K.Event] === Event.Gust && S[K.Started] ? 0.35 : 0.5 * gale)), rain, river: shape.find('Tide') ? 0.22 : riverSpan ? 1 - clamp(Math.max(riverSpan[0] - S[K.Pos], S[K.Pos] - riverSpan[1]) / 25, 0, 1) : 0, birds: 1 - cloud, music: prefs.music, tension }); sound.update(view.camera, direction);
+  sound.ambient({ wind: Math.min(1, 0.25 + 0.3 * cloud + (S[K.Event] === Event.Gust && S[K.Started] ? 0.35 : 0.5 * gale)), rain, river: shape.find('Tide') ? 0.22 : riverSpan ? 1 - clamp(Math.max(riverSpan[0] - S[K.Pos], S[K.Pos] - riverSpan[1]) / 25, 0, 1) : 0, birds: 1 - cloud }); sing(live, rain); sound.update(view.camera, direction);
   creak -= dt;
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); drawVeil(now); }

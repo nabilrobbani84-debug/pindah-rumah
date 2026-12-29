@@ -365,6 +365,10 @@ void APRAmbience::UpdateSound(const APRGameState& State, float DeltaTime)
     Params.Birds = 1.0 - Cloud;
     Params.Music = Settings ? Settings->MusicVolume : 0.5f;
     Params.Tension = Tension;
+    // Lagu mengikuti dunia, dan iramanya mengikuti keadaan rumah.
+    const PRSim::MusicMood Mood = PRSim::MoodOf(View, View.Pos.X / FMath::Max(1.0, State.GetViewLevel().GoalX()), View.Mode == PRSim::MatchMode::TimeAttack);
+    Params.Theme = Mood.Theme;
+    Params.Energy = bMatch ? Mood.Energy : 0.45;
     Sound->SetAmbient(Params);
 
     // Derit kayu mengikuti seberapa goyah rumah.

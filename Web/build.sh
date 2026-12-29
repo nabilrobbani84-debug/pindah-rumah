@@ -12,7 +12,7 @@ GCC=$(ls -d /usr/include/c++/* | sort -V | tail -1); V=$(basename "$GCC")
 FLAGS=(--target=wasm32 -std=c++20 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -fvisibility=hidden -mbulk-memory -msign-ext -mnontrapping-fptoint -nostdlibinc
   -isystem "$OBJ/inc" -isystem "$GCC" -isystem "/usr/include/x86_64-linux-gnu/c++/$V" -isystem /usr/include/x86_64-linux-gnu -isystem /usr/include -ISource/PRSimCore/Public)
 PIDS=()
-for F in Source/PRSimCore/Private/PR{Body,Bots,Director,HouseCarrying,Interior,Level,Match,Net,Progress,Route,Rules,Score,Session,Synth,Weather}.cpp Web/src/bridge.cpp; do
+for F in Source/PRSimCore/Private/PR{Body,Bots,Director,HouseCarrying,Interior,Level,Match,Music,Net,Progress,Route,Rules,Score,Session,Synth,Weather}.cpp Web/src/bridge.cpp; do
   clang++ "${FLAGS[@]}" -c "$F" -o "$OBJ/$(basename "$F" .cpp).o" & PIDS+=($!)
 done
 clang++ "${FLAGS[@]}" -fno-builtin -c Web/src/runtime.cpp -o "$OBJ/runtime.o" & PIDS+=($!)

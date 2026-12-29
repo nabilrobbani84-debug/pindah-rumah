@@ -221,8 +221,22 @@ for (const id of Object.values(Sound)) for (let variant = 0; variant < 3; varian
   const data = core.sound(id, variant);
   assert(data.length > 200 && data.every((v) => Math.abs(v) <= 1) && data.some((v) => Math.abs(v) > 0.01), `suara ${id}`);
 }
-const bed = core.ambient(16384, { wind: 0.4, rain: 0.5, river: 0.5, birds: 1, music: 0.5, tension: 0.2 });
+const bed = core.ambient(16384, { wind: 0.4, rain: 0.5, river: 0.5, birds: 1 });
 assert(bed.some((v) => v !== 0) && bed.every((v) => Math.abs(v) <= 1), 'latar suara');
+// Pemutar musik dengan jam tiruan: tiap nada dijadwalkan tepat sekali, tidak pernah di masa lalu, dan lagu berlanjut setelah jeda atau penutup.
+{
+  const { makeMusic } = await import('../out/web/js/music.js'), starts = []; let stopped = 0;
+  const param = () => ({ value: 0, setTargetAtTime() {}, cancelScheduledValues() {} }), node = (more = {}) => ({ connect: (to) => to, disconnect() {}, gain: param(), ...more });
+  globalThis.StereoPannerNode = class { connect(to) { return to; } };
+  const context = { currentTime: 0, createGain: () => node(), createBiquadFilter: () => node({ frequency: param() }), createDelay: () => node({ delayTime: param() }), createBuffer: (_, length) => ({ length, copyToChannel(data) { assert(data.length === length && data.every((v) => Math.abs(v) <= 0.86)); } }),
+    createBufferSource: () => node({ start(at) { assert(at >= context.currentTime && at < context.currentTime + 6); starts.push(at); }, stop() { stopped++; } }) };
+  const music = makeMusic(context, node()), run = (seconds, step = 1 / 60) => { const from = starts.length; for (let t = 0; t < seconds; t += step) { context.currentTime += step; music.update(); } return starts.length - from; };
+  assert.equal(run(3), 0, 'volume musik nol berarti tidak ada nada'); music.setVolume(0.5); Object.assign(music.mood, { theme: 2, energy: 0.7 });
+  const smooth = run(20); assert(smooth > 80 && smooth < 400, `nada dalam 20 detik: ${smooth}`); assert(music.bank.size >= core.music.palette(2).length, 'semua bunyi lagu disiapkan');
+  const choppy = run(20, 0.3); assert(Math.abs(choppy - smooth) < smooth * 0.25, 'frame lambat tidak membuat lagu bolong'); assert.equal(new Set(starts).size, starts.length, 'tidak ada nada kembar');
+  context.currentTime += 60; const after = run(1); assert(after > 0 && after < 40, 'setelah tab disembunyikan lagu berlanjut, tidak diborong'); music.ending(true); assert(stopped > 0 || after < 5); assert.equal(run(4), 0, 'tenang selama penutup'); assert(run(6) > 20, 'lagu mulai lagi');
+  music.mood.theme = 4; run(3); assert(music.bank.size <= core.music.palette(4).length + 12, 'bunyi lagu lama dilepas');
+}
 assert.equal(state[K.Pos], before, 'keadaan harus tetap utuh saat memori wasm tumbuh');
 assert.deepEqual(Object.keys(texts.id).sort(), Object.keys(texts.en).sort());
 console.log(`Versi web lolos: ${matches} pertandingan, ${Object.keys(Sound).length} suara, ${Object.keys(texts.id).length} teks.`);

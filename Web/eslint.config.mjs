@@ -1,5 +1,5 @@
 // Aturan lint versi web. Ditulis penuh di sini supaya tidak perlu memasang paket tambahan selain ESLint.
-const browser = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'performance', 'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'crypto', 'atob', 'btoa', 'console', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'matchMedia', 'addEventListener', 'self', 'Event', 'CustomEvent', 'AudioContext', 'TextDecoder', 'TextEncoder', 'WebAssembly', 'ResizeObserver', 'location', 'Image', 'URL', 'HTMLInputElement', 'PannerNode'];
+const browser = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'performance', 'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'crypto', 'atob', 'btoa', 'console', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'matchMedia', 'addEventListener', 'self', 'Event', 'CustomEvent', 'AudioContext', 'TextDecoder', 'TextEncoder', 'WebAssembly', 'ResizeObserver', 'location', 'Image', 'URL', 'HTMLInputElement', 'PannerNode', 'StereoPannerNode'];
 const node = ['console', 'process', 'URL', 'TextEncoder', 'TextDecoder', 'atob', 'btoa', 'globalThis'];
 const names = (list) => Object.fromEntries(list.map((name) => [name, 'readonly']));
 const rules = {

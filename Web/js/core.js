@@ -29,7 +29,7 @@ export const Weathers = [['Weather.Clear', 'Weather.ClearNote'], ['Weather.Cloud
 export const Falling = { Lightning: 0, Coconut: 1 }, Struck = ['Notice.StruckLightning', 'Notice.StruckCoconut', 'Notice.StruckBoulder'];
 export const Items = ['Cabinet', 'Stove', 'Table', 'ChairA', 'ChairB', 'Utensils', 'Jar', 'Photo'];
 export const Sound = { StepDirt: 0, StepMud: 1, StepWood: 2, StepWater: 3, WoodCreak: 4, BambooRub: 5, HouseImpact: 6, FurnitureThud: 7, Clatter: 8, Splash: 9,
-  Chicken: 10, Duck: 11, Shout: 12, GrandmaGasp: 13, GrandmaPraise: 14, Warning: 15, Click: 16, Fanfare: 17, Buffalo: 18, Thunder: 19, Collapse: 20, Rumble: 21, Wave: 22 };
+  Chicken: 10, Duck: 11, Shout: 12, GrandmaGasp: 13, GrandmaPraise: 14, Warning: 15, Click: 16, Fanfare: 17, Buffalo: 18, Thunder: 19, Collapse: 20, Rumble: 21, Wave: 22, Cheer: 23, Groan: 24, Hammer: 25 };
 // Kemajuan: urutannya mengikuti PRProgress.h.
 export const CHARACTERS = 12, WearKinds = ['Sarong', 'Hat', 'Roof'], WEAR_PER_KIND = 6;
 export const WearNames = [['Wear.Sarong', 'Wear.Own', 'Wear.Sarong1', 'Wear.Sarong2', 'Wear.Sarong3', 'Wear.Sarong4', 'Wear.Sarong5'], ['Wear.Hat', 'Wear.Own', 'Wear.Hat1', 'Wear.Hat2', 'Wear.Hat3', 'Wear.Hat4', 'Wear.Hat5'], ['Wear.Roof', 'Wear.Own', 'Wear.Roof1', 'Wear.Roof2', 'Wear.Roof3', 'Wear.Roof4', 'Wear.Roof5']]; // nama jenis, lalu isinya
@@ -101,6 +101,7 @@ export const lobby = {
 
 // Kemajuan pemain adalah objek biasa yang disimpan halaman; setiap perubahannya dihitung PRSimCore. Isinya bisa rusak, jadi selalu dirapikan dulu.
 const ints = (at, names) => new Int32Array(wasm.memory.buffer, at, names.length);
+const readNotes = (count) => { const d = doubles(wasm.pr_notes(), count * 5); return Array.from({ length: count }, (_, i) => ({ at: d[i * 5], voice: d[i * 5 + 1], pitch: d[i * 5 + 2], gain: d[i * 5 + 3], length: d[i * 5 + 4] })); };
 const readInts = (at, names) => Object.fromEntries(Array.from(ints(at, names), (v, i) => [names[i], v]));
 const writeInts = (at, names, from) => ints(at, names).set(names.map((name) => (Number.isFinite(from?.[name]) ? Math.min(2e9, Math.max(-2e9, from[name])) : 0)));
 export const progress = {
@@ -191,5 +192,15 @@ export const core = {
   grip: (i) => Array.from(doubles(wasm.pr_grip(i), 3)),
   post: (i) => Array.from(doubles(wasm.pr_post(i), 3)),
   sound(id, variant) { const at = wasm.pr_sound(id, variant); return new Float32Array(wasm.memory.buffer, at, wasm.pr_sound_len()).slice(); },
-  ambient: (count, p) => new Float32Array(wasm.memory.buffer, wasm.pr_ambient(count, p.wind, p.rain, p.river, p.birds, p.music, p.tension), count).slice(),
+  ambient: (count, p) => new Float32Array(wasm.memory.buffer, wasm.pr_ambient(count, p.wind, p.rain, p.river, p.birds), count).slice(),
+  // Musik: nada-nada sampai waktu until (detik lagu) menurut suasana sekarang. ending menjawab nada penutup, palette semua bunyi satu lagu.
+  music: {
+    restart: () => wasm.pr_music_restart(), // waktu lagu kembali ke nol
+    // live = false: belum ada rumah yang digotong, misalnya di menu dan lemari; energy dipakai apa adanya.
+    compose: (until, { theme, live, hurry, energy, mellow }) => readNotes(wasm.pr_music(until, theme, live ? 1 : 0, hurry ? 1 : 0, energy, mellow)),
+    ending: (theme, won) => readNotes(wasm.pr_music_ending(theme, won ? 1 : 0)),
+    palette: (theme) => readNotes(wasm.pr_music_palette(theme)),
+    note(voice, pitch, length) { const at = wasm.pr_note(voice, pitch, length); return new Float32Array(wasm.memory.buffer, at, wasm.pr_sound_len()).slice(); },
+    mix: (voice) => Array.from(doubles(wasm.pr_voice(voice), 2)), // kerasnya dan letak kiri-kanan
+  },
 };
