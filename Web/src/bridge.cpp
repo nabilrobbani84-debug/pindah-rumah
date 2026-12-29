@@ -6,7 +6,10 @@
 #include "PRSim/PRFace.h"
 #include "PRSim/PRNet.h"
 #include "PRSim/PRProgress.h"
+#include "PRSim/PRReplay.h"
 #include "PRSim/PRSynth.h"
+
+#include <memory>
 
 using namespace PRSim;
 
@@ -97,6 +100,8 @@ struct Game
     std::uint32_t Humans = 0; // bit per slot yang dipegang orang; sisanya bot
     int Human = -1;           // slot milik halaman ini
     int Autopilot = 0;
+    std::unique_ptr<ReplayTape> Tape; // hanya ada selama Balap Waktu yang dimainkan sendiri
+    PlayerInput Asked;                // input terakhir yang direkam
 
     // Tamu tidak menjalankan simulasi: ia menampilkan snapshot host dan hanya memprediksi langkahnya sendiri.
     bool bGuest = false;
@@ -130,6 +135,7 @@ MusicComposer Composer{static_cast<std::uint64_t>(20250817)};
 std::vector<MusicNote> Notes;
 std::vector<double> NoteData;
 Session Party;
+std::vector<std::uint8_t> Incoming; // rekaman yang akan diputar ulang
 char Text[1024]; // penyangga teks dan snapshot dari JavaScript
 std::vector<std::uint8_t> Packet;
 float AmbientBuffer[16384];
@@ -454,6 +460,52 @@ void SetHumanInput(int Slot, double X, double Y, double Lift, double Turn, bool 
     In.bInteract = bInteract;
     In.bPush = bPush;
 }
+void StartSolo(double Seed, int Level, int Mode, int Rule, int Sky, int Team, bool bHuman, bool bGuard, double Difficulty, double Skill)
+{
+    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, 0.035);
+    Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
+    const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
+    for (int I = 0; I < Team; ++I) { G->Sim.AddPlayer(I, I == GuardSlot ? PlayerRole::Guard : PlayerRole::Carrier); }
+    if (!bHuman) { return; }
+    G->Human = 0;
+    G->Humans = 1u;
+    if (G->Sim.GetMode() != MatchMode::TimeAttack || Seed != static_cast<double>(kRaceSeed) || Skill != kCrewSkill) { return; }
+    for (int I = 0; I < 3; ++I) { if (Difficulty == kTierDifficulty[I]) { G->Tape = std::make_unique<ReplayTape>(ReplayHead{Level, Team, I + 1, bGuard}); } }
+}
+// Input pemain yang direkam: yang dipakai simulasi sama persis dengan yang disimpan.
+void Ask(const PlayerInput& In)
+{
+    G->Asked = In;
+    SetHumanInput(G->Human, In.Move.X, In.Move.Y, In.Lift, In.Turn, In.bBrace, In.bInteract, In.bPush);
+}
+bool Request(const ReplayRequest& R)
+{
+    if (!G || G->bGuest || G->Human < 0) { return false; }
+    if (G->Tape && G->Sim.GetPhase() != MatchPhase::Finished) { G->Tape->Request(R); }
+    if (R.Act == ReplayAct::Grab) { return G->Sim.RequestGrab(G->Human, R.Value); }
+    if (R.Act == ReplayAct::Callout) { return G->Sim.RequestCallout(G->Human); }
+    G->Sim.RequestRelease(G->Human);
+    return true;
+}
+// Satu langkah permainan di host: bot berpikir, orang berjalan, lalu simulasi maju.
+void Advance()
+{
+    for (int I = 0; I < kMaxPlayers; ++I)
+    {
+        if (!G->Sim.FindPlayer(I)) { continue; }
+        const std::uint32_t People = G->Autopilot ? G->Humans & ~(1u << G->Human) : G->Humans;
+        if ((People >> I) & 1u) { G->Sim.SetInput(I, G->Inputs[I]); continue; }
+        const BotCommand K = G->Bots[static_cast<size_t>(I)].Think(kStep, G->Sim, People);
+        G->Sim.SetInput(I, K.Input);
+        G->Inputs[I] = K.Input;
+        if (K.Grab >= 0) { G->Sim.RequestGrab(I, K.Grab); }
+        if (K.bRelease) { G->Sim.RequestRelease(I); }
+        if (K.bCallout) { G->Sim.RequestCallout(I); }
+    }
+    WalkHumans();
+    if (G->Tape && G->Sim.GetPhase() != MatchPhase::Finished) { G->Tape->Step(G->Asked); }
+    G->Sim.Step(kStep);
+}
 bool IsPerson(int Slot) { return G && Slot >= 0 && Slot < kMaxPlayers && ((G->Humans >> Slot) & 1u); }
 bool ValidSlot(int Slot) { return Slot >= 0 && Slot < kMaxPlayers; }
 } // namespace
@@ -468,28 +520,67 @@ void PR_EXPORT(pr_boot)() { __wasm_call_ctors(); }
 // Tanpa manusia, semua peran dijalankan bot (dipakai latar menu dan uji).
 void PR_EXPORT(pr_start)(double Seed, int Level, int Mode, int Rule, int Sky, int Team, int bHuman, int bGuard, double Difficulty, double Skill)
 {
-    NewGame(Seed, Level, Mode, Rule, Sky, Difficulty, Skill, 0.035);
-    Team = std::max(kMinPlayers, std::min(kMaxPlayers, Team));
-    const int GuardSlot = bHuman && bGuard ? 0 : Team - 1;
-    for (int I = 0; I < Team; ++I)
-    {
-        G->Sim.AddPlayer(I, I == GuardSlot ? PlayerRole::Guard : PlayerRole::Carrier);
-    }
-    if (bHuman) { G->Human = 0; G->Humans = 1u; }
+    StartSolo(Seed, Level, Mode, Rule, Sky, Team, bHuman != 0, bGuard != 0, Difficulty, Skill);
     G->Buffer.Push(CaptureSnapshot(G->Sim), 0.0);
 }
 
 void PR_EXPORT(pr_input)(double X, double Y, double Lift, double Turn, int bBrace, int bInteract, int bPush)
 {
-    if (G && G->Human >= 0) { SetHumanInput(G->Human, X, Y, Lift, Turn, bBrace != 0, bInteract != 0, bPush != 0); }
+    if (!G || G->Human < 0) { return; }
+    if (G->Tape && std::isfinite(X) && std::isfinite(Y) && std::isfinite(Lift) && std::isfinite(Turn))
+    {
+        PlayerInput In;
+        In.Move = {X, Y, 0.0};
+        In.Lift = Lift;
+        In.Turn = Turn;
+        In.bBrace = bBrace != 0;
+        In.bInteract = bInteract != 0;
+        In.bPush = bPush != 0;
+        Ask(ReplayTape::Rounded(In));
+        return;
+    }
+    SetHumanInput(G->Human, X, Y, Lift, Turn, bBrace != 0, bInteract != 0, bPush != 0);
 }
 
 // Bot memegang kendali slot manusia. Dipakai uji otomatis untuk melewati jalur input yang sama dengan pemain.
-void PR_EXPORT(pr_autopilot)(int bOn) { if (G && G->Human >= 0) { G->Autopilot = bOn; } }
+void PR_EXPORT(pr_autopilot)(int bOn) { if (G && G->Human >= 0) { G->Autopilot = bOn; G->Tape.reset(); } }
 
-int PR_EXPORT(pr_grab)(int Grip) { return G && !G->bGuest && G->Human >= 0 && G->Sim.RequestGrab(G->Human, Grip); }
-void PR_EXPORT(pr_release)() { if (G && !G->bGuest && G->Human >= 0) { G->Sim.RequestRelease(G->Human); } }
-int PR_EXPORT(pr_callout)() { return G && !G->bGuest && G->Human >= 0 && G->Sim.RequestCallout(G->Human); }
+int PR_EXPORT(pr_grab)(int Grip) { return Request({ReplayAct::Grab, Grip}); }
+void PR_EXPORT(pr_release)() { Request({ReplayAct::Release, -1}); }
+int PR_EXPORT(pr_callout)() { return Request({ReplayAct::Callout, -1}); }
+
+// ---- Papan peringkat: rekaman Balap Waktu yang baru selesai, dan pemutarnya di server.
+double PR_EXPORT(pr_race_seed)() { return static_cast<double>(kRaceSeed); }
+double PR_EXPORT(pr_tier)(int Tier) { return kTierDifficulty[std::max(1, std::min(3, Tier)) - 1]; }
+double PR_EXPORT(pr_crew_skill)() { return kCrewSkill; }
+int PR_EXPORT(pr_tape_size)() { return G && G->Tape && G->Tape->IsValid() && G->Sim.GetPhase() == MatchPhase::Finished ? static_cast<int>(G->Tape->Bytes().size()) : 0; }
+const std::uint8_t* PR_EXPORT(pr_tape)() { return G && G->Tape ? G->Tape->Bytes().data() : nullptr; }
+std::uint8_t* PR_EXPORT(pr_tape_room)(int Size) { Incoming.assign(static_cast<size_t>(std::max(0, std::min(static_cast<int>(kMaxReplayBytes), Size))), 0); return Incoming.data(); }
+// Memutar isi pr_tape_room. Hasil: 1 sampai di tujuan (baca pr_race), 0 tidak sampai, -1 rekamannya rusak.
+int PR_EXPORT(pr_replay)()
+{
+    ReplayReader Reader(Incoming.data(), Incoming.size());
+    if (!Reader.IsValid()) { return -1; }
+    const ReplayHead& H = Reader.GetHead();
+    StartSolo(static_cast<double>(kRaceSeed), H.Level, 1, 0, -1, H.Team, true, H.bGuard, kTierDifficulty[H.Tier - 1], kCrewSkill);
+    G->Tape.reset();
+    std::vector<ReplayRequest> Requests;
+    PlayerInput In;
+    while (G->Sim.GetPhase() != MatchPhase::Finished && Reader.Next(Requests, In))
+    {
+        for (const ReplayRequest& R : Requests) { Request(R); }
+        Ask(In);
+        Advance();
+    }
+    const bool bArrived = G->Sim.GetPhase() == MatchPhase::Finished;
+    return (bArrived && Reader.Next(Requests, In)) || !Reader.IsValid() ? -1 : bArrived; // rekaman asli berakhir tepat saat tiba
+}
+int PR_EXPORT(pr_replay_head)(int Field)
+{
+    const ReplayHead H = ReplayReader(Incoming.data(), Incoming.size()).GetHead();
+    const int Values[] = {H.Level, H.Team, H.Tier, H.bGuard};
+    return Field >= 0 && Field < 4 ? Values[Field] : 0;
+}
 
 // ---- Main bersama, sisi host: PRSim::Session memegang aturan lobi, sama seperti GameMode di Unreal.
 char* PR_EXPORT(pr_text)() { return Text; }
@@ -613,20 +704,7 @@ void PR_EXPORT(pr_step)(double Now)
 {
     if (!G) { return; }
     if (G->bGuest) { Predict(Now); return; }
-    for (int I = 0; I < kMaxPlayers; ++I)
-    {
-        if (!G->Sim.FindPlayer(I)) { continue; }
-        const std::uint32_t People = G->Autopilot ? G->Humans & ~(1u << G->Human) : G->Humans;
-        if ((People >> I) & 1u) { G->Sim.SetInput(I, G->Inputs[I]); continue; }
-        const BotCommand K = G->Bots[static_cast<size_t>(I)].Think(kStep, G->Sim, People);
-        G->Sim.SetInput(I, K.Input);
-        G->Inputs[I] = K.Input;
-        if (K.Grab >= 0) { G->Sim.RequestGrab(I, K.Grab); }
-        if (K.bRelease) { G->Sim.RequestRelease(I); }
-        if (K.bCallout) { G->Sim.RequestCallout(I); }
-    }
-    WalkHumans();
-    G->Sim.Step(kStep);
+    Advance();
     for (const Cue& Q : G->Sim.GetCues())
     {
         if (NumCues >= kMaxCues) { break; }

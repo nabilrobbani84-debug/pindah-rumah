@@ -4,6 +4,7 @@ import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Insid
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
 import { makeCareer } from './career.js';
+import { makeBoard } from './board.js';
 import { makeRooms, serverAddress, inviteLink, takeInvite } from './rooms.js';
 import { CHOICES, PRESETS, SCALE, preset, named, recommend, fourK, lighter, risk, native4K } from './quality.js';
 import { makeMonitor } from './monitor.js';
@@ -73,7 +74,6 @@ try {
 // ---- Keadaan
 let stage = 'menu', paused = false, spare = 0, S = null, finishAt = 0, lifted = false, shake = 0, lastIntegrity = 100, creak = 1, order = [], names = [], fits = [], role = 'carrier', seats = '', match = { level: prefs.level, mode: 0, tier: 1, team: 5, day: 0, rule: 0, sky: -1 };
 let lastMode = -1, lastBalance = 0, alarmAt = 0, hitAt = 0, moving = [0, 0], fell = false, lastWash = 0, rumble = 0, nail = 0, mended = 1, toppleAt = 0;
-const RACE_SEED = 7; // Balap Waktu selalu memakai benih yang sama, jadi waktu bisa dibandingkan
 const OBSTACLES = ['Obstacle.Palm', 'Obstacle.Tree', 'Obstacle.Rock', 'Obstacle.Fence', 'Obstacle.Well', 'Obstacle.Cart', 'Obstacle.Buffalo', 'Obstacle.Bamboo', 'Obstacle.Boat'], ROCK = 2, CART = 5;
 let shape = core.shape(), obstacles = core.obstacles(), riverSpan = null, recorder = null, ghost = null;
 const racing = () => stage === 'match' && match.mode === RACE;
@@ -82,7 +82,6 @@ const hosting = () => party?.state === 'host', guesting = () => party?.state ===
 const keys = new Set(), touch = { on: false, stick: null, x: 0, y: 0, look: null, held: new Set() }, pad = makePad();
 let usingPad = false;
 const cam = { yaw: 0, pitch: -20, pivot: new T.Vector3(), distance: 12, snap: true, touched: -9, x: 0, y: 0 };
-const TIERS = [0.35, 0.6, 0.85];
 const nameOf = (slot) => (stage === 'match' && slot === S?.[K.Human] ? t('Web.You') : names[slot] || t(`Character.${order[slot] ?? slot}`));
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const houseYaw = () => { const [w, x, y, z] = [S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]]; return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); };
@@ -128,11 +127,11 @@ function begin(next, started = null) {
   stage = next; spare = 0; finishAt = 0; lifted = false; lastIntegrity = 100; paused = false; cam.snap = true; cam.touched = -9; lastMode = -1; lastBalance = 0; moving = [0, 0]; fell = false; lastWash = 1; rumble = toppleAt = 0; arrivedAt = 0;
   const human = next === 'match', dressing = next === 'wardrobe'; if (!dressing) career.leave();
   match = started ? { level: started.level, mode: started.mode, tier: started.tier, team: started.team, day: started.day, rule: started.rule, sky: started.sky } : human ? plan() : { ...plan(), mode: 0, day: 0, rule: 0 };
-  const { level, mode, tier, team, day, rule, sky } = match, seed = mode === RACE ? RACE_SEED : mode === DAILY ? progress.daily(day).seed : Math.floor(Math.random() * 1e9);
+  const { level, mode, tier, team, day, rule, sky } = match, seed = mode === RACE ? core.raceSeed : mode === DAILY ? progress.daily(day).seed : Math.floor(Math.random() * 1e9);
   dress(started ? started.members : [{ slot: dressing ? -1 : 0, character: prefs.character, name: '', wear: prefs.wear }]); // di lemari pemain digantikan peraga
   seats = '';
-  if (!started) { role = prefs.role; core.start({ seed, level, mode, rule, sky, team: human ? team : 6, human: human || dressing, guard: human && role === 'guard', difficulty: human ? TIERS[tier - 1] : 0.35, skill: 0.8 }); }
-  else if (hosting()) core.startParty({ seed, level, mode, rule, sky, team, difficulty: TIERS[tier - 1], slot: started.slot });
+  if (!started) { role = prefs.role; core.start({ seed, level, mode, rule, sky, team: human ? team : 6, human: human || dressing, guard: human && role === 'guard', difficulty: human ? core.tiers[tier - 1] : 0.35, skill: core.crewSkill }); }
+  else if (hosting()) core.startParty({ seed, level, mode, rule, sky, team, difficulty: core.tiers[tier - 1], slot: started.slot });
   view.world.show(level); survey(); $('veil').hidden = true;
   recorder = human && mode === RACE ? makeRecorder() : null; ghost = recorder && loadGhost(Levels[level]);
   view.figures.setLooks(order, fits); view.house.setRoof(started ? started.roof : prefs.wear[2]); view.world.reset(); core.takeCues(); $('notices').replaceChildren();
@@ -541,6 +540,7 @@ function showResults(score, trip) {
   const opened = story && score.next && match.tier === prefs.unlocked && match.tier < 3; if (opened) prefs.unlocked++; save();
   const hasNext = story && next < Levels.length && levelOpen(prefs.records, next), levelNew = hasNext && !wasOpen;
   if (race && record.fresh) recorder?.save(Levels[match.level]);
+  board.offer(race && !together() ? core.tape() : null, prefs.character, match.level);
   if (document.pointerLockElement) document.exitPointerLock();
   $('stars').innerHTML = Array.from({ length: 5 }, (_, i) => `<svg viewBox="0 0 24 24" class="${i < score.stars ? 'on' : ''}" aria-hidden="true"><path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6Z"/></svg>`).join('');
   $('stars').hidden = race || failed; setText($('results').querySelector('h2'), t(failed ? 'Results.Failed' : 'Results.Title')); $('medals').hidden = !race; if (race) showMedals(score.race.medal);
@@ -597,6 +597,7 @@ function homeNotes() {
   if (faceShown !== String(character)) { faceShown = String(character); $('me-face').replaceChildren(view.studio.picture('face', character)); }
 }
 function buildMenu() {
+  board.translate();
   document.documentElement.lang = prefs.lang; $('loading-text').textContent = t('Menu.Loading');
   for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
   for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t(element.dataset.label));
@@ -623,7 +624,7 @@ function buildLevels() {
   $('route').value = routeText(routeNow()); const { bestMeters, bestLegs } = prefs.progress; setText($('route-note'), [t('Web.RouteNote'), bestMeters ? t('Web.RouteBest', bestMeters.toLocaleString(locale()), bestLegs) : ''].filter(Boolean).join(' '));
   showBoxes(prefs.mode);
 }
-function showBoxes(mode) { $('tiers-box').hidden = $('weather-box').hidden = mode !== 0; $('levels-box').hidden = mode === DAILY || mode === ENDLESS; $('rules-box').hidden = mode !== CHALLENGE; $('route-box').hidden = mode !== ENDLESS; }
+function showBoxes(mode) { $('tiers-box').hidden = $('weather-box').hidden = mode !== 0; $('levels-box').hidden = mode === DAILY || mode === ENDLESS; $('board-open').hidden = !board.usable || mode !== RACE; $('rules-box').hidden = mode !== CHALLENGE; $('route-box').hidden = mode !== ENDLESS; }
 function buildKeys() {
   const rows = [['WASD', 'Web.KeyMove'], ['', 'Web.KeyLook'], ['E', 'Web.KeyGrab'], ['Space', 'Web.KeyLift'], ['C', 'Web.KeyLower'], ['Z X', 'Web.KeyTurn'], ['Shift', 'Web.KeyBrace'], ['Q', 'Web.KeyCallout'], ['F', 'Web.KeyPush'], ['Esc', 'Web.KeyPause']];
   $('keys').replaceChildren(...rows.flatMap(([key, text]) => { const a = document.createElement('div'), b = document.createElement('p'); if (key) { a.className = 'pair'; for (const one of key.split(' ')) { const k = document.createElement('kbd'); k.textContent = usingPad ? keyName(one) : one === 'Space' && prefs.lang === 'id' ? 'Spasi' : one; a.append(k); } } else if (usingPad) { const k = document.createElement('kbd'); k.textContent = t('Web.RightStick'); a.append(k); } else a.textContent = t('Web.Mouse'); b.textContent = t(text); return [a, b]; }));
@@ -891,6 +892,7 @@ function frame(stamp) {
   scriptMs = performance.now() - began;
 }
 
+const board = makeBoard({ $, t, server: self.claude ? '' : server, sound, exact, swatch: view.swatch }); $('board-open').addEventListener('click', () => board.open(guesting() ? party.setup.level : prefs.level));
 const career = makeCareer({ $, t, prefs, save, stored: () => stored, studio: view.studio, sound, amount: (value) => value.toLocaleString(locale()), clock: time, radio, changed(outfit) { view.studio.dress(prefs.character, outfit); view.house.setRoof(outfit[2]); } });
 buildMenu(); applyPrefs(); applyGraphics(); showSizes();
 for (const { level } = plan(); view.world.prepare(level), !view.world.ready(level);) { view.world.work(30); await loaded(70 + 25 * view.world.progress); }

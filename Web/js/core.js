@@ -1,5 +1,5 @@
 // Memuat PRSimCore (WebAssembly) dan memberi nama pada larik keadaannya. Susunannya mengikuti Web/src/bridge.cpp.
-import code from './wasm.js';
+import code, { BUILD } from './wasm.js';
 
 export const STEP = 1 / 60;
 export const Mode = { Free: 0, Carrying: 1, Inside: 2, Down: 3 };
@@ -48,8 +48,7 @@ export const GRIPS = 80, GRIP_SIZE = 6, GRIP_COUNT = 10, ITEMS = 140, ITEM_SIZE 
 const STATE_SIZE = BODIES + BODY_COUNT * BODY_SIZE;
 
 const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
-const { instance } = await WebAssembly.instantiate(bytes, { env: Object.fromEntries(['exp', 'sin', 'cos', 'tan', 'atan', 'atan2', 'acos', 'asin', 'pow', 'log', 'tanh']
-  .map((name) => [name, Math[name]]).concat([['fmod', (a, b) => a % b]])) });
+const { instance } = await WebAssembly.instantiate(bytes, {}); // tanpa impor: hasilnya tidak bergantung pada browser (Web/src/math.cpp)
 const wasm = instance.exports;
 wasm.pr_boot();
 
@@ -162,6 +161,11 @@ export const core = {
   race() { const [items, grandma, house, total, medal] = Array.from({ length: 5 }, (_, i) => wasm.pr_race(i)); return { items, grandma, house, total, medal }; },
   // Fakta perjalanan menurut pemain di slot ini, untuk progress.collect. day lebih dari 0 berarti tantangan harian.
   trip(slot, { tier, people = 1, day = 0 }) { wasm.pr_report(slot, tier, people, day); return readInts(wasm.pr_trip(), TRIP); },
+  // Rekaman input Balap Waktu yang baru selesai dimainkan sendiri, untuk papan peringkat. Kosong bila tidak bisa dinilai.
+  tape() { const size = wasm.pr_tape_size(), at = size && wasm.pr_tape(); return at ? new Uint8Array(wasm.memory.buffer, at, size).slice() : null; },
+  // Memutar rekaman seperti server papan peringkat: 1 sampai di tujuan, 0 tidak sampai, -1 rusak. Menggantikan permainan yang sedang berjalan.
+  replay(tape) { const at = wasm.pr_tape_room(tape.length); new Uint8Array(wasm.memory.buffer).set(tape, at); return wasm.pr_replay(); },
+  build: BUILD, raceSeed: wasm.pr_race_seed(), tiers: [1, 2, 3].map((tier) => wasm.pr_tier(tier)), crewSkill: wasm.pr_crew_skill(),
   medals: (level) => [0, 1, 2].map((i) => wasm.pr_medal(level, i)), // batas detik emas, perak, perunggu
   // base = true: dasar sungai di bawah papan jembatan, pada cuaca kering.
   sample(x, y, base = false) { const d = doubles(wasm.pr_sample(x, y, base ? 1 : 0), 3); return { height: d[0], type: d[1], water: d[2] }; },

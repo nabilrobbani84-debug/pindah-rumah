@@ -5,6 +5,7 @@ from __future__ import annotations
 import array
 import base64
 import csv
+import hashlib
 import json
 import math
 import random
@@ -83,7 +84,14 @@ def pack_asset(asset) -> dict:
 def main() -> None:
     wasm, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    (out / "wasm.js").write_text("// Dihasilkan Web/build.sh dari Source/PRSimCore. Jangan disunting.\nexport default '" + base64.b64encode(wasm.read_bytes()).decode() + "';\n")
+    # BUILD menandai simulasi yang dipakai. Server papan peringkat hanya menerima rekaman dari simulasi yang sama dengan miliknya.
+    core = wasm.read_bytes()
+    build = hashlib.sha256(core).hexdigest()[:12]
+    (out / "wasm.js").write_text("// Dihasilkan Web/build.sh dari Source/PRSimCore. Jangan disunting.\nexport const BUILD = '" + build + "';\nexport default '" + base64.b64encode(core).decode() + "';\n")
+    server = out.parents[1] / "server"
+    server.mkdir(parents=True, exist_ok=True)
+    (server / "core.wasm").write_bytes(core)
+    (server / "build.js").write_text("// Dihasilkan Web/build.sh. Jangan disunting.\nexport const BUILD = '" + build + "';\n")
     packed = {}
     for make in assets.ALL:
         name = make(0).name

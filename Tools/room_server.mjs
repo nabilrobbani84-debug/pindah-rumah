@@ -6,12 +6,19 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.webp': 'image/webp' };
-const PAGES = fileURLToPath(new URL('../out/web/', import.meta.url));
+const PAGES = fileURLToPath(new URL('../out/web/', import.meta.url)), CORE = new URL('../out/server/core.wasm', import.meta.url);
+
+// Penyimpanan SQLite satu Durable Object, dengan bentuk yang dipakai board.js.
+export function memorySql() {
+  const db = new DatabaseSync(':memory:');
+  return { sql: { exec: (command, ...values) => { const rows = db.prepare(command).all(...values); return { toArray: () => rows.map((row) => ({ ...row })) }; } } };
+}
 
 // Jawaban 101 tidak bisa dibuat dengan Response milik Node, jadi dibungkus.
-class WorkerResponse extends Response { constructor(body, init = {}) { super(body, { ...init, status: init.status === 101 ? 200 : init.status }); this.webSocket = init.webSocket; } }
+class WorkerResponse extends Response { constructor(body, init = {}) { super(body, { headers: init.headers, status: init.status === 101 ? 200 : init.status }); this.webSocket = init.webSocket; } }
 class Side {
   constructor() { this.note = null; this.open = true; }
   send(text) { if (!this.open) throw new Error('tertutup'); this.other.deliver?.(text); }
@@ -40,7 +47,7 @@ function namespace(Kind, env) {
   const rooms = new Map();
   const get = (id) => {
     if (!rooms.has(id)) {
-      const sockets = new Map(), ctx = { acceptWebSocket: (ws, tags = []) => sockets.set(ws, tags), getWebSockets: () => [...sockets.keys()], getTags: (ws) => sockets.get(ws) ?? [], storage: env.storage?.(id) };
+      const sockets = new Map(), ctx = { acceptWebSocket: (ws, tags = []) => sockets.set(ws, tags), getWebSockets: () => [...sockets.keys()], getTags: (ws) => sockets.get(ws) ?? [], storage: env.storage() };
       rooms.set(id, { sockets, ctx, object: null });
     }
     const room = rooms.get(id); room.object ??= new Kind(room.ctx, env); return room;
@@ -48,10 +55,10 @@ function namespace(Kind, env) {
   return { idFromName: (name) => name, get: (id) => ({ fetch: (request) => get(id).object.fetch(request), room: () => get(id) }), rooms, sleep: () => { for (const room of rooms.values()) room.object = null; }, cut: () => { for (const room of rooms.values()) { for (const ws of [...room.sockets.keys()]) { room.sockets.delete(ws); ws.open = false; ws.other.ended?.(1006); } room.object = null; } } };
 }
 
-export async function startServer({ port = 0, delay = 0, pages = PAGES, page = (html) => html, origins = '', worker, objects = {}, storage } = {}) {
+export async function startServer({ port = 0, delay = 0, pages = PAGES, page = (html) => html, origins = '', worker, storage = memorySql } = {}) {
   const NodeResponse = globalThis.Response; globalThis.Response = WorkerResponse;
-  worker ??= await import('../Server/worker.js');
-  const env = { ORIGINS: origins, storage }; for (const [binding, name] of Object.entries({ ROOMS: 'RoomObject', ...objects })) if (worker[name]) env[binding] = namespace(worker[name], env);
+  worker ??= await import('../Server/worker.js'); worker.useCore(await WebAssembly.compile(await readFile(CORE)), (await import('../out/server/build.js')).BUILD);
+  const env = { ORIGINS: origins, storage }; env.ROOMS = namespace(worker.RoomObject, env); env.BOARD = namespace(worker.BoardObject, env);
   const ask = (request, body) => worker.default.fetch(new Request(`http://${request.headers.host}${request.url}`, { method: request.method, headers: request.headers, body }), env);
   const later = delay ? (run) => setTimeout(run, delay) : (run) => run();
 

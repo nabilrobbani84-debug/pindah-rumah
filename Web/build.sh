@@ -12,12 +12,12 @@ GCC=$(ls -d /usr/include/c++/* | sort -V | tail -1); V=$(basename "$GCC")
 FLAGS=(--target=wasm32 -std=c++20 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -fvisibility=hidden -mbulk-memory -msign-ext -mnontrapping-fptoint -nostdlibinc
   -isystem "$OBJ/inc" -isystem "$GCC" -isystem "/usr/include/x86_64-linux-gnu/c++/$V" -isystem /usr/include/x86_64-linux-gnu -isystem /usr/include -ISource/PRSimCore/Public)
 PIDS=()
-for F in Source/PRSimCore/Private/PR{Body,Bots,Director,Face,HouseCarrying,Interior,Level,Match,Music,Net,Progress,Route,Rules,Score,Session,Synth,Weather}.cpp Web/src/bridge.cpp; do
+for F in Source/PRSimCore/Private/PR{Body,Bots,Director,Face,HouseCarrying,Interior,Level,Match,Music,Net,Progress,Replay,Route,Rules,Score,Session,Synth,Weather}.cpp Web/src/bridge.cpp; do
   clang++ "${FLAGS[@]}" -c "$F" -o "$OBJ/$(basename "$F" .cpp).o" & PIDS+=($!)
 done
-clang++ "${FLAGS[@]}" -fno-builtin -c Web/src/runtime.cpp -o "$OBJ/runtime.o" & PIDS+=($!)
+for F in runtime math; do clang++ "${FLAGS[@]}" -fno-builtin -c Web/src/$F.cpp -o "$OBJ/$F.o" & PIDS+=($!); done
 for P in "${PIDS[@]}"; do wait "$P"; done
-wasm-ld --no-entry --gc-sections --strip-all -z stack-size=262144 --allow-undefined "$OBJ"/*.o -o "$OBJ/core.wasm"
+wasm-ld --no-entry --gc-sections --strip-all -z stack-size=262144 "$OBJ"/*.o -o "$OBJ/core.wasm"
 python3 Web/pack.py "$OBJ/core.wasm" "$DIST/js"
 # PR_SERVER: alamat server main bersama (https://...), atau titik bila halaman ini disajikan server itu sendiri. Lihat Server/README.md.
 [[ "${PR_SERVER:-}" =~ ^(\.|https?://[A-Za-z0-9.:-]+)?$ ]] || { echo "PR_SERVER harus berupa https://alamat atau titik." >&2; exit 1; }

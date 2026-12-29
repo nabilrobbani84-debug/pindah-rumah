@@ -15,8 +15,8 @@ const RATE = 60, BURST = 180;            // pesan per detik per halaman; permain
 const LATE_AFTER = 1.2, IN_FLIGHT = 4;   // halaman yang tertinggal selama ini hanya dikirimi keadaan terakhir
 
 const size = (value) => new TextEncoder().encode(JSON.stringify(value)).length;
-async function nameOf(code, key) {
-  const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${code}/${key}`));
+export async function hexOf(text) {
+  const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(sum, 0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -58,7 +58,7 @@ export class Room {
     if (t !== 'hi' || typeof k !== 'string' || k.length < 16 || k.length > 64) { this.refuse(conn, Close.Bad); return; }
     if (v !== PROTOCOL) { this.refuse(conn, Close.Old); return; }
     this.waiting.delete(conn); this.entering.add(conn); // salam kedua dari sambungan yang sama diabaikan
-    const peer = await nameOf(this.code, k); if (!this.entering.delete(conn)) return; // terputus selagi namanya dihitung
+    const peer = await hexOf(`${this.code}/${k}`); if (!this.entering.delete(conn)) return; // terputus selagi namanya dihitung
     const old = this.people.get(peer), others = this.people.size - (old ? 1 : 0), now = this.clock();
     if (make && others > 0 && this.maker !== peer) { conn.close(Close.Taken); return; }
     if (!make && !old && others === 0 && now - this.emptyAt > GRACE) { conn.close(Close.NoRoom); return; }

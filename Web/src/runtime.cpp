@@ -1,5 +1,5 @@
 // Runtime C/C++ minimal untuk WebAssembly tanpa libc: hanya yang dipakai PRSimCore.
-// Fungsi matematika yang tidak punya instruksi wasm diimpor dari Math milik JavaScript.
+// Fungsi matematikanya di math.cpp.
 #include <cstddef>
 #include <cstdint>
 #include <new>
