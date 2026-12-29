@@ -12,7 +12,7 @@ Gim kooperatif berbasis fisika untuk 4 sampai 8 pemain, terinspirasi tradisi Bug
 | Modul Unreal (jaringan, karakter, rumah, level, HUD, audio) | **BELUM SELESAI**: kode lengkap, belum pernah dikompilasi dengan Unreal |
 | Aset 3D | Gim masih memakai bentuk dasar. 20 aset dasar sudah diekspor ke FBX, belum diimpor ke Unreal |
 | Build Windows | **BELUM SELESAI** |
-| Versi web (sendiri bersama bot, atau sampai 8 orang) | Lima dunia; lima preset grafis dari Performa Optimal sampai 4K Sinematik, dengan resolusi yang tidak turun sendiri; delapan cuaca, termasuk badai petir; rumah bisa roboh dan dibangun lagi; mode Cerita, Balap Waktu, dan Tantangan Harian; tingkat, koin, lemari, dan pencapaian; papan ketik, sentuh, dan gamepad. Bisa dimainkan sebagai artefak claude.ai. Main bersama baru diuji di jaringan tiruan; gambar dan suara masih sementara |
+| Versi web (sendiri bersama bot, atau sampai 8 orang) | Lima dunia; lima preset grafis dari Performa Optimal sampai 4K Sinematik, dengan resolusi yang tidak turun sendiri; delapan cuaca, termasuk badai petir; rumah bisa roboh dan dibangun lagi; mode Cerita, Balap Waktu, Tantangan Harian, Tantangan dengan delapan aturan khusus, dan Tanpa Akhir; tingkat, koin, lemari, dan pencapaian; papan ketik, sentuh, dan gamepad. Bisa dimainkan sebagai artefak claude.ai. Main bersama baru diuji di jaringan tiruan; gambar dan suara masih sementara |
 
 Rincian ada di [DEVELOPMENT_ROADMAP.md](Documentation/DEVELOPMENT_ROADMAP.md).
 

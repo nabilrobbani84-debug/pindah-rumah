@@ -268,6 +268,35 @@ PR_TEST(Match_BotMemutariRumahMenujuPegangannya)
     }
 }
 
+// Pemimpin yang berkali-kali terpeleset kembali ke pegangan yang sama. Bot menata diri terhadap tempat itu, bukan bolak-balik
+// antara tempat bawaannya saat pemimpin jatuh dan formasi yang benar saat ia memegang lagi.
+PR_TEST(Match_BotMenungguPemimpinDiTempatIaJatuh)
+{
+    for (int Human = 0; Human < kGripCount; ++Human)
+    {
+        LedTeam T(4, 1, 30.0, false);
+        const HouseCarryingSystem& H = T.Sim.GetHouse();
+        PlayerInput Down; Down.Lift = -1.0;
+        int Ready = 0, Rounds = 0;
+        for (int I = 0; I < 60 * 40; ++I)
+        {
+            const bool bHold = I % 240 < 100; // memegang kurang dari dua detik, lalu lepas lebih dari dua detik
+            if (bHold && T.Sim.FindPlayer(0)->Mode == PlayerMode::Free)
+            {
+                T.Sim.SetFreePosition(0, H.WorldPoint(HouseCarryingSystem::GripLocal(Human, H.GetTuning())));
+                T.Sim.RequestGrab(0, Human);
+            }
+            if (!bHold && T.Sim.FindPlayer(0)->Mode == PlayerMode::Carrying) { T.Sim.RequestRelease(0); }
+            T.Sim.SetInput(0, Down);
+            T.StepBots();
+            if (I < 60 * 20 || I % 240 != 98) { continue; }
+            ++Rounds;
+            Ready += H.NumCarriers() == 3 && Bot::Misplaced(T.Sim, 3) < 0 ? 1 : 0;
+        }
+        EXPECT_TRUE(Rounds > 3 && Ready == Rounds);
+    }
+}
+
 // Bot yang lama gagal mencapai pegangannya mengambil yang terdekat. Dulu pegangan itu langsung dilepas lagi karena berat sebelah,
 // berulang-ulang tanpa henti, dan tim empat orang tidak pernah bisa mengangkat rumah lagi.
 PR_TEST(Match_BotYangLamaTersesatTetapMemegang)

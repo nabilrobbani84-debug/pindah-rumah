@@ -1,25 +1,25 @@
 # Rencana dan Hasil Pengujian
 
-Terakhir dijalankan 29 Desember 2026. Playtest bot berasal dari 28 Desember dan baris Unreal dari 25 dan 27 Desember.
+Terakhir dijalankan 29 Desember 2026. Baris Unreal berasal dari 25 dan 27 Desember.
 
 ## Ringkasan
 
 | Jenis | Alat | Hasil |
 |---|---|---|
-| Unit dan fungsional | `Tools/test_core.sh` | 124 dari 124 tes lulus |
+| Unit dan fungsional | `Tools/test_core.sh` | 143 dari 143 tes lulus |
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
-| Main bersama versi web | `Web/test_party.mjs` | Delapan perjalanan penuh (4, 5, dan 8 orang, lima level, tiga mode, cuaca pilihan) pada jaringan tiruan, termasuk pakaian dan hadiah tiap tamu; claude.ai sungguhan **BELUM DIUJI** |
-| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 23 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, bayangan, pemetaan gamepad, pilihan grafis, kebijakan resolusi, ukuran kanvas, saran, peringatan, dan pemantau kinerja |
-| Gambar versi web | Playwright, dilihat satu per satu | Lima level; cerah, hujan deras, badai, kabut; siang, sore, senja, malam; tiga preset dan setelan paling ringan; ponsel tiruan. Tanpa galat di konsol |
+| Main bersama versi web | `Web/test_party.mjs` | Sembilan perjalanan penuh (4, 5, dan 8 orang, lima level, empat mode, cuaca pilihan) dan satu jalur Tanpa Akhir pada jaringan tiruan, termasuk pakaian, hadiah tiap tamu, dan tamu yang terputus di tengah jalur; dua jendela browser untuk kedua mode baru; claude.ai sungguhan **BELUM DIUJI** |
+| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 23 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, aturan Mode Tantangan, kode jalur dan pergantian etape, bayangan, pemetaan gamepad, pilihan grafis, kebijakan resolusi, ukuran kanvas, saran, peringatan, dan pemantau kinerja |
+| Gambar versi web | Playwright, dilihat satu per satu | Lima level; cerah, hujan deras, badai, kabut; siang, sore, senja, malam; semua preset dan setelan paling ringan; etape Tanpa Akhir di kelima alam; ponsel tiruan. Tanpa galat di konsol |
 | Setelan grafis | Playwright | Pilihan utama dan preset diterapkan dan tersimpan; 4K menghasilkan kanvas 3840 x 2160 dan tidak turun walau perangkat lambat; saran muncul dan bisa diterapkan |
 | Kinerja versi web | Playwright, versi lama dan baru berselang-seling | Prosesor, waktu gambar, memori, pergantian level, shader baru, dan sesi panjang; lihat [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
 | Gambar tidak berubah | Perbandingan piksel lama dan baru | Lima level, siang, senja, malam, hujan, kabut, dan badai |
 | Dua belas tokoh | Playwright | Semuanya bisa dipilih dan masuk permainan tanpa galat |
 | Laju frame dan VRAM versi web | Kartu grafis sungguhan | **BELUM DIUJI** |
 | Lint | `Tools/lint.sh` | Lolos: ESLint, sintaks Python dan bash |
-| Playtest bot | `pr_playtest` | 2.550 dari 2.550 perjalanan selesai di lima level dan dua mode |
-| Teks | `Tools/check_strings.py` | 485 kunci lengkap dalam 2 bahasa |
+| Playtest bot | `pr_playtest` | 2.400 dari 2.400 perjalanan Cerita dan Balap Waktu selesai; 7.200 perjalanan Tantangan dan 300 jalur Tanpa Akhir tanpa ada yang macet |
+| Teks | `Tools/check_strings.py` | 538 kunci lengkap dalam 2 bahasa |
 | Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 21 aset |
 | Berkas FBX | `Tools/Blender/check_fbx.py` | 21 dari 21 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
 | Pemeriksaan sintaks modul Unreal | Tiruan API buatan sendiri | 23 berkas lolos di g++ dan clang |
@@ -60,10 +60,10 @@ Bot tidak curang: mereka memakai input dan permintaan yang sama dengan pemain. K
 | Penyeberangan Sungai | 0,95 | 4 | 6 dari 6 | 204 | 96,5 | 4,6° | 5,7 | 0,0 | 9.002 | 4,50 |
 | Penyeberangan Sungai | 0,95 | 5 | 6 dari 6 | 202 | 97,8 | 4,3° | 8,7 | 0,0 | 9.191 | 4,67 |
 | Penyeberangan Sungai | 0,95 | 8 | 6 dari 6 | 204 | 100,0 | 4,6° | 5,5 | 0,0 | 9.193 | 4,67 |
-| Penyeberangan Sungai | 0,80 | 4 | 12 dari 12 | 212 | 92,8 | 12,8° | 6,4 | 0,2 | 8.578 | 4,17 |
-| Penyeberangan Sungai | 0,80 | 5 | 12 dari 12 | 209 | 97,5 | 7,4° | 7,0 | 0,0 | 9.130 | 4,50 |
+| Penyeberangan Sungai | 0,80 | 4 | 12 dari 12 | 214 | 92,9 | 12,8° | 6,5 | 0,2 | 8.550 | 4,17 |
+| Penyeberangan Sungai | 0,80 | 5 | 12 dari 12 | 207 | 97,7 | 7,4° | 7,1 | 0,0 | 9.074 | 4,50 |
 | Penyeberangan Sungai | 0,80 | 8 | 12 dari 12 | 208 | 99,6 | 4,9° | 6,1 | 0,0 | 9.067 | 4,42 |
-| Penyeberangan Sungai | 0,25 | 4 | 24 dari 24 | 261 | 69,7 | 22,0° | 14,4 | 1,0 | 6.332 | 2,50 |
+| Penyeberangan Sungai | 0,25 | 4 | 24 dari 24 | 267 | 67,9 | 22,0° | 14,5 | 1,2 | 6.133 | 2,42 |
 | Penyeberangan Sungai | 0,25 | 5 | 24 dari 24 | 227 | 87,4 | 11,1° | 10,5 | 0,1 | 7.895 | 3,46 |
 | Penyeberangan Sungai | 0,25 | 8 | 24 dari 24 | 227 | 96,6 | 9,6° | 6,8 | 0,1 | 8.538 | 4,00 |
 | Kampung Gunung | 0,95 | 4 | 6 dari 6 | 245 | 54,2 | 12,3° | 11,2 | 0,8 | 5.644 | 2,00 |

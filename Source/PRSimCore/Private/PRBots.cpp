@@ -205,7 +205,7 @@ BotCommand Bot::Think(double Dt, const MatchSim& M, std::uint32_t Humans)
 
     LostTime = std::max(0.0, LostTime + (P->Mode == PlayerMode::Carrying ? -0.5 : 1.0) * NextThink);
     if (LostTime > 3.0 * kLost) { LostTime = 0.0; } // yang terdekat pun tidak berhasil: coba lagi tempat yang semestinya
-    bSettled = LostTime > 0.0 && LostTime < 2.0 * kLost && (bSettled || LostTime > kLost);
+    bSettled = LostTime > kLost || (bSettled && LostTime > 0.0);
     const Lead L = ReadLead(M, Humans);
     switch (P->Mode)
     {
@@ -231,11 +231,12 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
     const HouseCarryingSystem& H = M.GetHouse();
     int Grip = Total <= 3 ? kGripOrderThree[Rank % 3] : kGripOrder[Rank % kGripCount];
     const auto Open = [&](int G) { return !H.GetCarriers()[G].IsActive() && IsReachable(M, G); };
-    // Pegangan kosong yang terdekat dari pemain sungguhan disisakan untuk pemain itu.
+    // Pegangan kosong yang terdekat dari pemain sungguhan disisakan untuk pemain itu, juga selagi ia terjatuh.
     std::uint32_t Reserved = 0;
+    int Coming = 0;
     for (const MatchPlayer& O : M.GetPlayers())
     {
-        if (!O.IsActive() || O.Id == Id || O.Role != PlayerRole::Carrier || O.Mode != PlayerMode::Free || !((Humans >> O.Id) & 1u)) { continue; }
+        if (!O.IsActive() || O.Id == Id || O.Role != PlayerRole::Carrier || O.Mode == PlayerMode::Carrying || !((Humans >> O.Id) & 1u)) { continue; }
         double Best = kYieldRange;
         int Nearest = -1;
         for (int G = 0; G < kGripCount; ++G)
@@ -244,7 +245,7 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
             const double Dist = (H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())) - O.Pos).Length2D();
             if (Dist < Best) { Best = Dist; Nearest = G; }
         }
-        if (Nearest >= 0) { Reserved |= 1u << Nearest; }
+        if (Nearest >= 0) { Reserved |= 1u << Nearest; ++Coming; }
     }
     // Tanpa pemimpin, orang terakhir mengisi celah yang membuat rumah seimbang bila tempat biasanya terpakai atau tidak cocok lagi.
     if (Leader.Present == 0)
@@ -257,13 +258,13 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
             for (int G = 0; G < kGripCount && Best && !bFits; ++G) { if ((Best & ~Held) & (1u << G)) { Grip = G; } }
         }
     }
-    // Semua pengangkat manusia sudah memilih tempat: bot mengisi sisa formasi yang paling seimbang terhadap mereka.
-    if (Leader.Present > 0 && Leader.Holding == Leader.Present)
+    // Semua pengangkat manusia sudah memegang atau hampir memegang: bot mengisi sisa formasi yang paling seimbang terhadap mereka.
+    if (Leader.Present > 0 && Leader.Holding + Coming == Leader.Present)
     {
         const Holders Now = ReadHolders(M, Humans);
-        std::uint32_t Empty = BestFormation(M, Now.Human, Now.Carriers) & ~Now.All;
+        std::uint32_t Empty = BestFormation(M, Now.Human | Reserved, Now.Carriers) & ~(Now.All | Reserved);
         int Before = 0;
-        for (const MatchPlayer& O : M.GetPlayers()) { Before += O.IsActive() && O.Id < Id && O.Role == PlayerRole::Carrier && O.Mode == PlayerMode::Free ? 1 : 0; }
+        for (const MatchPlayer& O : M.GetPlayers()) { Before += O.IsActive() && O.Id < Id && O.Role == PlayerRole::Carrier && O.Mode == PlayerMode::Free && !((Humans >> O.Id) & 1u) ? 1 : 0; }
         for (; Before > 0 && Empty; --Before) { Empty &= Empty - 1; }
         for (int G = 0; G < kGripCount; ++G) { if (Empty & (1u << G)) { Grip = G; break; } }
     }
@@ -328,8 +329,8 @@ BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
     if (bGrounded && L.Holding == L.Present)
     {
         const std::uint32_t Best = BestFormation(M, Now.Human, Now.Carriers);
-        const bool bGoodEnough = CountBits(Now.All) >= Now.Carriers && WorstShare(H, Now.All) < 1.12 * WorstShare(H, Best);
-        if (Best && !bGoodEnough && !bSettled && !((Best >> Grip) & 1u)) { Out.bRelease = true; return Out; }
+        const bool bGoodEnough = CountBits(Now.All) >= Now.Carriers && WorstShare(H, Now.All) < (bSettled ? 1.0 / kLopsided : 1.12) * WorstShare(H, Best);
+        if (Best && !bGoodEnough && !((Best >> Grip) & 1u)) { Out.bRelease = true; return Out; }
     }
     const bool bCallout = M.GetCalloutTime() > 0.0;
     if (L.Want.Lift < -0.5 && !bCallout) { WaitTime = 0.0; return Out; }

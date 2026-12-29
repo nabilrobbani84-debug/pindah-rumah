@@ -16,6 +16,18 @@ Semua halaman ditulis dengan Slate. Tampilannya **belum pernah dilihat di Unreal
 | Setelan | Mutu gambar, suara, musik, kamera, ukuran HUD, aksesibilitas, bahasa |
 | Hasil | Bintang, lima nilai, jumlah, dan status tantangan berikutnya |
 
+Mode di versi web:
+
+| Mode | Pilihan di menu | Yang khusus saat bermain |
+|---|---|---|
+| Cerita | Level, cuaca, tantangan | |
+| Balap Waktu | Level | Selisih dengan rekor dan bayangan |
+| Tantangan Harian | Tidak ada; semuanya dari tanggal | Sasaran hari ini |
+| Tantangan | Level dan satu dari delapan aturan; yang sudah lulus bertanda centang, dan aturan hari ini diberi tanda | Nama aturan di bawah cuaca |
+| Tanpa Akhir | Kode jalur empat angka, tombol Acak dan Jalur Hari Ini | Nomor etape dan jarak total; layar tertutup sebentar dengan nama etape berikutnya |
+
+Tamu melihat pilihan host, tetapi tidak bisa mengubahnya.
+
 Setelan grafis versi web:
 
 | Pilihan | Isi |

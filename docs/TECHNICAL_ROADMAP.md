@@ -22,7 +22,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 | 4 | **Dunia 3 sampai 5, cuaca, dan rumah roboh.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir; delapan cuaca; rumah roboh bila keseimbangan gagal | Tiap dunia punya mekanik dan uji penyelesaian sendiri; cuaca dan roboh selalu didahului peringatan | Selesai di browser (28 Desember 2026); Unreal belum menggambar dunia, cuaca, dan roboh |
 | 5 | **Gambar versi web.** Preset sampai 4K, tekstur PBR, cahaya dan bayangan, air, tumbuhan, rumah, dan tokoh | Perbandingan gambar sebelum dan sesudah; setelan tersimpan; aturan permainan tidak berubah | Selesai di browser (29 Desember 2026); laju frame di kartu grafis dan ponsel sungguhan belum diukur |
 | 6 | **Kinerja versi web.** Beban prosesor dan kartu grafis, ganti level tanpa macet, kebijakan resolusi, pemantau | Angka sebelum dan sesudah dari alat yang sama; gambar tidak berubah; aturan permainan tidak berubah | Selesai di browser (29 Desember 2026); FPS di kartu grafis dan ponsel sungguhan belum diukur |
-| 7 | **Mode Tantangan dan Tanpa Akhir** | Seed yang sama menghasilkan rintangan yang sama | Belum mulai |
+| 7 | **Mode Tantangan dan Tanpa Akhir.** Delapan aturan khusus; jalur dari kode yang makin berat | Seed yang sama menghasilkan rintangan yang sama | Selesai di browser (29 Desember 2026); Unreal belum menampilkan kedua mode |
 | 8 | **Polesan suara dan layar.** Ekspresi, musik bernuansa Nusantara, menu utama baru | Dinilai orang sungguhan; laju frame tidak turun | Belum mulai |
 | 9 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
 | 10 | **Pembuktian di perangkat nyata.** Mengukur dan menyetel di PC dan ponsel sungguhan | 60 FPS di PC sasaran, 30 FPS atau lebih di ponsel menengah, diukur di perangkatnya | Belum mulai |
@@ -71,7 +71,7 @@ Hasil: pemimpin tiruan menyelesaikan 80 dari 80 perjalanan (tim 4 sampai 8, gaya
 
 **Belum diuji:** orang sungguhan, terutama apakah harga dan laju naik tingkatnya terasa pas. Angkanya diukur dari 480 perjalanan bot: sekitar 92 koin dan 324 XP per perjalanan Cerita, serta 75 sampai 79 koin dan 235 XP per Balap Waktu.
 
-**Batasannya.** Kemajuan hanya ada di satu peramban, dan pemain yang paham bisa mengubah simpanannya sendiri. Itu tidak merugikan orang lain karena isinya hanya penampilan. Papan peringkat (tonggak 7) harus menghitung ulang di server.
+**Batasannya.** Kemajuan hanya ada di satu peramban, dan pemain yang paham bisa mengubah simpanannya sendiri. Itu tidak merugikan orang lain karena isinya hanya penampilan. Papan peringkat (tonggak 9) harus menghitung ulang di server.
 
 ### Rincian tonggak 4
 
@@ -116,6 +116,20 @@ Simulasi inti tidak berubah di tonggak ini.
 
 Simulasi inti tidak berubah di tonggak ini.
 
+### Rincian tonggak 7
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| Delapan aturan Mode Tantangan, kelulusan per level, aturan hari ini | `PRRules.h`, `PRRules.cpp`, `PRMatch.cpp`, `PRProgress.cpp` | `TestAturan.cpp`: tiap aturan selesai di tiap level, dan tiap aturan benar-benar mengubah permainan |
+| Jalur Tanpa Akhir dari kode, makin berat, istirahat, dan akhir | `PRRoute.h`, `PRRoute.cpp`, `PRMatch.cpp` | `TestRute.cpp`: kode yang sama memberi jalan, rintangan, cuaca, dan kejadian yang sama; semua bentuk etape wajar dan dilewati bot |
+| Daratan untuk etape yang dirakit, disiapkan saat etape sebelumnya dimainkan | `legs.js`, `land.js`, `ground.js`, `world.js`, `main.js` | Kelima alam dilihat di browser; beban dan memori diukur, lihat PERFORMANCE_REPORT |
+| Pilihan aturan dan kode jalur, HUD, layar hasil, dua pencapaian | `main.js`, `career.js`, `index.html` | Menu sampai hasil di layar lebar dan ukuran ponsel, dua bahasa |
+| Main bersama membawa aturan, kode jalur, dan pergantian etape | `party.js` versi 6 | `Web/test_party.mjs`: satu perjalanan Tantangan, dan satu jalur dengan tamu yang terputus lalu kembali; dua jendela browser untuk kedua mode sampai layar hasil |
+| Bot tidak lagi memegang dan melepas tanpa henti | `PRBots.cpp` | Dua uji baru; yang pertama memeriksa 180 susunan, dan 97 di antaranya macet di kode lama. 9.900 perjalanan bot diulang tanpa ada yang macet |
+| Benda tidak lagi hitam di mutu tekstur Rendah | `bake.js` | Semua bahan diperiksa di browser |
+
+**Belum diuji:** orang sungguhan, terutama apakah aturan dan laju bertambah beratnya jalur terasa pas. Kampung Gunung dengan empat orang tetap yang terberat.
+
 ## Kinerja
 
 | Hal | Sekarang | Anggaran |
@@ -123,7 +137,7 @@ Simulasi inti tidak berubah di tonggak ini.
 | Segitiga, Performa | sampai 1,14 juta | 1 juta |
 | Segitiga, Ultra | sampai 1,91 juta | 2 juta |
 | Panggilan gambar, Performa dan Ultra | sampai 325 dan 513 | 300 dan 500 |
-| Unduhan pertama, terkompresi | sekitar 1030 KB ditambah three.js | 1,5 MB |
+| Unduhan pertama, terkompresi | sekitar 1060 KB ditambah three.js | 1,5 MB |
 | Langkah simulasi | 0,01 ms | 0,2 ms |
 
 Anggaran segitiga dan panggilan gambar dinaikkan di tonggak 5, dan baru sah setelah diukur di perangkat nyata. Kompresi tekstur belum dibutuhkan: semua tekstur dibuat dari rumus saat memuat. Bila nanti memakai berkas gambar, formatnya KTX2.
@@ -147,7 +161,7 @@ Papan peringkat mingguan juga butuh server ini. Skor yang dikirim browser bisa d
 
 | Risiko | Penanganan |
 |---|---|
-| Pembungkus Unreal belum memuat level dan mode baru, jadi versi browser makin jauh di depan | Dikejar setelah kompilasi pertama di Windows berhasil |
+| Pembungkus Unreal belum memuat level, cuaca, dan mode baru, jadi versi browser makin jauh di depan | Dikejar setelah kompilasi pertama di Windows berhasil |
 | Skor Balap Waktu mudah meraih emas bagi tim besar | Batas medali ditinjau setelah uji dengan orang sungguhan |
 | Kelancaran di ponsel belum diketahui, dan preset Performa kini lebih berat daripada mutu Tinggi yang lama | Resolusi tidak pernah turun diam-diam; pemantau menyarankan pilihan yang lebih ringan; pemilik mencoba di ponselnya |
 | Bot yang terlalu pintar membuat gim terasa main sendiri | Bot mengikuti dan menyeimbangkan, tidak menentukan arah |

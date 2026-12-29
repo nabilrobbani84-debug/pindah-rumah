@@ -68,9 +68,9 @@ Kemiringan punya tiga tahap: stabil, goyah (5 derajat), dan bahaya (7,5 derajat)
 | Cerita **(ada)** | Dunia berurutan, dua bintang membuka yang berikutnya. Kelima dunia sudah ada | 2 |
 | Balap Waktu **(ada)** | Level yang sudah terbuka, tanpa kejadian acak, bayangan waktu terbaik | 2 |
 | Tantangan Harian **(ada)** | Level, rintangan, dan satu sasaran dari tanggal; sama untuk semua orang | 3 |
-| Tantangan | Aturan khusus per hari, misalnya hujan terus atau tanpa kuda-kuda | 5 |
-| Tanpa Akhir | Potongan jalur yang makin sulit sampai rumah ambruk | 5 |
-| Main Bersama | 2 sampai 4 orang, bot mengisi sisanya **(ada, di claude.ai)** | 7 untuk kode ruang |
+| Tantangan **(ada)** | Satu aturan khusus di level mana pun; dua bintang berarti lulus. Tiap hari satu aturan memberi hadiah tambahan | 7 |
+| Tanpa Akhir **(ada)** | Etape demi etape yang makin berat, sampai rumah tidak bisa dibangun lagi. Kode jalur yang sama memberi jalur yang sama | 7 |
+| Main Bersama | 2 sampai 4 orang, bot mengisi sisanya **(ada, di claude.ai)**. Berlaku untuk semua mode | 9 untuk kode ruang |
 
 Di Balap Waktu, barang jatuh menambah 5 detik, nenek jatuh 5 detik, nenek pingsan 10 detik, dan rumah rusak sampai 20 detik. Medalinya:
 
@@ -81,6 +81,29 @@ Di Balap Waktu, barang jatuh menambah 5 detik, nenek jatuh 5 detik, nenek pingsa
 | Penyeberangan Sungai | 2:52 | 3:25 | 4:20 |
 | Kampung Gunung | 3:15 | 3:50 | 4:55 |
 | Kampung Pesisir | 3:15 | 3:50 | 4:55 |
+
+### Mode Tantangan
+
+| Aturan | Yang berubah |
+|---|---|
+| Hujan Seharian | Hujan deras dari awal sampai tujuan |
+| Tanpa Kuda-kuda | Kuda-kuda tidak berlaku |
+| Belum Sarapan | Tenaga habis 1,8 kali lebih cepat dan pulih lebih lambat |
+| Lumbung Penuh | Rumah 35% lebih berat, terutama terasa di tim besar |
+| Kayu Tua | Kerusakan rumah dua kali lipat |
+| Lantai Licin | Gesekan perabot dengan lantai tinggal separuh |
+| Hari Pasar | Kejutan di jalan datang sampai empat kali lebih sering |
+| Satu Kesempatan | Rumah roboh sekali, perjalanan gagal |
+
+Kelulusan dicatat per aturan dan per level. Lulus pertama kali memberi 25 koin, dan aturan hari ini memberi 40 koin lagi sekali sehari. Lulus kedelapan aturan membuka pencapaian Tahan Uji.
+
+### Mode Tanpa Akhir
+
+- **Jalur** dirakit dari kode empat angka. Kode yang sama selalu memberi jalan, rintangan, cuaca, dan kejadian yang sama di semua perangkat, jadi teman bisa saling menantang. Jalur Hari Ini memakai kode dari tanggal.
+- **Etape** sepanjang 80 sampai 135 meter meminjam alam salah satu dari lima dunia, dan tidak pernah dua kali berturut-turut.
+- **Makin berat:** setiap etape menambah kesulitan, kerusakan, dan rasa lelah. Kayu juga melapuk pelan, jadi berlama-lama ada harganya.
+- **Istirahat** di ujung etape memperbaiki rumah sedikit, makin lama makin sedikit.
+- **Berakhir** ketika rumah roboh dengan keutuhan habis. Yang dicatat adalah jarak terjauh dan jumlah etape. Hadiahnya mengikuti jarak, dengan batas.
 
 ## Dunia
 
@@ -130,7 +153,7 @@ Semua di bagian ini sudah ada di versi browser. Aturannya di `PRProgress`.
 
 - **XP** dari setiap perjalanan yang selesai: 100, ditambah skor atau medali. Tingkat 2, 4, 6, dan 8 membuka satu tokoh. Delapan tokoh pertama selalu terbuka.
 - **Koin** dari bintang atau medali, barang yang masih tegak, naik tingkat, dan tantangan harian. Dipakai untuk sarung, tutup kepala, dan warna atap, 60 sampai 400 koin.
-- **Pencapaian**, enam belas, untuk hal yang lucu maupun yang sulit. Misalnya Jatuh Bangun (ambruk tiga kali tetapi tetap sampai), Senam Lumpur (terpeleset tiga kali), dan Numpang Lewat (kerbau memberi jalan).
+- **Pencapaian**, delapan belas, untuk hal yang lucu maupun yang sulit. Misalnya Jatuh Bangun (ambruk tiga kali tetapi tetap sampai), Senam Lumpur (terpeleset tiga kali), dan Numpang Lewat (kerbau memberi jalan).
 - **Tantangan Harian** mengambil level, rintangan, dan sasaran dari tanggal, jadi semua orang mendapat yang sama. Hadiahnya sekali sehari; mengulang tetap memberi XP dan koin biasa.
 - **Rekor pribadi** per level: skor tiap tantangan, bintang, dan waktu balap.
 - Barang yang belum dimiliki bisa dicoba dulu di Lemari.

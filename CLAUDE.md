@@ -7,18 +7,20 @@ Gim kooperatif fisika 4 sampai 8 pemain, Unreal Engine 5.8, C++. Balas pengguna 
 - `Source/PRSimCore`: seluruh aturan permainan. C++20 murni, tanpa header Unreal, satuan SI (meter, kg, detik), Z ke atas. Perubahan aturan dilakukan di sini, bersama ujinya.
 - `Source/PindahRumah`: pembungkus Unreal. Membaca hasil lewat `APRGameState::GetView()`, tidak menghitung aturan sendiri.
 - Konversi satuan hanya lewat `PR::ToCm` dan kawan-kawan di `Private/PRCommon.h`.
-- `Web`: versi browser, sendiri bersama bot atau bersama teman. `src/bridge.cpp` meneruskan input ke `PRSimCore`; aturan tidak ditulis ulang di JavaScript. `js/party.js` membawa sesi lewat kemampuan `room` claude.ai, `js/land.js` membangun daratan per level, `js/storm.js` menggambar petir, angin, dan bahaya jatuh.
+- `Web`: versi browser, sendiri bersama bot atau bersama teman. `src/bridge.cpp` meneruskan input ke `PRSimCore`; aturan tidak ditulis ulang di JavaScript. `js/party.js` membawa sesi lewat kemampuan `room` claude.ai, `js/land.js` membangun daratan per level, `js/legs.js` menyusun pemandangan etape Tanpa Akhir, `js/storm.js` menggambar petir, angin, dan bahaya jatuh.
 - Gambar versi web: `quality.js` (preset, kebijakan resolusi, saran), `monitor.js` (pemantau kinerja), `graphics.js` (rantai HDR), `bake.js` (tekstur PBR), `air.js` (kabut dan cahaya semua material), `ground.js`, `sky.js`, `water.js`, `plants.js`. Material dengan `onBeforeCompile` sendiri harus memanggil `share(shader)` dari `air.js`. Setiap perubahan dilihat di semua preset, siang dan malam.
 - Kinerja versi web: resolusi pilihan pemain tidak pernah diturunkan diam-diam. Level dibangun bertahap (generator di `land.js`, `world.prepare`), benda diam lewat `settle`, `weld`, dan `freeze` di `kit.js`, dan hindari membuat objek baru di setiap frame. Setelah mengubahnya, ukur sebelum dan sesudah, lalu catat di `Documentation/PERFORMANCE_REPORT.md`.
 - Kemajuan (XP, koin, harga, pencapaian, tantangan harian): `PRProgress` di inti; `Web/js/career.js` menampilkannya, `Web/js/studio.js` menggambar peraga dan gambar kecil. Pencapaian baru ditambahkan di akhir daftar, karena simpanan pemain memakai urutannya.
 - Cuaca: `PRWeather` di inti. Jenis baru ditambahkan di akhir daftar dan butuh tampilan di `Web/js/world.js`, ikon menu, serta teks.
 - Level: data di `Source/PRSimCore/Private/PRLevel.cpp`. Level baru juga butuh tema di `Web/js/land.js`, nama di `Levels` pada `Web/js/core.js`, teks, dan uji sampai tujuan. Rancangan dan peta jalan versi browser ada di `docs/`.
+- Mode Tantangan: `PRRules` di inti. Aturan baru ditambahkan di akhir daftar, karena simpanan pemain memakai urutannya.
+- Mode Tanpa Akhir: `PRRoute` di inti merakit etape dari kode jalur. Kode yang sama harus selalu memberi jalur yang sama, jadi perubahan di sana mengubah semua jalur yang sudah dibagikan pemain. Nomor tempat di JavaScript: di bawah 5 berarti level, selebihnya etape (`legCode` di `core.js`).
 - `Content/Strings/PR_id.csv` dan `PR_en.csv`: semua teks yang dilihat pemain. Tidak ada teks langsung di kode.
 
 ## Perintah
 
 - Uji inti: `Tools/test_core.sh`, atau `Tools\TestCore.ps1` di Windows. Jalankan setiap kali `PRSimCore` atau teks berubah.
-- Keseimbangan: `out/core/pr_playtest 12 0.8 700 bot 1 0` (seed, keterampilan bot 0 sampai 1, batas detik, gaya `bot|teliti|ngebut|jangkung`, level, mode 0 Cerita atau 1 Balap Waktu).
+- Keseimbangan: `out/core/pr_playtest 12 0.8 700 bot 1 0` (seed, keterampilan bot 0 sampai 1, batas detik, gaya `bot|teliti|ngebut|jangkung`, level, mode 0 Cerita, 1 Balap Waktu, 2 Tantangan, atau 3 Tanpa Akhir, lalu aturan 1 sampai 8 untuk Tantangan). Perjalanan yang tertulis BELUM SELESAI berarti macet, kecuali aturan 8.
 - Unreal: `Tools\Build.ps1`, `Tools\RunTests.ps1`, `Tools\RunLocalMultiplayer.ps1`, `Tools\Package.ps1`.
 - Versi web: `Web/build.sh`, lalu `node Web/test.mjs` dan `node Web/test_party.mjs`. Jalankan bila `PRSimCore`, `Web`, aset, atau teks berubah.
 - Lint: `Tools/lint.sh`, sebelum setiap commit.

@@ -90,7 +90,7 @@ Penghambatnya ada di GPU: padi dan rumput digambar penuh berapa pun jaraknya, da
 
 ## 8. Kelengkapan terhadap sasaran
 
-Kolom kedua adalah keadaan saat audit, kolom ketiga keadaan setelah tonggak 4.
+Kolom kedua adalah keadaan saat audit, kolom ketiga keadaan setelah tonggak 7.
 
 | Sasaran | Saat audit | Sekarang |
 |---|---|---|
@@ -99,12 +99,12 @@ Kolom kedua adalah keadaan saat audit, kolom ketiga keadaan setelah tonggak 4.
 | Keseimbangan dari posisi pemain, medan tidak rata, inersia, benturan | Ada | Ada |
 | Umpan balik sudut berbahaya | Lemah | Ada |
 | Bot yang membantu pemain tunggal | **Tidak memadai** | Ada |
-| Mode Cerita, Balap Waktu, Tantangan, Tanpa Akhir | **Belum ada** | Cerita, Balap Waktu, dan Tantangan Harian ada; mode Tantangan dan Tanpa Akhir **belum ada** |
+| Mode Cerita, Balap Waktu, Tantangan, Tanpa Akhir | **Belum ada** | Ada, ditambah Tantangan Harian |
 | Mode Main Bersama | Ada, hanya bila dibuka di claude.ai | Sama |
 | Lima dunia | Satu | Lima |
 | XP, koin, tokoh terkunci, kosmetik, pencapaian, tantangan harian, papan peringkat | **Belum ada**; baru ada skor terbaik per tantangan | Ada, kecuali papan peringkat yang **belum ada** |
 | Cuaca dinamis, partikel, bayangan lembut | Ada, empat jenis yang terutama mengubah licinnya tanah | Delapan jenis dengan pengaruh sendiri, termasuk petir |
-| Oklusi ambien | **Belum ada** | **Belum ada** |
+| Oklusi ambien | **Belum ada** | Ada, bisa dimatikan |
 | Audio adaptif | Dasar: musik petik, latar, 18 efek | Dasar, 23 efek |
 | Kode ruang dan undangan | **Belum ada** | **Belum ada** |
 | Gamepad | **Belum ada** | Ada, diuji dengan gamepad tiruan |

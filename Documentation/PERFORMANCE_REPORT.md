@@ -17,51 +17,82 @@ Biaya simulasi server dengan demikian di bawah 1% waktu frame. Beban utama kemun
 
 ## Keseimbangan
 
-`pr_playtest` pada 28 Desember 2026, tonggak 4: keterampilan bot 0,8, tantangan Biasa, 12 seed untuk tiap ukuran tim 4 sampai 8. Rentang di tabel adalah rata-rata tim terendah dan tertinggi. Seluruhnya 2.550 dari 2.550 perjalanan sampai tujuan, termasuk keterampilan 0,25 dan 0,95.
+`pr_playtest` pada 29 Desember 2026, tonggak 7: keterampilan bot 0,8, tantangan Biasa, 12 seed untuk tiap ukuran tim 4 sampai 8. Rentang di tabel adalah rata-rata tim terendah dan tertinggi. Cerita dan Balap Waktu: 2.400 dari 2.400 perjalanan sampai tujuan, termasuk keterampilan 0,25 dan 0,95.
 
 **Mode Cerita.** 900 dari 900 perjalanan sampai tujuan. Kolom terakhir adalah rata-rata rumah roboh per perjalanan.
 
 | Level | Gaya | Bintang | Skor | Waktu | Terpeleset | Roboh |
 |---|---|---|---|---|---|---|
 | Kampung Halaman | Semua bot | 3,8 sampai 4,8 | 8.635 sampai 9.384 | 208 sampai 234 dtk | 0,0 sampai 0,1 | 0,0 |
-| Kampung Halaman | Pemimpin teliti | 3,8 sampai 4,9 | 8.256 sampai 9.471 | 203 sampai 240 dtk | 0,0 | 0,0 sampai 0,2 |
-| Kampung Halaman | Pemimpin ngebut | 1,6 sampai 1,9 | 4.908 sampai 5.136 | 204 sampai 256 dtk | 8,4 sampai 10,1 | 0,7 sampai 2,4 |
+| Kampung Halaman | Pemimpin teliti | 4,0 sampai 4,8 | 8.616 sampai 9.410 | 203 sampai 254 dtk | 0,0 sampai 0,1 | 0,0 |
+| Kampung Halaman | Pemimpin ngebut | 1,5 sampai 2,0 | 4.619 sampai 5.246 | 203 sampai 278 dtk | 8,6 sampai 9,1 | 0,3 sampai 2,6 |
 | Jalan Berlumpur | Semua bot | 3,8 sampai 4,4 | 8.503 sampai 9.145 | 177 sampai 189 dtk | 0,0 sampai 0,2 | 0,0 |
-| Jalan Berlumpur | Pemimpin teliti | 3,4 sampai 4,8 | 8.167 sampai 9.330 | 175 sampai 205 dtk | 0,0 sampai 0,1 | 0,0 |
-| Jalan Berlumpur | Pemimpin ngebut | 1,2 sampai 3,1 | 4.230 sampai 7.430 | 202 sampai 241 dtk | 17,3 sampai 24,3 | 0,0 sampai 0,9 |
-| Penyeberangan Sungai | Semua bot | 4,2 sampai 4,7 | 8.578 sampai 9.201 | 198 sampai 221 dtk | 0,0 sampai 0,2 | 0,0 sampai 0,2 |
-| Penyeberangan Sungai | Pemimpin teliti | 3,8 sampai 5,0 | 8.163 sampai 9.442 | 178 sampai 243 dtk | 0,0 sampai 0,8 | 0,0 sampai 1,4 |
-| Penyeberangan Sungai | Pemimpin ngebut | 2,2 sampai 2,9 | 6.025 sampai 6.916 | 170 sampai 231 dtk | 5,6 sampai 7,9 | 0,1 sampai 0,8 |
+| Jalan Berlumpur | Pemimpin teliti | 3,6 sampai 4,9 | 8.106 sampai 9.497 | 174 sampai 201 dtk | 0,0 | 0,0 |
+| Jalan Berlumpur | Pemimpin ngebut | 1,6 sampai 2,8 | 4.235 sampai 7.206 | 202 sampai 258 dtk | 17,4 sampai 20,8 | 0,0 sampai 0,8 |
+| Penyeberangan Sungai | Semua bot | 4,2 sampai 4,7 | 8.550 sampai 9.201 | 198 sampai 221 dtk | 0,0 sampai 0,2 | 0,0 sampai 0,2 |
+| Penyeberangan Sungai | Pemimpin teliti | 3,9 sampai 4,8 | 8.416 sampai 9.384 | 178 sampai 200 dtk | 0,0 sampai 0,1 | 0,0 sampai 0,2 |
+| Penyeberangan Sungai | Pemimpin ngebut | 2,1 sampai 3,1 | 5.782 sampai 7.285 | 167 sampai 211 dtk | 5,5 sampai 5,9 | 0,2 sampai 0,8 |
 | Kampung Gunung | Semua bot | 2,2 sampai 4,2 | 5.731 sampai 8.862 | 199 sampai 243 dtk | 0,0 sampai 0,2 | 0,0 sampai 1,0 |
-| Kampung Gunung | Pemimpin teliti | 2,8 sampai 3,0 | 6.651 sampai 7.380 | 182 sampai 200 dtk | 0,0 sampai 0,1 | 0,0 sampai 0,2 |
-| Kampung Gunung | Pemimpin ngebut | 1,3 sampai 1,7 | 4.338 sampai 5.004 | 177 sampai 208 dtk | 6,0 sampai 6,5 | 1,2 sampai 2,2 |
+| Kampung Gunung | Pemimpin teliti | 2,5 sampai 3,2 | 6.688 sampai 7.483 | 184 sampai 203 dtk | 0,0 | 0,0 sampai 0,3 |
+| Kampung Gunung | Pemimpin ngebut | 1,2 sampai 1,7 | 4.298 sampai 4.721 | 177 sampai 193 dtk | 5,2 sampai 6,6 | 1,7 sampai 2,5 |
 | Kampung Pesisir | Semua bot | 3,8 sampai 4,3 | 8.228 sampai 9.055 | 170 sampai 188 dtk | 0,0 | 0,0 |
-| Kampung Pesisir | Pemimpin teliti | 3,2 sampai 3,7 | 7.521 sampai 8.143 | 170 sampai 192 dtk | 0,0 | 0,1 sampai 0,3 |
-| Kampung Pesisir | Pemimpin ngebut | 1,1 sampai 1,8 | 4.191 sampai 4.724 | 169 sampai 178 dtk | 0,1 sampai 0,3 | 1,9 sampai 3,8 |
+| Kampung Pesisir | Pemimpin teliti | 3,2 sampai 3,8 | 7.543 sampai 8.261 | 170 sampai 192 dtk | 0,0 | 0,0 sampai 0,1 |
+| Kampung Pesisir | Pemimpin ngebut | 1,1 sampai 1,5 | 4.167 sampai 4.823 | 167 sampai 186 dtk | 0,0 sampai 0,2 | 2,0 sampai 4,2 |
 
 **Balap Waktu.** 900 dari 900 perjalanan sampai tujuan. Waktu akhir sudah termasuk hukuman.
 
 | Level | Gaya | Waktu akhir, tim 4 sampai 8 | Emas, perak, perunggu |
 |---|---|---|---|
 | Kampung Halaman | Semua bot | 187 sampai 213 dtk | 3:25, 4:00, 5:00 |
-| Kampung Halaman | Pemimpin teliti | 182 sampai 202 dtk | 3:25, 4:00, 5:00 |
-| Kampung Halaman | Pemimpin ngebut | 261 sampai 328 dtk | 3:25, 4:00, 5:00 |
+| Kampung Halaman | Pemimpin teliti | 182 sampai 207 dtk | 3:25, 4:00, 5:00 |
+| Kampung Halaman | Pemimpin ngebut | 266 sampai 404 dtk | 3:25, 4:00, 5:00 |
 | Jalan Berlumpur | Semua bot | 163 sampai 207 dtk | 3:00, 3:35, 4:35 |
-| Jalan Berlumpur | Pemimpin teliti | 161 sampai 185 dtk | 3:00, 3:35, 4:35 |
-| Jalan Berlumpur | Pemimpin ngebut | 228 sampai 279 dtk | 3:00, 3:35, 4:35 |
+| Jalan Berlumpur | Pemimpin teliti | 161 sampai 192 dtk | 3:00, 3:35, 4:35 |
+| Jalan Berlumpur | Pemimpin ngebut | 226 sampai 283 dtk | 3:00, 3:35, 4:35 |
 | Penyeberangan Sungai | Semua bot | 174 sampai 190 dtk | 2:52, 3:25, 4:20 |
-| Penyeberangan Sungai | Pemimpin teliti | 153 sampai 176 dtk | 2:52, 3:25, 4:20 |
-| Penyeberangan Sungai | Pemimpin ngebut | 217 sampai 245 dtk | 2:52, 3:25, 4:20 |
+| Penyeberangan Sungai | Pemimpin teliti | 155 sampai 180 dtk | 2:52, 3:25, 4:20 |
+| Penyeberangan Sungai | Pemimpin ngebut | 216 sampai 236 dtk | 2:52, 3:25, 4:20 |
 | Kampung Gunung | Semua bot | 187 sampai 268 dtk | 3:15, 3:50, 4:55 |
-| Kampung Gunung | Pemimpin teliti | 170 sampai 220 dtk | 3:15, 3:50, 4:55 |
-| Kampung Gunung | Pemimpin ngebut | 241 sampai 267 dtk | 3:15, 3:50, 4:55 |
+| Kampung Gunung | Pemimpin teliti | 172 sampai 217 dtk | 3:15, 3:50, 4:55 |
+| Kampung Gunung | Pemimpin ngebut | 244 sampai 268 dtk | 3:15, 3:50, 4:55 |
 | Kampung Pesisir | Semua bot | 171 sampai 212 dtk | 3:15, 3:50, 4:55 |
-| Kampung Pesisir | Pemimpin teliti | 173 sampai 217 dtk | 3:15, 3:50, 4:55 |
-| Kampung Pesisir | Pemimpin ngebut | 239 sampai 258 dtk | 3:15, 3:50, 4:55 |
+| Kampung Pesisir | Pemimpin teliti | 162 sampai 203 dtk | 3:15, 3:50, 4:55 |
+| Kampung Pesisir | Pemimpin ngebut | 252 sampai 273 dtk | 3:15, 3:50, 4:55 |
 
 Pemimpin adalah pemain tiruan yang diikuti bot. Ngebut hampir tidak menghemat waktu, lebih sering merobohkan rumah, dan banyak menjatuhkan barang, sesuai rancangan.
 
-**Yang perlu diperhatikan:** Kampung Gunung dengan tim empat orang paling berat. Bot berketerampilan 0,8 rata-rata meraih 2,25 bintang dan roboh sekali per perjalanan; pada keterampilan 0,25 hanya 1,4 bintang. Perlu dicoba orang sungguhan sebelum diubah.
+**Yang perlu diperhatikan:** Kampung Gunung dengan tim empat orang paling berat. Bot berketerampilan 0,8 rata-rata meraih 2,25 bintang dan roboh sekali per perjalanan; pada keterampilan 0,25 hanya sekitar 1,4 bintang. Perlu dicoba orang sungguhan sebelum diubah.
+
+**Mode Tantangan.** Tingkat kesulitan 0,6. Bintang rata-rata dengan pemimpin teliti di tiap level, lalu rentang pemimpin ngebut. Lulus butuh dua bintang.
+
+| Aturan | Kampung Halaman | Jalan Berlumpur | Penyeberangan Sungai | Kampung Gunung | Kampung Pesisir | Pemimpin ngebut, semua level |
+|---|---|---|---|---|---|---|
+| Hujan Seharian | 4,2 sampai 4,8 | 3,8 sampai 4,9 | 4,2 sampai 4,7 | 2,9 sampai 3,2 | 3,4 sampai 3,8 | 1,0 sampai 3,8 |
+| Tanpa Kuda-kuda | 1,8 sampai 2,3 | 1,0 sampai 1,2 | 2,0 sampai 2,8 | 1,8 sampai 2,3 | 2,8 sampai 3,4 | 1,0 sampai 1,8 |
+| Belum Sarapan | 3,8 sampai 4,7 | 3,6 sampai 4,6 | 3,8 sampai 4,7 | 2,2 sampai 3,2 | 3,2 sampai 3,8 | 1,0 sampai 2,8 |
+| Lumbung Penuh | 3,9 sampai 4,5 | 3,8 sampai 4,7 | 4,1 sampai 4,7 | 2,7 sampai 3,1 | 3,2 sampai 3,5 | 1,1 sampai 2,9 |
+| Kayu Tua | 4,0 sampai 4,9 | 3,6 sampai 4,8 | 3,6 sampai 4,8 | 2,5 sampai 3,2 | 2,8 sampai 3,6 | 1,0 sampai 3,0 |
+| Lantai Licin | 3,3 sampai 4,5 | 3,7 sampai 4,5 | 3,6 sampai 4,2 | 2,3 sampai 2,9 | 2,9 sampai 3,6 | 1,0 sampai 2,8 |
+| Hari Pasar | 3,7 sampai 4,3 | 3,8 sampai 4,7 | 3,5 sampai 4,0 | 2,3 sampai 3,0 | 2,7 sampai 3,4 | 1,0 sampai 2,9 |
+| Satu Kesempatan | 4,1 sampai 4,9 | 3,7 sampai 4,8 | 3,2 sampai 4,8 | 2,2 sampai 3,0 | 2,3 sampai 3,8 | 0,0 sampai 2,9 |
+
+Dari 7.200 perjalanan, 6.978 sampai tujuan. Sisanya 222, semuanya di Satu Kesempatan karena rumahnya roboh: 11 dari 300 untuk semua bot, 18 dari 300 untuk pemimpin teliti, dan 193 dari 300 untuk pemimpin ngebut.
+
+Tanpa Kuda-kuda di Jalan Berlumpur paling sulit. Pemimpin teliti di tabel berjalan dengan laju 90% dan hampir tidak pernah lulus. Dengan laju 70%, tim 4, 5, 6, dan 8 lulus di 9 sampai 12 dari 12 percobaan, sesuai petunjuk di layarnya.
+
+**Mode Tanpa Akhir.** 20 kode jalur untuk tiap ukuran tim. Nilai tengah etape dan jarak, dengan jarak terpendek dan terjauh. Semua 300 jalur berakhir sendiri.
+
+| Tim | Semua bot | Pemimpin teliti | Pemimpin ngebut |
+|---|---|---|---|
+| 4 | 4 etape, 481 m (148 sampai 892) | 8 etape, 1.037 m (690 sampai 1.289) | 2 etape, 243 m (136 sampai 369) |
+| 5 | 8 etape, 1.001 m (764 sampai 1.216) | 8 etape, 1.003 m (525 sampai 1.218) | 2 etape, 255 m (122 sampai 343) |
+| 6 | 9 etape, 1.100 m (580 sampai 1.209) | 9 etape, 1.069 m (566 sampai 1.257) | 3 etape, 324 m (132 sampai 383) |
+| 7 | 10 etape, 1.260 m (853 sampai 1.343) | 9 etape, 1.127 m (891 sampai 1.354) | 2 etape, 303 m (158 sampai 507) |
+| 8 | 10 etape, 1.248 m (752 sampai 1.294) | 9 etape, 1.117 m (803 sampai 1.420) | 3 etape, 349 m (136 sampai 600) |
+
+Pemimpin yang hati-hati bertahan sekitar 18 sampai 19 menit, yang ngebut 4 sampai 6 menit. Tim empat orang yang seluruhnya bot paling mudah tumbang.
+
+**Bot macet yang ditemukan dan diperbaiki.** Pengukuran pertama Mode Tantangan menemukan delapan perjalanan tim empat orang yang tidak pernah selesai: bot yang lama tersesat memegang lalu melepas pegangan terdekat tanpa henti. Percobaan perbaikan pertama memindahkan masalahnya ke 19 perjalanan lain, karena bot juga kembali ke tempat bawaannya setiap kali pemimpin terpeleset. Setelah keduanya diperbaiki, seluruh pengukuran di atas diulang dan tidak ada lagi yang macet.
 
 Penyetelan `CarryTuning`:
 
@@ -131,6 +162,20 @@ Pemuatan pertama lebih lama karena semua program gambar dan bentuk kini disiapka
 | Sepuluh perjalanan penuh berturut-turut di lima level | Memori JavaScript tetap 13,5 sampai 15,1 MB; geometri, tekstur, dan simpul halaman tidak menumpuk |
 
 **Percobaan yang dibatalkan atau diperbaiki.** Salinan bahan versi pertama membuat tanah digambar sebelum benda yang menutupinya, dan waktu gambar naik 4 sampai 25%. Bentuk keduanya, objek turunan, membuat kerja prosesor di Performa Optimal naik sekitar 10%. Yang dipakai sekarang salinan sungguhan dengan urutan gambar yang sama seperti semula.
+
+## Beban etape Tanpa Akhir di versi web
+
+Alat uji yang sama seperti di atas, tanpa kartu grafis. Etape berikutnya disusun sedikit demi sedikit sambil bermain, lalu ditukar di balik layar yang tertutup sebentar.
+
+| Ukuran | Paling ringan, 7 etape | Kualitas Ultra, 8 etape | 4K Sinematik, 5 etape |
+|---|---|---|---|
+| Kerja penyusunan per frame, median | 2,1 sampai 2,2 ms | 2,1 ms | 2,1 sampai 2,2 ms |
+| Kerja penyusunan per frame, 5% terlama | 2,6 sampai 3,5 ms | 2,4 sampai 3,5 ms | 2,6 sampai 3,2 ms |
+| Frame terlama saat menukar etape | 9 sampai 42 ms | 12 sampai 37 ms | 18 sampai 43 ms |
+| Siap setelah | sekitar 2 dtk | sekitar 2 dtk | sekitar 5 dtk |
+| Memori JavaScript | 36 sampai 39 MB, tidak naik | 37 sampai 46 MB, tidak naik | 37 sampai 40 MB, tidak naik |
+
+Kelima level tetap tidak berubah gambarnya: dibandingkan dengan build tonggak 6 di preset Ultra, kurang dari 0,08% piksel berbeda lebih dari 2 tingkat dari 255.
 
 ## Perlu diukur di Windows
 

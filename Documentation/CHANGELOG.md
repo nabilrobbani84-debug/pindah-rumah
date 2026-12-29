@@ -2,6 +2,21 @@
 
 ## Belum dirilis
 
+### 29 Desember 2026, tonggak 7: Mode Tantangan dan Mode Tanpa Akhir
+
+Diuji di browser tanpa kartu grafis dan dengan bot, belum oleh orang sungguhan. Unreal belum menampilkan kedua mode ini.
+
+**Ditambahkan**
+- Mode Tantangan: delapan aturan khusus (Hujan Seharian, Tanpa Kuda-kuda, Belum Sarapan, Lumbung Penuh, Kayu Tua, Lantai Licin, Hari Pasar, Satu Kesempatan) di kelima level. Dua bintang berarti lulus; tiap hari satu aturan memberi hadiah tambahan.
+- Mode Tanpa Akhir: jalur yang dirakit dari kode empat angka, makin berat di setiap etape, dengan istirahat di antaranya. Kode yang sama memberi jalur yang sama. Etape berikutnya disiapkan sambil bermain, jadi pergantiannya tidak membekukan halaman.
+- Kode jalur bisa diketik, diacak, atau memakai Jalur Hari Ini. Jarak terjauh dan jumlah etape disimpan.
+- Pencapaian Tahan Uji dan Merantau.
+- Kedua mode bisa dimainkan bersama teman. Versi protokol naik ke 6, jadi teman yang masih membuka halaman lama perlu memuat ulang.
+
+**Diperbaiki**
+- Bot yang lama tersesat memegang lalu melepas pegangan tanpa henti, sehingga tim empat orang bisa macet selamanya. Berlaku untuk semua mode.
+- Atap, batang pohon, dan umpak tampak hitam di mutu tekstur Rendah.
+
 ### 29 Desember 2026, tonggak 6: kinerja versi web
 
 Gambar, resolusi, dan aturan permainan tidak berubah. Diukur di browser tanpa kartu grafis; FPS di kartu grafis dan ponsel sungguhan **BELUM DIUKUR**. Angka lengkapnya di [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).

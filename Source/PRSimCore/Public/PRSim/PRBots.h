@@ -51,7 +51,7 @@ private:
     double NextThink = 0.0;
     double WaitTime = 0.0;
     double LostTime = 0.0; // sudah lama tidak berhasil memegang rumah
-    bool bSettled = false; // sesudah lama tersesat, pegangan yang didapat tidak dilepas lagi demi formasi yang lebih baik
+    bool bSettled = false; // sesudah lama tersesat, formasi yang cukup seimbang tidak ditata ulang lagi
     double HoldTime = 0.0; // menahan rumah sampai pemimpin yang terjatuh kembali
     bool bResting = false;
     bool bCalming = false; // melambat sampai olengan reda
