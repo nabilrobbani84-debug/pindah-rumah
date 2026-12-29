@@ -33,8 +33,21 @@ h1, h2 { font-family: 'Bowlby One', 'Plus Jakarta Sans', sans-serif; font-weight
 .viewer { display: flex; gap: 8px; --claude-color: var(--text); --claude-height: 44px; --claude-radius: 10px; } .viewer:not(:has(> :defined)) { display: none; }
 .side::after { content: ''; position: absolute; inset: 0 -14px 0 auto; width: 14px; background: var(--plaid); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 26px 14px; padding-left: max(26px, env(safe-area-inset-left)); display: grid; gap: 13px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-h1 { font-size: 42px; line-height: .98; color: var(--gold); text-shadow: 3px 3px 0 var(--magenta), 6px 6px 0 rgba(0,0,0,.35); }
-.tagline { color: var(--soft); margin-top: 11px; font-size: 14px; }
+h1 { line-height: .98; color: var(--gold); text-shadow: 3px 3px 0 var(--magenta), 6px 6px 0 rgba(0,0,0,.35); }
+/* Layar awal: papan nama yang ikut miring bersama rumahnya, pintu-pintu menu, dan kartu pemain. Pemandangannya tetap terlihat. */
+#home { position: fixed; inset: 0; overflow-y: auto; scrollbar-width: none; display: grid; grid-template: 'sign . aside' auto 'line . aside' auto 'doors . aside' 1fr / minmax(300px, 392px) 1fr minmax(0, 296px); align-content: center; gap: 0 24px; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(46px, env(safe-area-inset-left)); }
+#home::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(8,28,23,.86), rgba(8,28,23,.62) 26%, transparent 58%); } #home::after { content: ''; position: fixed; inset: 0 auto 0 0; width: 14px; background: var(--plaid); }
+#menu:not([data-page=home]) #home, #menu:not([data-page=trip]) #trip, #menu:not([data-page=crew]) #crew { display: none; }
+#sign { grid-area: sign; align-self: end; margin-left: -8px; } #sign svg { display: block; width: 100%; max-height: 34vh; overflow: visible; } #sign text { font: 78px 'Bowlby One', 'Plus Jakarta Sans', sans-serif; fill: var(--magenta); text-shadow: none; } #sign-house text { font-size: 90px; } #sign .sign-word text + text { fill: var(--gold); } #sign-house { transform-origin: 210px 260px; will-change: transform; }
+.tagline { grid-area: line; margin: 8px 0 18px; font-weight: 700; text-wrap: balance; }
+#doors { grid-area: doors; align-self: start; display: grid; gap: 9px; } #doors .main { min-height: 60px; font-size: 21px; margin-bottom: 5px; }
+.door { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 7px 8px 7px 16px; text-align: left; background: rgba(18,48,42,.94); } .door > span:first-child { display: grid; min-width: 0; } .door b { font-size: 16px; font-weight: 800; line-height: 1.25; } .door small { font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--soft); overflow: hidden; text-overflow: ellipsis; } .door .picture { width: 84px; flex: none; aspect-ratio: 16 / 9; object-fit: cover; }
+#doors .options .button { padding: 8px 6px; font-size: 14px; background: rgba(18,48,42,.94); } #doors .button:not(.main):hover:enabled { background: #245347; }
+#home aside { grid-area: aside; display: grid; gap: 10px; align-content: start; min-width: 0; }
+#menu .side { animation: slide .26s cubic-bezier(.2,.7,.2,1); } #doors > * { animation: rise .34s cubic-bezier(.2,.7,.2,1) backwards; } #doors > :nth-child(2) { animation-delay: .04s; } #doors > :nth-child(3) { animation-delay: .08s; } #doors > :nth-child(4) { animation-delay: .12s; } #doors > :nth-child(5) { animation-delay: .16s; }
+@keyframes slide { from { transform: translateX(-32px); opacity: 0; } } @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+.side h2 { font-size: 30px; line-height: 1.05; color: var(--gold); } .actions .main, .actions .wide { grid-column: 1 / -1; }
+.option.place .face { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 12px; padding: 5px 12px 5px 5px; } .option.place .picture { aspect-ratio: 16 / 9; object-fit: cover; } .option.place div { display: grid; gap: 2px; } .option.place input:disabled + .face .picture { filter: grayscale(1); }
 fieldset { border: 0; padding: 0; min-width: 0; }
 legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font-weight: 500; font-size: 13px; color: var(--soft); margin-left: 8px; }
 .options { display: grid; gap: 7px; }
@@ -55,9 +68,10 @@ legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font
 .price::before, .coins::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: .35em; border-radius: 50%; background: var(--gold); box-shadow: inset 0 0 0 .13em #a8720b; vertical-align: -.06em; }
 
 /* Kemajuan */
-#me { display: grid; gap: 9px; padding: 11px 13px 12px; border-radius: 10px; background: var(--ink); } .rank { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 800; } .coins { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#me { display: grid; grid-template-columns: 66px 1fr; gap: 4px 12px; align-items: center; padding: 8px 14px 8px 8px; border-radius: 10px; background: rgba(13,33,29,.9); } #me > div { display: grid; gap: 6px; min-width: 0; } .grade { display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: center; font-size: 13px; font-weight: 700; } #me b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #me #me-lost { grid-column: 1 / -1; } #me-face .picture { aspect-ratio: 1; object-fit: cover; }
+.rank { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 800; } .coins { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xp { height: 9px; border-radius: 3px; background: var(--line); overflow: hidden; } .xp i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .9s cubic-bezier(.2,.7,.2,1); } #me .note { margin: 0; }
-#wardrobe header { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; } #wardrobe header .note { grid-column: 1 / -1; margin: 0; } #wardrobe h2 { font-size: 30px; color: var(--gold); } #wardrobe .actions .button { grid-column: 1 / -1; }
+#wardrobe header { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; } #wardrobe header .note { grid-column: 1 / -1; margin: 0; } #wardrobe .actions .button { grid-column: 1 / -1; }
 #badge-list { list-style: none; padding: 0; display: grid; gap: 7px; } #badge-list li { display: grid; grid-template-columns: 42px 1fr; gap: 12px; align-items: center; padding: 8px 11px 8px 9px; border-radius: 10px; background: var(--ink); color: var(--soft); } #badge-list div { display: grid; } #badge-list span { font-size: 13px; line-height: 1.35; } #badge-list li.on { background: var(--raised); color: var(--text); } #badge-list li.on span { color: var(--soft); }
 .badge-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--raised); box-shadow: inset 0 0 0 2px var(--line); } .badge-icon svg { width: 24px; height: 24px; fill: none; stroke: var(--soft); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .on > .badge-icon, #won-list .badge-icon { background: var(--gold); box-shadow: inset 0 0 0 2px #a8720b; } .on > .badge-icon svg, #won-list .badge-icon svg { stroke: #2a1a02; }
@@ -72,7 +86,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 5px; } legend small { font
 .button.main:hover:enabled { background: #ffcc5c; } .button.main:active { transform: translateY(3px); box-shadow: 0 1px 0 #a8720b; }
 
 /* Main bersama */
-#party { background: var(--ink); border-radius: 10px; padding: 12px 14px; } #party h2 { font-size: 19px; line-height: 1.15; color: var(--gold); overflow-wrap: anywhere; }
+#party { background: rgba(13,33,29,.9); border-radius: 10px; padding: 12px 14px; } #party h2 { font-size: 19px; line-height: 1.15; color: var(--gold); overflow-wrap: anywhere; }
 #members, #sessions { list-style: none; padding: 0; display: grid; gap: 8px; } #members { margin-top: 9px; }
 #members li { display: grid; grid-template-columns: 12px auto 1fr; gap: 9px; align-items: baseline; } #members i { width: 12px; height: 12px; border-radius: 3px; } #members b, #sessions b { overflow-wrap: anywhere; } #members span, #sessions span { color: var(--soft); font-size: 13px; }
 #members span { text-align: right; } #sessions li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: var(--ink); border-radius: 10px; padding: 9px 10px 9px 14px; } #sessions div { display: grid; }
@@ -136,10 +150,18 @@ details.box { box-shadow: inset 0 0 0 1px var(--line); border-radius: 11px; padd
 .bronze { --metal: #c7793f; } .silver { --metal: #c9d3d4; } .gold { --metal: #f7bd3e; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } td { padding: 6px 0; border-top: 1px solid var(--line); } td:last-child { text-align: right; font-weight: 700; } tr.total td { font-weight: 800; font-size: 18px; border-top: 2px solid var(--gold); } tr:first-child td { border-top: 0; }
 
-@media (max-height: 800px) { h1 { font-size: 40px; } h1 br { display: none; } }
+@media (max-height: 640px) and (min-width: 761px) {
+  #home { grid-template-columns: minmax(300px, 420px) 1fr minmax(0, 250px); padding-top: 12px; padding-bottom: 10px; } #sign svg { max-height: 27vh; } #sign svg { width: auto; } .tagline, .door small { display: none; } #sign { margin-bottom: 8px; }
+  #doors { grid-template-columns: 1fr 1fr; gap: 7px; } #doors .main { min-height: 46px; font-size: 18px; margin-bottom: 3px; } #doors .main, #doors .options, .door:has(.picture) { grid-column: 1 / -1; } .door { min-height: 44px; padding: 5px 6px 5px 14px; } .door b { font-size: 14px; } .door .picture { width: 60px; }
+}
 @media (max-width: 760px) {
   .side { inset: auto 0 0 0; width: auto; min-width: 0; height: min(74%, 640px); } #wardrobe { height: min(56%, 520px); } .side::after { inset: -12px 0 auto 0; width: auto; height: 12px; }
-  .scroll { padding: 18px 18px 14px; gap: 15px; } .actions { padding: 11px 18px max(12px, env(safe-area-inset-bottom)); } h1 { font-size: 32px; } h1 br { display: none; } .tagline { max-width: none; margin-top: 8px; }
+  .scroll { padding: 18px 18px 14px; gap: 15px; } .actions { padding: 11px 18px max(12px, env(safe-area-inset-bottom)); } 
+  #home { display: flex; flex-direction: column; gap: 9px; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); } #home::after { inset: 0 0 auto; width: auto; height: 10px; } #home::before { background: linear-gradient(rgba(8,28,23,.72), transparent 34%, transparent 46%, rgba(8,28,23,.8) 74%); }
+  #sign { align-self: center; margin: 8px 0 auto; width: min(62vw, 262px); } #sign svg { max-height: 25vh; } .tagline { display: none; } #home aside { gap: 8px; } #doors { align-self: stretch; grid-template-columns: 1fr 1fr; gap: 8px; } #home aside { order: 1; } #doors { order: 2; }
+  #doors .main { min-height: 56px; margin-bottom: 3px; } #doors .main, #doors .options, .door:has(.picture) { grid-column: 1 / -1; } .door { min-height: 50px; padding: 6px 6px 6px 13px; } .door:not(:has(.picture)) small { display: none; } .door b { font-size: 15px; } .door .picture { width: 72px; }
+  #me { grid-template-columns: 40px 1fr; padding: 5px 12px 5px 5px; } #me .note:not(.warn) { display: none; } #party { padding: 9px 12px; } #party h2 { font-size: 16px; } #members { max-height: 128px; overflow-y: auto; gap: 5px; margin-top: 6px; }
+  @keyframes slide { from { transform: translateY(40px); opacity: 0; } }
   #team, #pace span { display: none; } #journey { width: auto; left: max(10px, env(safe-area-inset-left)); right: 66px; transform: none; padding: 8px 12px 7px; font-size: calc(13px * var(--hud)); } #center.top { top: calc(max(12px, env(safe-area-inset-top)) + 99px); }
   #meters { padding: 8px 10px; width: 150px; gap: 5px; font-size: 13px; top: calc(max(12px, env(safe-area-inset-top)) + 91px); bottom: auto; left: max(10px, env(safe-area-inset-left)); } .meter { grid-template-columns: 3.6em 1fr; gap: 7px; } .meter div { height: 7px; }
   .touch #center.top { top: calc(max(12px, env(safe-area-inset-top)) + 177px); }
@@ -158,29 +180,60 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 
 <div id="loading" role="status"><h1>Pindah Rumah</h1><p id="loading-text">Menyiapkan kampung...</p><div id="bar"><i></i></div></div>
 
-<form id="menu" class="side" hidden>
-  <div class="scroll">
-    <header><h1>Pindah<br> Rumah</h1><p class="tagline" data-t="Game.Tagline"></p></header>
-    <section id="me"><div class="rank"><span id="me-level"></span><span id="me-coins" class="coins"></span></div><div id="me-bar" class="xp"><i></i></div><p class="note" id="me-next"></p><p class="note" id="me-lost" data-t="Progress.NotSaved" hidden></p>
-      <div class="options two"><button class="button" type="button" id="wardrobe-open" data-t="Wear.Title"></button><button class="button" type="button" data-open="badges" data-t="Badge.Title"></button></div></section>
-    <section id="party" hidden aria-live="polite"><h2 id="party-title"></h2><ul id="members"></ul><p class="note" id="party-note"></p></section>
-    <fieldset><legend data-t="Web.Mode"></legend><div class="options two" id="modes"></div></fieldset>
-    <fieldset id="levels-box"><legend data-t="Web.Level"></legend><div class="options two" id="levels"></div></fieldset>
-    <fieldset id="rules-box" hidden><legend data-t="Web.Rule"></legend><div class="options two" id="rules"></div></fieldset>
-    <fieldset id="route-box" hidden><legend data-t="Web.Route"></legend><div class="route"><input type="text" id="route" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" data-label="Web.Route"><button class="button" type="button" id="route-today" data-t="Web.RouteToday"></button><button class="button" type="button" id="route-random" data-t="Web.RouteRandom"></button></div><p class="note" id="route-note"></p></fieldset>
-    <fieldset id="weather-box"><legend data-t="Web.Weather"></legend><div class="options three" id="weathers"></div><p class="note" id="weather-note"></p></fieldset>
-    <fieldset><legend data-t="Web.Role"></legend><div class="options two">
-      <label class="option"><input type="radio" name="role" value="carrier"><span class="face"><span data-t="Role.Carrier"></span><small data-t="Web.CarrierNote"></small></span></label>
-      <label class="option"><input type="radio" name="role" value="guard"><span class="face"><span data-t="Role.Guard"></span><small data-t="Web.GuardNote"></small></span></label>
-    </div></fieldset>
-    <fieldset><legend data-t="Lobby.Character"></legend><div class="options four" id="characters"></div></fieldset>
-    <fieldset id="tiers-box"><legend data-t="Lobby.Tier"></legend><div class="options three" id="tiers"></div><p class="note" id="tier-note"></p></fieldset>
-    <fieldset id="teams-box"><legend><span data-t="Web.Team"></span><small id="team-note"></small></legend><div class="options five" id="teams"></div></fieldset>
-    <p class="note" data-t="Web.Prototype"></p>
-    <!-- Tombol bagikan dan komentar milik claude.ai; tidak tampil bila halaman dibuka di tempat lain. -->
-    <div class="viewer"><claude-share></claude-share><claude-comment></claude-comment></div>
+<form id="menu" data-page="home" hidden>
+  <div id="home">
+    <h1 id="sign" aria-label="Pindah Rumah"><svg viewBox="0 0 420 300" aria-hidden="true">
+      <g class="sign-word"><text x="16" y="69" textLength="268" lengthAdjust="spacingAndGlyphs">Pindah</text><text x="12" y="65" textLength="268" lengthAdjust="spacingAndGlyphs">Pindah</text></g>
+      <g id="sign-house" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M72 226v62M158 226v62M262 226v62M348 226v62" stroke="#4a2c17" stroke-width="15"/>
+        <path d="M8 260h404" stroke="#0d211d" stroke-width="19"/><path d="M8 260h404" stroke="#dcb75c" stroke-width="12"/><path d="M58 254v12M126 254v12M210 254v12M294 254v12M362 254v12" stroke="#8d6a22" stroke-width="4"/>
+        <path d="M40 138h340v90H40Z" fill="#f1f6ee" stroke="#0d211d" stroke-width="7"/>
+        <path d="M210 92q-3-20-22-19q-13 3-7 14M210 92q3-20 22-19q13 3 7 14" fill="none" stroke="#0d211d" stroke-width="8"/>
+        <path d="M210 82 408 142H12Z" fill="#f7bd3e" stroke="#0d211d" stroke-width="7"/><path d="M138 115h144M96 128h228" stroke="#a8720b" stroke-width="4"/>
+        <text x="60" y="219" textLength="300" lengthAdjust="spacingAndGlyphs">Rumah</text>
+      </g></svg></h1>
+    <p class="tagline" data-t="Game.Tagline"></p>
+    <nav id="doors">
+      <button class="button main" type="submit" id="play" data-t="Web.Play"></button>
+      <button class="button door" type="button" data-page-to="trip"><span><b data-t="Web.Trip"></b><small id="trip-note"></small></span><img id="trip-picture" class="picture" alt=""></button>
+      <button class="button door" type="button" id="friends-open"><span><b id="friends-text" data-t="Menu.Multiplayer"></b><small data-t="Web.FriendsNote"></small></span></button>
+      <button class="button door" type="button" data-page-to="crew"><span><b data-t="Web.Crew"></b><small id="crew-note"></small></span></button>
+      <div class="options three"><button class="button" type="button" data-open="badges" data-t="Badge.Title"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button></div>
+    </nav>
+    <aside>
+      <section id="me"><span id="me-face"></span><div><div class="rank"><b id="me-name"></b><span id="me-coins" class="coins"></span></div><div class="grade"><span id="me-level"></span><div id="me-bar" class="xp"><i></i></div></div><p class="note" id="me-next"></p></div><p class="note warn" id="me-lost" data-t="Progress.NotSaved" hidden></p></section>
+      <section id="party" hidden aria-live="polite"><h2 id="party-title"></h2><ul id="members"></ul><p class="note" id="party-note"></p></section>
+      <!-- Tombol bagikan dan komentar milik claude.ai; tidak tampil bila halaman dibuka di tempat lain. -->
+      <div class="viewer"><claude-share></claude-share><claude-comment></claude-comment></div>
+    </aside>
   </div>
-  <div class="actions"><button class="button main" type="submit" id="play" data-t="Web.Play"></button><button class="button" type="button" id="friends-open" data-t="Menu.Multiplayer"></button><button class="button" type="button" data-open="howto" data-t="Web.HowTo"></button><button class="button" type="button" data-open="settings" data-t="Menu.Settings"></button></div>
+
+  <section id="trip" class="side">
+    <div class="scroll">
+      <header><h2 data-t="Web.Trip"></h2></header>
+      <fieldset><legend data-t="Web.Mode"></legend><div class="options two" id="modes"></div></fieldset>
+      <fieldset id="levels-box"><legend data-t="Web.Level"></legend><div class="options" id="levels"></div></fieldset>
+      <fieldset id="rules-box" hidden><legend data-t="Web.Rule"></legend><div class="options two" id="rules"></div></fieldset>
+      <fieldset id="route-box" hidden><legend data-t="Web.Route"></legend><div class="route"><input type="text" id="route" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" data-label="Web.Route"><button class="button" type="button" id="route-today" data-t="Web.RouteToday"></button><button class="button" type="button" id="route-random" data-t="Web.RouteRandom"></button></div><p class="note" id="route-note"></p></fieldset>
+      <fieldset id="tiers-box"><legend data-t="Lobby.Tier"></legend><div class="options three" id="tiers"></div><p class="note" id="tier-note"></p></fieldset>
+      <fieldset id="weather-box"><legend data-t="Web.Weather"></legend><div class="options three" id="weathers"></div><p class="note" id="weather-note"></p></fieldset>
+      <fieldset id="teams-box"><legend><span data-t="Web.Team"></span><small id="team-note"></small></legend><div class="options five" id="teams"></div></fieldset>
+    </div>
+    <div class="actions"><button class="button main" type="submit" id="play-trip" data-t="Web.Play"></button><button class="button wide" type="button" data-page-to="home" data-t="Menu.Back"></button></div>
+  </section>
+
+  <section id="crew" class="side">
+    <div class="scroll">
+      <header><h2 data-t="Web.Crew"></h2></header>
+      <fieldset><legend data-t="Web.Role"></legend><div class="options two">
+        <label class="option"><input type="radio" name="role" value="carrier"><span class="face"><span data-t="Role.Carrier"></span><small data-t="Web.CarrierNote"></small></span></label>
+        <label class="option"><input type="radio" name="role" value="guard"><span class="face"><span data-t="Role.Guard"></span><small data-t="Web.GuardNote"></small></span></label>
+      </div></fieldset>
+      <fieldset><legend data-t="Lobby.Character"></legend><div class="options four" id="characters"></div></fieldset>
+      <button class="button" type="button" id="wardrobe-open" data-t="Wear.Title"></button>
+    </div>
+    <div class="actions"><button class="button main" type="button" data-page-to="home" data-t="Menu.Back"></button></div>
+  </section>
 </form>
 
 <section id="wardrobe" class="side" hidden>
@@ -210,7 +263,7 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 <dialog id="friends"><div class="inner"><h2 data-t="Menu.Multiplayer"></h2><p id="friends-note"></p><label class="stack"><b data-t="Menu.PlayerName"></b><input type="text" id="nickname" maxlength="16" autocomplete="off" spellcheck="false"></label><p id="friends-status" role="status"></p><ul id="sessions"></ul><div class="stack"><button class="button main" type="button" id="host-open" data-t="Menu.Host"></button><button class="button" type="button" data-close data-t="Web.Close"></button></div><div class="viewer"><claude-share></claude-share></div></div></dialog>
 <dialog id="howto"><div class="inner"><h2 data-t="Web.HowTo"></h2><div class="keys" id="keys"></div><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
 <dialog id="badges"><div class="inner"><h2 data-t="Badge.Title"></h2><p id="badges-count"></p><ul id="badge-list"></ul><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
-<dialog id="settings"><div class="inner"><h2 data-t="Menu.Settings"></h2><div class="advice box stack" hidden></div><div id="fields"></div><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
+<dialog id="settings"><div class="inner"><h2 data-t="Menu.Settings"></h2><div class="advice box stack" hidden></div><div id="fields"></div><p class="note" data-t="Web.Prototype"></p><button class="button" type="button" data-close data-t="Web.Close"></button></div></dialog>
 <dialog id="results"><div class="inner"><h2 data-t="Results.Title"></h2><div id="stars"></div><div id="medals" hidden></div><p id="results-note"></p><section id="won"><div class="rank"><span id="won-xp"></span><span id="won-level"></span></div><div id="won-bar" class="xp"><i></i></div><b id="won-coins" class="coins"></b><ul id="won-list"></ul></section><table id="scores"></table><div class="after"><button class="button main" type="button" id="again" data-t="Web.Again"></button><button class="button" type="button" id="next"></button><button class="button" type="button" id="to-menu" data-t="Web.ToMenu"></button></div></div></dialog>
 
 <script>

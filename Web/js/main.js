@@ -80,7 +80,7 @@ let party = null, partyStatus = 'connecting'; // connecting, ready, off
 const hosting = () => party?.state === 'host', guesting = () => party?.state === 'guest', together = () => !!party && party.state !== 'off';
 const keys = new Set(), touch = { on: false, stick: null, x: 0, y: 0, look: null, held: new Set() }, pad = makePad();
 let usingPad = false;
-const cam = { yaw: 0, pitch: -20, pivot: new T.Vector3(), distance: 12, snap: true, touched: -9 };
+const cam = { yaw: 0, pitch: -20, pivot: new T.Vector3(), distance: 12, snap: true, touched: -9, x: 0, y: 0 };
 const TIERS = [0.35, 0.6, 0.85];
 const nameOf = (slot) => (stage === 'match' && slot === S?.[K.Human] ? t('Web.You') : names[slot] || t(`Character.${order[slot] ?? slot}`));
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -412,6 +412,11 @@ function updateHud(now) {
 
 // ---- Kamera
 const pivot = new T.Vector3(), direction = new T.Vector3(), me = new T.Vector3(), housePos = new T.Vector3(), eye = new T.Vector3();
+// Titik tengah gambar digeser ke bagian layar yang tidak tertutup menu.
+function shift(x, y, dt) {
+  const k = cam.snap ? 1 : 1 - Math.exp(-5 * dt); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * k;
+  view.camera.setViewOffset(innerWidth, innerHeight, cam.x, cam.y, innerWidth, innerHeight);
+}
 function moveCamera(dt, now) {
   const { camera } = view, wide = innerWidth > 760, aspect = innerWidth / innerHeight;
   kit.at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], housePos);
@@ -419,10 +424,13 @@ function moveCamera(dt, now) {
   if (stage === 'wardrobe') {
     const look = career.view, { spot, yaw: facing } = view.studio; pivot.copy(look.roof ? housePos : spot); pivot.y += look.height; distance = look.distance; pitch = look.roof ? -17 : -5;
     yaw = facing + Math.PI + (look.roof ? -0.42 : -0.12); cam.yaw += wrap(yaw - cam.yaw) * (cam.snap ? 1 : 1 - Math.exp(-4 * dt)); yaw = cam.yaw; if (!wide) distance *= 1.15;
-    if (wide) camera.setViewOffset(innerWidth, innerHeight, -Math.min(424, innerWidth * 0.46) / 2, 0, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.27, innerWidth, innerHeight);
+    shift(wide ? -Math.min(424, innerWidth * 0.46) / 2 : 0, wide ? 0 : innerHeight * 0.27, dt);
   } else if (stage !== 'match') {
     pivot.copy(housePos).setY(housePos.y + 0.3); distance = 14.5; yaw = 2.5 + (calm ? 0 : now * 0.045); pitch = -13;
-    if (wide) camera.setViewOffset(innerWidth, innerHeight, -Math.min(424, innerWidth * 0.46) / 2, 0, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.32, innerWidth, innerHeight);
+    // Saat memilih tokoh, kamera mendekati tokoh yang dipilih dari sisi luar, sedikit dari depan.
+    if (page === 'crew' && S[PLAYERS + 1] !== Mode.Inside) { kit.at(S[PLAYERS + 3], S[PLAYERS + 4], S[PLAYERS + 5], me); pivot.copy(me); pivot.y += 1.05; distance = wide ? 4.6 : 4.2; pitch = -5; const facing = S[BODIES + 1], away = Math.atan2(housePos.z - me.z, housePos.x - me.x); yaw = Math.atan2(Math.sin(away) - 1.7 * Math.sin(facing), Math.cos(away) - 1.7 * Math.cos(facing)); }
+    cam.yaw += wrap(yaw - cam.yaw) * (cam.snap ? 1 : 1 - Math.exp(-3.5 * dt)); yaw = cam.yaw;
+    shift(wide ? -Math.min(424, innerWidth * 0.46) / 2 : 0, wide ? 0 : innerHeight * (page === 'home' ? 0.08 : 0.32), dt);
   } else {
     camera.clearViewOffset();
     const o = PLAYERS + Math.max(0, S[K.Human]) * PLAYER_SIZE, mode = S[K.MyMode]; kit.at(S[o + 3], S[o + 4], S[o + 5], me);
@@ -446,6 +454,12 @@ function moveCamera(dt, now) {
   if (prefs.shake && shake > 0) { const a = shake * shake * 0.28; eye.x += Math.sin(now * 61) * a; eye.y += Math.sin(now * 53 + 1) * a; eye.z += Math.sin(now * 47 + 2) * a; }
   camera.position.copy(eye); camera.lookAt(cam.pivot);
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+}
+
+// Papan nama di layar awal miring bersama rumahnya, seperti yang terlihat dari kamera.
+function rockSign() {
+  const [w, x, y, z] = [S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]], lean = 2 * (y * z - w * x) * Math.cos(cam.yaw) - 2 * (x * z + w * y) * Math.sin(cam.yaw);
+  setStyle($('sign-house'), 'transform', `rotate(${(calm ? 0 : clamp(lean * 130, -7, 7)).toFixed(1)}deg)`);
 }
 
 // ---- Mutu gambar dan ukuran layar
@@ -513,7 +527,7 @@ function closePause() { $('pause').close(); }
 $('pause').addEventListener('close', () => { if (stage === 'match' && paused) { paused = false; sound.pause(false); canvas.focus({ preventScroll: true }); } });
 $('gear').addEventListener('click', openPause); $('resume').addEventListener('click', closePause);
 $('restart').addEventListener('click', () => { closePause(); startMatch(); });
-$('leave').addEventListener('click', () => { if (together()) { rememberSession(''); party.leave(); } travel(() => begin('menu'), true); closePause(); sound.pause(false); refreshParty(true); });
+$('leave').addEventListener('click', () => { if (together()) { rememberSession(''); party.leave(); } openPage('home'); travel(() => begin('menu'), true); closePause(); sound.pause(false); refreshParty(true); });
 document.addEventListener('click', (event) => { const open = event.target.closest('[data-open]'), close = event.target.closest('[data-close]'); if (open) { sound.start(); sound.click(); $(open.dataset.open).showModal(); } if (close) { sound.click(); close.closest('dialog').close(); } });
 
 // trip = fakta perjalanan menurut pemain di halaman ini, untuk XP, koin, dan pencapaian.
@@ -551,7 +565,7 @@ function showMedals(won) {
 $('next').addEventListener('click', () => { prefs.level = match.level + 1; save(); $('results').close(); if (hosting()) { party.setSetup({ level: prefs.level }); party.reopen(); toMenu(); party.go(); } else { buildMenu(); startMatch(); } });
 $('again').addEventListener('click', () => { $('results').close(); if (hosting()) { party.reopen(); toMenu(); party.go(); } else startMatch(); });
 $('to-menu').addEventListener('click', () => { $('results').close(); if (hosting()) party.reopen(); toMenu(); });
-function toMenu() { buildMenu(); travel(() => begin('menu'), true); refreshParty(true); }
+function toMenu() { openPage('home'); buildMenu(); travel(() => begin('menu'), true); refreshParty(true); }
 $('results').addEventListener('cancel', (event) => event.preventDefault());
 
 // Gambar kecil untuk pilihan berganti (urutan 0) dan delapan cuaca menurut urutan di PRWeather.h.
@@ -561,11 +575,32 @@ function skyIcon(sky) { const box = document.createElement('i'); box.className =
 function skyNote(sky) { setKeyed($('weather-note'), t(sky < 0 ? 'Web.WeatherAutoNote' : Weathers[sky][1])); }
 
 function radio(name, value, face, checked, disabled = false) { const label = document.createElement('label'), input = document.createElement('input'), box = document.createElement('span'); label.className = 'option'; input.type = 'radio'; input.name = name; input.value = value; input.checked = checked; input.disabled = disabled; box.className = 'face'; box.append(...face); label.append(input, box); return label; }
+// Halaman menu: 'home' layar awal, 'trip' memilih perjalanan, 'crew' memilih tokoh dan peran.
+let page = 'home', faceShown = '';
+function openPage(next) {
+  if (page === next) return; const from = page; page = next; $('menu').dataset.page = next; if (stage !== 'menu') return;
+  if (next === 'home') { $('home').querySelector(`[data-page-to=${from}]`).focus({ preventScroll: true }); return; }
+  $(next).querySelector('.scroll').scrollTop = 0; ($(next).querySelector('input:checked:enabled') ?? $(next).querySelector('.actions button:enabled')).focus({ preventScroll: true });
+}
+$('menu').addEventListener('click', (event) => { const door = event.target.closest('[data-page-to]'); if (door) { sound.start(); sound.click(); openPage(door.dataset.pageTo); } });
+addEventListener('keydown', (event) => {
+  if (stage !== 'menu' || document.querySelector('dialog[open]')) return;
+  const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.code];
+  if (event.code === 'Escape' && page !== 'home') { sound.click(); openPage('home'); } else if (way && page === 'home') { event.preventDefault(); moveFocus($('home'), way); }
+});
+// Pintu-pintu di layar awal menyebutkan pilihan yang sedang berlaku; untuk tamu, itu pilihan host.
+function homeNotes() {
+  const { mode, level, rule } = guesting() ? party.setup : plan(), world = Levels[core.look(level)], { character } = prefs;
+  setText($('trip-note'), [t(Modes[mode][0]), mode === CHALLENGE ? t(Rules[rule][0]) : '', mode === ENDLESS ? t('Web.RouteNow', routeText(routeOf(level))) : t(`Level.${world}`)].filter(Boolean).join(', ')); setAttribute($('trip-picture'), 'src', `img/${world}.webp`);
+  setText($('crew-note'), t('Web.CrewNow', t(`Character.${character}`), t(prefs.role === 'guard' ? 'Role.Guard' : 'Role.Carrier'))); setText($('me-name'), nickname());
+  if (faceShown !== String(character)) { faceShown = String(character); $('me-face').replaceChildren(view.studio.picture('face', character)); }
+}
 function buildMenu() {
   document.documentElement.lang = prefs.lang; $('loading-text').textContent = t('Menu.Loading');
   for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
   for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t(element.dataset.label));
   for (const input of document.querySelectorAll('input[name=role]')) input.checked = input.value === prefs.role;
+  homeNotes();
   $('characters').replaceChildren(...Array.from({ length: CHARACTERS }, (_, i) => { const open = canPlay(prefs.progress, i), option = radio('character', i, [view.studio.picture('face', i), open ? t(`Character.${i}`) : t('Progress.Level', progress.unlockLevel(i))], i === prefs.character, !open); option.classList.add('pictured'); return option; }));
   career.header();
   $('tiers').replaceChildren(...[1, 2, 3].map((i) => radio('tier', i, [t(`Tier.${i}`)], i === prefs.tier, i > prefs.unlocked)));
@@ -580,7 +615,7 @@ function buildMenu() {
 function buildLevels() {
   const small = (text) => { const e = document.createElement('small'); e.textContent = text; return e; };
   $('modes').replaceChildren(...Modes.map(([name, note], i) => { const option = radio('mode', i, [t(name), ...(i === DAILY ? career.dailyNote() : [t(note)]).map(small)], i === prefs.mode); if (i === DAILY) option.classList.add('wide'); return option; }));
-  $('levels').replaceChildren(...Levels.map((name, i) => { const open = levelOpen(prefs.records, i), mine = prefs.records[name], best = prefs.mode === RACE ? mine.race : prefs.mode === CHALLENGE ? 0 : mine.story[prefs.tier]; return radio('level', i, [t(`Level.${name}`), small(!open ? t('Web.LevelLocked', t(`Level.${Levels[i - 1]}`)) : best ? (prefs.mode === RACE ? t('Web.RaceRecord', exact(best), mine.raceTeam) : t('Results.Record', best.toLocaleString(locale()))) : prefs.mode === CHALLENGE ? t('Web.RulesPassed', Rules.filter((_, rule) => progress.passed(prefs.progress, i, rule)).length, Rules.length - 1) : t('Web.NoRecord'))], i === prefs.level, !open); })); $('levels').lastChild.classList.toggle('wide', Levels.length % 2 === 1);
+  $('levels').replaceChildren(...Levels.map((name, i) => { const open = levelOpen(prefs.records, i), mine = prefs.records[name], best = prefs.mode === RACE ? mine.race : prefs.mode === CHALLENGE ? 0 : mine.story[prefs.tier]; const picture = document.createElement('img'), words = document.createElement('div'); Object.assign(picture, { className: 'picture', src: `img/${name}.webp`, alt: '', loading: 'lazy' }); words.append(t(`Level.${name}`), small(!open ? t('Web.LevelLocked', t(`Level.${Levels[i - 1]}`)) : best ? (prefs.mode === RACE ? t('Web.RaceRecord', exact(best), mine.raceTeam) : t('Results.Record', best.toLocaleString(locale()))) : prefs.mode === CHALLENGE ? t('Web.RulesPassed', Rules.filter((_, rule) => progress.passed(prefs.progress, i, rule)).length, Rules.length - 1) : t('Web.NoRecord'))); const option = radio('level', i, [picture, words], i === prefs.level, !open); option.classList.add('place'); return option; }));
   // Setiap aturan menyebutkan pengaruhnya; tanda centang berarti sudah lulus di level yang sedang dipilih.
   const todays = progress.ruleOf(today()), marked = (text) => { const e = small(text); e.className = 'mark'; return e; };
   $('rules').replaceChildren(...Rules.slice(1).map(([name, note], i) => radio('rule', i + 1, [t(name), small(t(note)), ...(i + 1 === todays ? [marked(t('Web.RuleToday'))] : []), ...(progress.passed(prefs.progress, prefs.level, i + 1) ? [marked(`✓ ${t('Web.RulePassed')}`)] : [])], i + 1 === prefs.rule)));
@@ -621,7 +656,7 @@ function syncGraphics() {
   const scale = $('fields').querySelector('input[name=scale]'); if (scale) { scale.value = prefs.gfx.scale; setText($('scale-value'), `${Math.round(prefs.gfx.scale * 100)}%`); const dynamic = $('fields').querySelector('input[name=dynamic]'); dynamic.checked = prefs.gfx.dynamic; dynamic.disabled = prefs.gfx.policy === 'full'; } showSizes();
 }
 function applyPrefs() { view.world.setHour(prefs.hour); document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); Object.assign(view.world, { flashes: prefs.flash, colorSafe: prefs.colorSafe, calm }); sound.setVolume(prefs.volume); sound.setMusic(prefs.music); save(); }
-$('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'sky') skyNote(prefs.sky); if (name === 'mode' || name === 'tier' || name === 'level') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
+$('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'sky') skyNote(prefs.sky); if (name === 'mode' || name === 'tier' || name === 'level') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); homeNotes(); save();
   if (name === 'level' || name === 'mode' || name === 'character' || name === 'sky' || !name) travel(() => { if (stage === 'menu') begin('menu'); }); // latarnya menyusul begitu daratannya siap
   if (together()) { party.setProfile({ character: prefs.character, guard: prefs.role === 'guard' }); if (hosting()) party.setSetup(setupOf()); choseAt = performance.now(); }
 });
@@ -696,9 +731,9 @@ function refreshParty(force = false) {
   const shown = JSON.stringify([prefs.lang, partyStatus, inside && [party.state, party.phase, party.countdown, party.joined, party.error, party.setup], members, sessions, prefs.unlocked, now - choseAt < 1500]);
   if (!force && shown === partyShown) return; partyShown = shown;
 
-  $('party').hidden = $('wear-roof').hidden = !inside; $('teams-box').hidden = guesting(); setText($('friends-open'), t(inside ? 'Menu.Leave' : 'Menu.Multiplayer'));
+  $('party').hidden = $('wear-roof').hidden = !inside; $('teams-box').hidden = guesting(); setText($('friends-text'), t(inside ? 'Menu.Leave' : 'Menu.Multiplayer')); $('friends-text').nextElementSibling.hidden = inside;
   const counting = inside && party.phase === SessionPhase.Countdown;
-  $('play').disabled = counting || guesting(); setText($('play'), counting ? t('Lobby.Countdown', party.countdown) : guesting() ? t('Web.PartyWaiting') : t(inside ? 'Lobby.Start' : 'Web.Play'));
+  for (const id of ['play', 'play-trip']) { $(id).disabled = counting || guesting(); setText($(id), counting ? t('Lobby.Countdown', party.countdown) : guesting() ? t('Web.PartyWaiting') : t(inside ? 'Lobby.Start' : 'Web.Play')); }
   if (inside) {
     const host = members.find((p) => p.host);
     setText($('party-title'), t('Web.PartySession', host?.name ?? '')); setText($('party-note'), hosting() ? t('Web.PartyHostNote') : party.error ? t(party.error) : party.joined ? '' : t('Web.PartyJoining')); $('party-note').hidden = !$('party-note').textContent;
@@ -717,7 +752,7 @@ function refreshParty(force = false) {
     showBoxes(prefs.mode); skyNote(prefs.sky);
     setText($('team-note'), t('Web.TeamNote', prefs.team - 1));
   }
-  $('host-open').disabled = partyStatus !== 'ready';
+  homeNotes(); $('host-open').disabled = partyStatus !== 'ready';
   setText($('friends-status'), partyStatus === 'connecting' ? t('Web.PartyConnecting') : partyStatus === 'off' ? t('Web.PartyOff') : sessions.length ? '' : t('Web.PartyNone')); $('friends-status').hidden = !$('friends-status').textContent;
   $('sessions').replaceChildren(...sessions.map((s) => {
     const row = document.createElement('li'), box = document.createElement('div'), name = document.createElement('b'), note = document.createElement('span'), button = document.createElement('button');
@@ -725,7 +760,7 @@ function refreshParty(force = false) {
     button.type = 'button'; button.className = 'button'; button.textContent = t('Menu.Join'); button.addEventListener('click', () => { keepName(); sound.click(true); party.join(s.peer, profile()); $('friends').close(); refreshParty(true); }); row.append(box, button); return row;
   }));
 }
-function keepName() { prefs.name = $('nickname').value.trim().slice(0, 16); save(); }
+function keepName() { prefs.name = $('nickname').value.trim().slice(0, 16); homeNotes(); save(); }
 $('nickname').addEventListener('change', keepName);
 $('friends-open').addEventListener('click', () => { sound.start(); sound.click(); if (together()) { rememberSession(''); party.leave(); refreshParty(true); return; } $('friends-note').textContent = t('Web.PartyIntro'); $('friends').showModal(); refreshParty(true); });
 $('host-open').addEventListener('click', () => { keepName(); const error = party.open(profile(), setupOf()); if (error) { $('friends-note').textContent = t(error); return; } sound.click(true); $('friends').close(); refreshParty(true); });
@@ -744,11 +779,12 @@ function readPad(dt) {
     for (const code of input.pressed) press(code);
     return;
   }
-  const dressing = stage === 'wardrobe', scope = dialog ?? $(dressing ? 'wardrobe' : 'menu'), focused = document.activeElement;
+  const dressing = stage === 'wardrobe', scope = dialog ?? $(dressing ? 'wardrobe' : page), focused = document.activeElement;
   if (input.way) moveFocus(scope, input.way);
   else if (input.start) { if (dialog === $('pause')) closePause(); else if (!dialog && !dressing) $('play').click(); }
   else if (input.confirm) { if (focused.tagName === 'SELECT') turnOption(focused, 1); else if (scope.contains(focused) && focused !== scope) focused.click(); else moveFocus(scope, [0, 1]); }
   else if (input.back && dressing && !dialog) closeWardrobe();
+  else if (input.back && !dialog && page !== 'home') { sound.click(); openPage('home'); }
   else if (input.back && dialog) { if (dialog === $('pause')) closePause(); else dialog.querySelector('[data-close]')?.click(); }
 }
 
@@ -811,6 +847,7 @@ function frame(stamp) {
   creak -= dt;
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); drawVeil(now); }
+  if (stage === 'menu' && page === 'home') rockSign();
   view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.cheering); view.studio.work();
   if (draw) { setMood(real); kit.follow(); view.graphics.render(now); }
   if (finishAt && core.clock > finishAt) {

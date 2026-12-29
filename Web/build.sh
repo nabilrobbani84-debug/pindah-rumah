@@ -19,5 +19,5 @@ clang++ "${FLAGS[@]}" -fno-builtin -c Web/src/runtime.cpp -o "$OBJ/runtime.o" & 
 for P in "${PIDS[@]}"; do wait "$P"; done
 wasm-ld --no-entry --gc-sections --strip-all -z stack-size=262144 --allow-undefined "$OBJ"/*.o -o "$OBJ/core.wasm"
 python3 Web/pack.py "$OBJ/core.wasm" "$DIST/js"
-cp Web/index.html "$DIST/"; cp Web/js/*.js "$DIST/js/"
+cp Web/index.html "$DIST/"; cp Web/js/*.js "$DIST/js/"; mkdir -p "$DIST/img"; cp Web/img/*.webp "$DIST/img/"
 ls -la "$DIST" "$DIST/js"
