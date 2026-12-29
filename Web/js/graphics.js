@@ -71,6 +71,9 @@ const PRESENT = { uniforms: { tDiffuse: { value: null }, texel: { value: new T.V
     vec3 k = sqrt(clamp(min(low, 1. - high) / max(high, 1e-4), 0., 1.)) * -sharpen * .19; c = clamp((c + (a + b + d + e) * k) / (1. + 4. * k), 0., 1.);
     float n = fract(sin(dot(gl_FragCoord.xy + fract(time) * 61.7, vec2(12.9898, 78.233))) * 43758.5453) - .5, l = dot(c, vec3(.299, .587, .114)); gl_FragColor = vec4(c + n * (grain * (1. - abs(l * 2. - 1.) * .6) + 1. / 255.), 1.); }` };
 
+// Tanpa KHR_parallel_shader_compile kesiapannya tidak bisa ditanyakan, jadi programnya disusun langsung.
+export const compileLater = (renderer, root, camera, scene = root) => (renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(root, camera, scene) : Promise.resolve(renderer.compile(root, camera, scene)));
+
 export async function buildGraphics(renderer, scene, camera, { coarse = false } = {}) {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpuName = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
   const gpu = gpuClass(gpuName, coarse), limit = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
@@ -80,7 +83,7 @@ export async function buildGraphics(renderer, scene, camera, { coarse = false } 
   const governor = makeGovernor(), mood = { sun: new T.Vector3(0, 1, 0), haze: 0, exposure: 1, saturation: 1, contrast: 1, dark: new T.Color(0, 0, 0), light: new T.Color(0, 0, 0), shafts: new T.Color(0, 0, 0), focus: 0, focusAt: 12, focusRange: 5, motion: 0 };
   // Salinan warna dan kedalaman benda padat, dibaca air untuk pembiasan dan buih.
   const behind = { on: { value: 0 }, color: { value: null }, depth: { value: null }, size: { value: new T.Vector2(1, 1) }, unproject: { value: new T.Matrix4() } };
-  let gfx = null, chain = null, output = { width: 2, height: 2 }, inner = { width: 2, height: 2 }, was = new T.Matrix4(), known = false;
+  let gfx = null, chain = null, output = { width: 2, height: 2 }, inner = { width: 2, height: 2 }, was = new T.Matrix4(), seen = new T.Matrix4(), known = false; const undo = new T.Matrix4();
 
   // Titik tengah penggambaran: tidak terlihat, digambar tepat setelah semua benda padat dan sebelum benda tembus pandang pertama.
   const middle = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)), new T.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, depthTest: false }));
@@ -134,7 +137,8 @@ export async function buildGraphics(renderer, scene, camera, { coarse = false } 
     const smooth = gfx.aa === 'smaa' ? new SMAAPass() : gfx.aa === 'fxaa' ? new FXAAPass() : null;
     if (smooth) { if (smooth.material) smooth.material.toneMapped = false; for (const t of [smooth._edgesRT, smooth._weightsRT]) if (t) { t.texture.type = T.UnsignedByteType; own.push(t); } composer.addPass(smooth); }
     // Tanpa penghalusan akhir, kanvas sebesar gambarnya dan peramban yang menskalakan. Ini paling ringan untuk ponsel.
-    const present = polished || gfx.scale !== 1 ? new ShaderPass(PRESENT) : null;
+    // Dengan resolusi dinamis kanvas tetap sebesar pilihan pemain, dan gambarnya diskalakan di sini.
+    const present = polished || gfx.scale !== 1 || gfx.dynamic ? new ShaderPass(PRESENT) : null;
     if (present) { present.material.toneMapped = false; composer.addPass(present); }
     for (const pass of composer.passes) if (pass.material) { pass.material.depthTest = pass.material.depthWrite = false; pass.material.blending = T.NoBlending; }
 
@@ -147,8 +151,8 @@ export async function buildGraphics(renderer, scene, camera, { coarse = false } 
       render(time) {
         middle.visible = needsCopy; composer.readBuffer = main; composer.writeBuffer = composer.renderTarget1;
         behind.on.value = gfx.water === 'high' ? 1 : 0; behind.color.value = copy?.texture ?? null; behind.depth.value = copy?.depthTexture ?? null; behind.size.value.set(inner.width, inner.height); behind.unproject.value.copy(camera.projectionMatrixInverse);
-        if (focus) { focus.enabled = mood.focus > 0.0004; Object.assign(focus.uniforms.blur, { value: mood.focus }); focus.uniforms.focus.value = mood.focusAt; focus.uniforms.range.value = mood.focusRange; focus.uniforms.unproject.value.copy(camera.projectionMatrixInverse); focus.uniforms.aspect.value = camera.aspect; }
-        if (motion) { const now = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); motion.enabled = known && mood.motion > 0; motion.uniforms.amount.value = mood.motion; motion.uniforms.back.value.multiplyMatrices(was, now.clone().invert()); motion.uniforms.aspect.value = camera.aspect; was = now; known = true; }
+        if (focus) { focus.enabled = mood.focus > 0.0004; focus.uniforms.blur.value = mood.focus; focus.uniforms.focus.value = mood.focusAt; focus.uniforms.range.value = mood.focusRange; focus.uniforms.unproject.value.copy(camera.projectionMatrixInverse); focus.uniforms.aspect.value = camera.aspect; }
+        if (motion) { seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); motion.enabled = known && mood.motion > 0; motion.uniforms.amount.value = mood.motion; motion.uniforms.back.value.multiplyMatrices(was, undo.copy(seen).invert()); motion.uniforms.aspect.value = camera.aspect; [was, seen] = [seen, was]; known = true; }
         const u = finish.uniforms, glow = shafts ? shafts.look() : 0; u.shaftColor.value.copy(mood.shafts).multiplyScalar(glow); if (shafts) shafts.enabled = glow > 0.01 && mood.shafts.r > 0.004;
         u.toneMappingExposure.value = mood.exposure; u.grade.value = polished ? 1 : 0; u.dark.value.copy(mood.dark); u.light.value.copy(mood.light); u.saturation.value = mood.saturation; u.contrast.value = mood.contrast; u.vignette.value = cinema ? 0.34 : polished ? 0.22 : 0; u.aspect.value = camera.aspect;
         if (present) { present.uniforms.time.value = time; present.uniforms.grain.value = cinema ? 0.02 : 0; }
@@ -168,24 +172,34 @@ export async function buildGraphics(renderer, scene, camera, { coarse = false } 
     get output() { return output; }, get inner() { return inner; }, get effects() { return !!chain; },
     // Terapkan pilihan mutu. Rantai lama dibuang supaya memorinya kembali.
     apply(next) {
-      const direct = !kit || (next.aa === 'off' && next.ao === 'off' && next.post === 'off' && next.water === 'low' && next.scale === 1);
+      const direct = !kit || (next.aa === 'off' && next.ao === 'off' && next.post === 'off' && next.water === 'low' && next.scale === 1 && !next.dynamic);
       chain?.dispose(); chain = null; gfx = { ...next }; if (!kit) Object.assign(gfx, { aa: 'off', ao: 'off', post: 'off', water: 'low' });
       governor.reset(); known = false; if (!direct) chain = build(); api.resize(); return gfx;
     },
     resize() {
-      const full = outputSize({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio || 1 }, gfx.resolution, { strong: gpu === 'strong', limit });
+      const full = outputSize({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio || 1 }, gfx.resolution, { strong: gpu === 'strong', limit, full: gfx.policy === 'full' });
       inner = sceneSize(full, gfx.scale, gfx.dynamic ? governor.factor : 1, limit); output = chain?.present ? full : inner;
       renderer.setPixelRatio(1); renderer.setSize(output.width, output.height, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); chain?.resize();
     },
-    // Panggil sekali per frame dengan jarak antarframe. Ukuran gambar turun bila perangkat tidak sanggup, dan naik lagi bila longgar.
-    pace(ms) { if (gfx.dynamic && governor.sample(ms)) api.resize(); },
-    compile() { if (chain) renderer.setRenderTarget(chain.main); renderer.compile(scene, camera); renderer.setRenderTarget(null); },
+    // Panggil sekali per frame dengan jarak antarframe. Hanya bekerja bila pemain menyalakan resolusi dinamis; selain itu ukuran gambar tidak pernah berubah sendiri.
+    pace(ms) { if (gfx.dynamic && gfx.policy !== 'full' && governor.sample(ms)) api.resize(); },
+    // Siapkan program semua bahan di bawah root tanpa menggambar. Janjinya selesai saat kartu grafis selesai menyusunnya di latar.
+    compile(root = scene) { renderer.setRenderTarget(chain?.main ?? null); const ready = compileLater(renderer, root, camera, scene); renderer.setRenderTarget(null); return ready; },
+    // Gambar semua benda sekali, juga yang tersembunyi, ke bidang kecil di balik layar muat: program bayangan dan bentuk yang baru dipakai nanti ikut disiapkan.
+    warm() {
+      const changed = [], small = chain ? new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }) : null;
+      scene.traverse((o) => { if (o.isLight || o === middle) return; if (!o.visible || o.frustumCulled) changed.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+      renderer.setRenderTarget(small); if (!small) { renderer.setScissorTest(true); renderer.setScissor(0, 0, 4, 4); }
+      renderer.render(scene, camera); renderer.setScissorTest(false); renderer.setRenderTarget(null); small?.dispose();
+      for (const [o, visible, culled] of changed) { o.visible = visible; o.frustumCulled = culled; }
+    },
     render(time) {
       renderer.info.reset(); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = mood.exposure;
       if (clock && api.showStats) { poll(); if (waiting.length < 4) { waiting.push(gl.createQuery()); gl.beginQuery(clock.TIME_ELAPSED_EXT, waiting.at(-1)); measuring = true; } }
       if (chain) chain.render(time); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
       if (measuring) { gl.endQuery(clock.TIME_ELAPSED_EXT); measuring = false; }
     },
+    get programs() { return renderer.info.programs?.length ?? 0; }, get gpuMs() { return clock ? gpuMs : 0; }, objects: () => renderer.info.memory.geometries + renderer.info.memory.textures,
     stats() { const { render, memory } = renderer.info; return { gpuMs: clock ? gpuMs : null, output, inner, calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, bytes: (chain?.bytes() ?? 0) + output.width * output.height * 8 + api.extraBytes() }; },
   };
   return api;

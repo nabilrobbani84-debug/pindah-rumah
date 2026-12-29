@@ -45,9 +45,7 @@ export function buildWater(textures, baker, behind, weather) {
     material.customProgramCacheKey = () => `air ${veil}`; return material;
   }
   return {
-    make,
-    // Tiang rumah dan kaki yang sedang berada di air: [x, z, kuat, jari-jari].
-    setPoles(list) { poles.value.forEach((p, i) => (list[i] ? p.set(...list[i]) : p.set(0, 0, 0, 1))); },
+    make, poles: poles.value, // tiang rumah dan kaki yang sedang berada di air: x, z, kuat, jari-jari
     update(camera) { project.value.copy(camera.projectionMatrix); },
   };
 }

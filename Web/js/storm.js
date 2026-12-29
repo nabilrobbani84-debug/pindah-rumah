@@ -34,15 +34,15 @@ export function buildStorm(scene, textures, burst, stoneMaterial) {
   const RINGS = 12, AROUND = 44, spots = (RINGS + 1) * AROUND, disc = new T.BufferGeometry(), places = new Float32Array(spots * 3), tones = new Float32Array(spots * 4), faces = [];
   for (let r = 0; r < RINGS; r++) for (let a = 0; a < AROUND; a++) { const b = (a + 1) % AROUND, p = r * AROUND; faces.push(p + a, p + b, p + AROUND + b, p + a, p + AROUND + b, p + AROUND + a); }
   disc.setAttribute('position', new T.BufferAttribute(places, 3).setUsage(T.DynamicDrawUsage)); disc.setAttribute('color', new T.BufferAttribute(tones, 4).setUsage(T.DynamicDrawUsage)); disc.setIndex(faces);
-  const mark = new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false })); mark.frustumCulled = false; mark.renderOrder = 7; mark.visible = false; scene.add(mark);
-  const tone = new T.Color(); let markAt = '';
+  const mark = new T.Mesh(disc, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false })); mark.frustumCulled = false; mark.renderOrder = 7; mark.visible = false; scene.add(mark);
+  const tone = new T.Color(), alarm = new T.Color(); let markX = NaN, markY = NaN;
   const nut = new T.Mesh(new T.IcosahedronGeometry(0.17, 2), new T.MeshStandardMaterial({ color: 0x5b6b25, roughness: 0.8 })); nut.scale.set(1, 1.2, 1); nut.castShadow = true; nut.visible = false; scene.add(nut);
   function hazard(S, now, colorSafe, calm) {
     const kind = S[K.Fall]; mark.visible = kind >= 0; nut.visible = false; if (!mark.visible) return;
-    const x = S[K.FallPos], y = S[K.FallPos + 1], left = S[K.FallLeft], reach = RADIUS[kind], key = `${x.toFixed(1)},${y.toFixed(1)}`, late = clamp(1 - left / WARNING[kind], 0, 1);
-    if (key !== markAt) { markAt = key; for (let r = 0; r <= RINGS; r++) for (let a = 0; a < AROUND; a++) { const d = (r / RINGS) * reach, w = (a / AROUND) * 6.2832, px = x + Math.cos(w) * d, py = y + Math.sin(w) * d; places.set([px, core.height(px, py) + 0.1, py], (r * AROUND + a) * 3); } disc.attributes.position.needsUpdate = true; }
-    tone.set(colorSafe ? 0xffd34d : 0xf7bd3e).lerp(new T.Color(colorSafe ? 0xff8f1f : 0xff5a45), smooth(0.35, 0.9, late)); const beat = calm ? 1 : 0.82 + 0.18 * Math.sin(now * (6 + 10 * late));
-    for (let r = 0; r <= RINGS; r++) { const d = r / RINGS, alpha = d > 0.9 ? 0.95 * beat : Math.abs(d - late) < 0.07 ? 0.85 : d < late ? 0.3 : 0.13; for (let a = 0; a < AROUND; a++) tones.set([tone.r, tone.g, tone.b, alpha], (r * AROUND + a) * 4); }
+    const x = S[K.FallPos], y = S[K.FallPos + 1], left = S[K.FallLeft], reach = RADIUS[kind], late = clamp(1 - left / WARNING[kind], 0, 1);
+    if (Math.abs(x - markX) > 0.05 || Math.abs(y - markY) > 0.05 || Number.isNaN(markX)) { markX = x; markY = y; for (let r = 0; r <= RINGS; r++) for (let a = 0; a < AROUND; a++) { const d = (r / RINGS) * reach, w = (a / AROUND) * 6.2832, px = x + Math.cos(w) * d, py = y + Math.sin(w) * d; const k = (r * AROUND + a) * 3; places[k] = px; places[k + 1] = core.height(px, py) + 0.1; places[k + 2] = py; } disc.attributes.position.needsUpdate = true; }
+    tone.set(colorSafe ? 0xffd34d : 0xf7bd3e).lerp(alarm.set(colorSafe ? 0xff8f1f : 0xff5a45), smooth(0.35, 0.9, late)); const beat = calm ? 1 : 0.82 + 0.18 * Math.sin(now * (6 + 10 * late));
+    for (let r = 0; r <= RINGS; r++) { const d = r / RINGS, alpha = d > 0.9 ? 0.95 * beat : Math.abs(d - late) < 0.07 ? 0.85 : d < late ? 0.3 : 0.13; for (let a = 0; a < AROUND; a++) { const k = (r * AROUND + a) * 4; tones[k] = tone.r; tones[k + 1] = tone.g; tones[k + 2] = tone.b; tones[k + 3] = alpha; } }
     disc.attributes.color.needsUpdate = true;
     // Kelapa terlihat jatuh dari setinggi pohonnya, tepat sampai saat hitungannya habis.
     nut.visible = kind === Falling.Coconut && left < 1.25; if (nut.visible) { nut.position.copy(at(x, y, S[K.FallPos + 2] + 0.15 + 4.9 * left * left)); nut.rotation.x = now * 5; }
@@ -52,7 +52,7 @@ export function buildStorm(scene, textures, burst, stoneMaterial) {
   const stone = new T.IcosahedronGeometry(0.68, 2), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.13 * Math.sin(p.getX(i) * 9 + 1) * Math.sin(p.getY(i) * 8) + 0.07 * Math.sin(p.getZ(i) * 17); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } stone.computeVertexNormals();
   const boulder = new T.Mesh(stone, stoneMaterial); boulder.castShadow = boulder.receiveShadow = true; boulder.visible = false; scene.add(boulder);
   const arrow = new T.ShapeGeometry(new T.Shape([[0.7, 0], [-0.1, 1.1], [-0.65, 1.1], [0.12, 0], [-0.65, -1.1], [-0.1, -1.1]].map(([a, b]) => new T.Vector2(a, b)))).rotateX(-Math.PI / 2), LANE = 7;
-  const lane = new T.InstancedMesh(arrow, new T.MeshBasicMaterial({ color: 0xf7bd3e, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false, fog: false, toneMapped: false }), LANE); lane.frustumCulled = false; lane.renderOrder = 7; lane.visible = false; scene.add(lane);
+  const lane = new T.InstancedMesh(arrow, new T.MeshBasicMaterial({ color: 0xf7bd3e, transparent: true, opacity: 0.85, side: T.DoubleSide, forceSinglePass: true, depthWrite: false, fog: false, toneMapped: false }), LANE); lane.frustumCulled = false; lane.renderOrder = 7; lane.visible = false; scene.add(lane);
   let rolled = 0, lastX = 0, dusty = 0;
   function roll(S, now, dt, colorSafe) {
     const rolling = S[K.Event] === Event.Boulder, x = S[K.CartX]; boulder.visible = rolling && x > 0; lane.visible = rolling && (!S[K.Started] || x > 0);
@@ -74,7 +74,7 @@ export function buildStorm(scene, textures, burst, stoneMaterial) {
     const gale = Math.min(1, Math.abs(force)), way = Math.sign(force) || 1, speed = way * (5 + 17 * gale); streaks.visible = gale > 0.18; leaves.visible = gale > 0.25;
     if (streaks.visible) {
       streaks.material.opacity = 0.34 * smooth(0.18, 0.7, gale);
-      drift.forEach((d, i) => { d[2] += speed * d[3] * dt; if (Math.abs(d[2]) > 17) { d[2] = -Math.sign(speed) * 17; d[0] = Math.random() * 34 - 17; d[1] = Math.random() * 8 - 4.5; } const x = camera.position.x + d[0], y = camera.position.y + d[1] + 0.14 * Math.sin(now * 3 + i), z = camera.position.z + d[2]; lines.set([x, y, z, x + 0.1, y + 0.05 * Math.sin(i), z - speed * 0.1], i * 6); });
+      drift.forEach((d, i) => { d[2] += speed * d[3] * dt; if (Math.abs(d[2]) > 17) { d[2] = -Math.sign(speed) * 17; d[0] = Math.random() * 34 - 17; d[1] = Math.random() * 8 - 4.5; } const x = camera.position.x + d[0], y = camera.position.y + d[1] + 0.14 * Math.sin(now * 3 + i), z = camera.position.z + d[2]; const k = i * 6; lines[k] = x; lines[k + 1] = y; lines[k + 2] = z; lines[k + 3] = x + 0.1; lines[k + 4] = y + 0.05 * Math.sin(i); lines[k + 5] = z - speed * 0.1; });
       streaks.geometry.attributes.position.needsUpdate = true;
     }
     if (leaves.visible) {
@@ -87,14 +87,14 @@ export function buildStorm(scene, textures, burst, stoneMaterial) {
   const DROPS = 64, rings = new T.InstancedMesh(new T.RingGeometry(0.55, 0.8, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xdfe9ea, transparent: true, opacity: 0.4, depthWrite: false }), DROPS), wet = Array.from({ length: DROPS }, () => ({ age: Math.random(), x: 0, y: 0, z: -99 })); rings.frustumCulled = false; rings.visible = false; scene.add(rings);
   function splash(dt, focus, rain) {
     const active = Math.round(DROPS * rain); rings.visible = active > 3; if (!rings.visible) return; rings.count = active;
-    for (let i = 0; i < active; i++) { const d = wet[i]; d.age += dt * 3.2; if (d.age > 1) { d.age = Math.random() * 0.3; d.x = focus.x + (Math.random() * 2 - 1) * 13; d.y = focus.z + (Math.random() * 2 - 1) * 10; const s = core.sample(d.x, d.y); d.z = s.height + s.water + 0.03; } const r = 0.05 + 0.2 * d.age; rings.setMatrixAt(i, m4.compose(spot.set(d.x, d.z, d.y), flat, size.set(r, 1, r))); }
+    for (let i = 0; i < active; i++) { const d = wet[i]; d.age += dt * 3.2; if (d.age > 1) { d.age = Math.random() * 0.3; d.x = focus.x + (Math.random() * 2 - 1) * 13; d.y = focus.z + (Math.random() * 2 - 1) * 10; const s = core.probe(d.x, d.y); d.z = s.height + s.water + 0.03; } const r = 0.05 + 0.2 * d.age; rings.setMatrixAt(i, m4.compose(spot.set(d.x, d.z, d.y), flat, size.set(r, 1, r))); }
     rings.instanceMatrix.needsUpdate = true;
   }
 
   return {
     strike,
     get flash() { return flash; },
-    reset() { boltLeft = flash = 0; nextFar = 4; shine.visible = mark.visible = nut.visible = boulder.visible = lane.visible = false; markAt = ''; },
+    reset() { boltLeft = flash = 0; nextFar = 4; shine.visible = mark.visible = nut.visible = boulder.visible = lane.visible = false; markX = NaN; },
     // stormy: badai petir sedang berlangsung. onFar(jarak) dipanggil saat petir jauh menyambar.
     update(S, now, dt, camera, focus, { rain, force, stormy, colorSafe, calm, onFar }) {
       flash = Math.max(0, flash - dt * 3.4 * Math.max(0.2, flash)); if (boltLeft > 0) { boltLeft -= dt; const glow = clamp(boltLeft / 0.24, 0, 1); boltMaterial.opacity = glow; haloMaterial.opacity = 0.3 * glow; burn.material.opacity = 0.6 * glow; shine.visible = boltLeft > 0; }

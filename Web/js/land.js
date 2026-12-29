@@ -1,9 +1,11 @@
 // Daratan satu level: medan, air, tumbuhan, bangunan, rintangan. Dibangun saat level dipilih dan dibuang saat diganti.
+// Pembuatannya berupa generator: setiap yield adalah tempat berhenti sebentar, jadi world.js bisa mencicilnya di sela frame.
 // Bentuk medan yang diinjak selalu dibaca dari simulasi, jadi yang terlihat sama dengan yang dihitung.
 import * as T from 'three';
 import { core, K } from './core.js';
 import { randomFrom } from './textures.js';
-import { at, setTurn, yawTurn, smooth, mix, clamp, linear, assetInstances, instanced, matrix, between, merged, surface, metreUV, scaleUV, HOME_LIGHTS } from './kit.js';
+import { at, setTurn, yawTurn, smooth, mix, clamp, linear, assetInstances, instanced, matrix, between, merged, surface, metreUV, scaleUV, settle, freeze, HOME_LIGHTS } from './kit.js';
+import { share } from './air.js';
 import { grassTuft } from './plants.js';
 import { groundHeight, buildGround, groundMaterial } from './ground.js';
 
@@ -95,17 +97,17 @@ export function makeStock(textures, materials, plants, baker, water) {
   return { textures, materials, plants, baker, water, pole, tufts, plain, bark: plain(0x7d6550, 0.95, 'bark'), wood: plain(0x7a553a, 0.85, 'woodOld'), stone: plain(0x92928b, 0.9, 'stone'), bamboo: plain(0xc9b464, 0.5, 'bamboo'), rope: plain(0xc4a972, 0.95, 'thatch') };
 }
 
-export function buildLand(level, stock, weather) {
+export function* buildLand(level, stock, weather) {
   const { textures, baker, water, materials, plants, pole, plain, tufts: { rice, tuft, reed } } = stock, theme = THEMES[level], shape = core.shape(), obstacles = core.obstacles(), features = core.features();
-  const root = new T.Group(), random = randomFrom(2024), thinned = [], canopies = [], flags = [], lampSpots = [], homeSpots = [], updates = [], owned = new Set();
+  const root = new T.Group(), random = randomFrom(2024), thinned = [], canopies = [], lampSpots = [], homeSpots = [], updates = [], owned = new Set();
   const own = (material) => { owned.add(material); return material; }, add = (...objects) => root.add(...objects), floor = (x, y) => groundHeight(theme, shape, x, y);
-  const soil = own(groundMaterial(baker, weather)); add(buildGround(soil, theme, shape, features));
+  const soil = own(groundMaterial(baker, weather)); add(yield* buildGround(soil, theme, shape, features)); yield 0.4;
 
   // Air: satu bahan untuk tiap jenis, dipakai semua bidang sejenis.
   const waters = new Map(), wet = (look) => { if (!waters.has(look)) waters.set(look, own(water.make(look))); return waters.get(look); };
   const addWater = (x0, x1, y0, y1, z, look) => { const mesh = new T.Mesh(new T.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (y0 + y1) / 2), wet(look)); mesh.position.y = z; mesh.receiveShadow = true; add(mesh); return mesh; };
   const floods = [];
-  for (const [x0, x1, y0, y1, z, look] of theme.water) { const mesh = addWater(x0, x1, y0, y1, z, look); if (shape.find('River')) floods.push({ mesh, z }); }
+  for (const [x0, x1, y0, y1, z, look] of theme.water) { const mesh = addWater(x0, x1, y0, y1, z, look); if (shape.find('River')) { mesh.userData.moves = true; floods.push({ mesh, z }); } }
   // Petak sawah di tiap undakan.
   if (features.steps.length) {
     const edges = [...features.steps.map((s) => s.x), shape.find('Terrace').to];
@@ -129,22 +131,23 @@ export function buildLand(level, stock, weather) {
       const y = core.path(x) + side * off + (random() - 0.5) * 0.14;
       if (Math.abs(y) < 20.5 && Math.abs(off - 11.6) > 0.35) list.push(place(x, y));
     }
-    scatter(rice, list);
+    scatter(rice, list); yield;
   }
   if (features.steps.length) for (const { x: edge } of features.steps) {
     const list = [];
     for (let x = edge + 0.8; x < edge + 4.4; x += 0.42) for (const side of [-1, 1]) for (let off = 5.3; off < 19; off += 0.42) list.push(place(x, core.path(x) + side * off + (random() - 0.5) * 0.14));
-    scatter(rice, list);
+    scatter(rice, list); yield;
   }
   // Rumput: rapat di dekat jalan, makin jarang ke tepi. Tiap petak dipisah supaya jumlahnya bisa berkurang menurut jarak.
   const wild = (x, y, off, s) => (theme.tufts ? theme.tufts(s.type, x, off, y) : s.type === 0) && s.water <= 0 && !(x > theme.yard && off < 7.2);
   for (let from = -28; from < shape.goal + 34; from += 16.75) {
     const list = [];
     for (let i = 0; i < 5200; i++) {
+      if (i % 650 === 0) yield;
       const x = from + random() * 16.75, off = 3.4 + random() ** 1.7 * 25, y = core.path(x) + off * (random() < 0.5 ? -1 : 1), s = core.sample(x, y, true);
       if (wild(x, y, off, s) && 0.35 + 0.65 * Math.sin(x * 0.7 + Math.sin(y * 0.6) * 2) * Math.sin(y * 0.5 + x * 0.21) + random() * 0.8 > 0.3) list.push(place(x, y, 0.55, 1.35));
     }
-    scatter(tuft, list);
+    yield; scatter(tuft, list); yield 0.4 + 0.35 * clamp((from + 28) / (shape.goal + 62), 0, 1);
   }
 
   // Pohon kelapa dan rumpun bambu.
@@ -160,9 +163,10 @@ export function buildLand(level, stock, weather) {
   for (let i = 0; i < 16; i++) { const x = -20 + random() * (span - 12), y = (24 + random() * 12) * (random() < 0.5 ? -1 : 1); if (theme.wet(x, y) < 0.05 && !theme.pines && !theme.ships) groves.push(matrix(at(x, y, floor(x, y)), yawTurn(random() * 6), 1 + random() * 0.4)); }
   for (const o of obstacles) if (o.kind === 7) groves.push(matrix(at(o.x, o.y, o.z - 0.05), yawTurn(random() * 6), 1.05));
   const chunks = (list) => { const out = {}; for (const m of list) (out[Math.floor(m.elements[12] / 45)] ??= []).push(m); return Object.values(out); };
-  for (const list of chunks(palms)) add(plants.palms(list));
-  for (const list of chunks(groves)) add(plants.bamboos(list));
+  for (const list of chunks(palms)) { add(plants.palms(list)); yield; }
+  for (const list of chunks(groves)) { add(plants.bamboos(list)); yield; }
   if (theme.pines) buildPines();
+  yield;
 
   // Seluruh gumpalan daun satu pohon digambar sekaligus. Tajuk disembunyikan bila menghalangi kamera.
   const addCanopy = (blobs, center, reach) => {
@@ -200,7 +204,7 @@ export function buildLand(level, stock, weather) {
   for (const [x, y, s] of theme.rocks) rocks.push(matrix(at(x, core.path(x) + y, Math.max(floor(x, core.path(x) + y), -0.75) - 0.1), yawTurn(random() * 6), s));
   add(assetInstances('SM_BatuSungai', materials, rocks), instanced(pole, stock.wood, posts), instanced(pole, stock.bamboo, rails));
 
-  buildUndergrowth();
+  yield 0.78; yield* buildUndergrowth(); yield 0.88;
 
   for (const kind of ['Bridge', 'Narrow']) { const crossing = shape.find(kind); if (crossing) updates.push(buildBridge(crossing, core.deckHalf((crossing.from + crossing.to) / 2), kind)); }
   const raft = shape.find('Raft'); if (raft) updates.push(buildRaft(raft));
@@ -209,6 +213,7 @@ export function buildLand(level, stock, weather) {
   if (theme.ships) updates.push(buildHarbour());
   const glow = buildLamps();
   if (features.roots.length) buildRoots();
+  yield 0.94;
 
   // Rumah warga memakai aset rumah yang sama dengan detail rendah.
   const homes = { SM_Rumah_Tiang_Jauh: [], SM_Rumah_Badan_Jauh: [], SM_Rumah_Atap_Jauh: [], SM_Rumah_Ukiran_Jauh: [], SM_Tangga: [], SM_Jendela: [] };
@@ -225,15 +230,16 @@ export function buildLand(level, stock, weather) {
   for (const [name, list] of Object.entries(homes)) add(assetInstances(name, materials, list, { cast: name !== 'SM_Rumah_Ukiran_Jauh' && name !== 'SM_Jendela' }));
 
   // Titik tujuan: umpak batu dan umbul-umbul.
-  const pads = [], poles = [], goal = shape.goal, goalY = core.path(goal), flagMaterials = [0xc2185b, 0xf2b632, 0x0f7a5a, 0xc2185b].map((color) => own(new T.MeshStandardMaterial({ color, roughness: 0.85, side: T.DoubleSide })));
+  const pads = [], poles = [], goal = shape.goal, goalY = core.path(goal), dyes = [0xc2185b, 0xf2b632, 0x0f7a5a, 0xc2185b].map((color) => new T.Color(color));
   for (let i = 0; i < 6; i++) { const p = core.post(i); pads.push(matrix(at(goal + p[0], goalY + p[1], core.sample(goal + p[0], goalY + p[1], true).height + 0.015), undefined, new T.Vector3(0.38, 0.06, 0.38))); }
-  const cloth = new T.PlaneGeometry(0.5, 2.6, 3, 10).translate(0.27, 0, 0);
+  const cloth = new T.PlaneGeometry(0.5, 2.6, 3, 10).translate(0.27, 0, 0), hung = [];
   const addFlag = (x, y, i) => {
     const base = at(x, y, core.height(x, y)), tip = base.clone(); tip.y += 4.4; poles.push(between(new T.Matrix4(), base, tip, 0.035));
-    const flag = new T.Mesh(cloth.clone(), flagMaterials[i % 4]); flag.position.copy(base).y += 3; flag.castShadow = true; add(flag); flags.push(flag);
+    base.y += 3; hung.push([matrix(base), dyes[i % 4]]);
   };
   [[-4.6, -3.6], [4.6, -3.6], [-4.6, 3.6], [4.6, 3.6]].forEach(([dx, dy], i) => addFlag(goal + dx, goalY + dy, i));
   theme.flags.forEach((x, i) => { for (const side of [-1, 1]) addFlag(x, core.path(x) + side * 5.4, i + (side > 0 ? 1 : 0)); });
+  const flutter = { value: 0 }, gust = { value: 0 }, turning = { value: 0 }; buildFlags();
   add(instanced(pole, stock.stone, pads), instanced(pole, stock.bamboo, poles));
   // Untaian bendera kertas di kedua sisi tempat tujuan.
   { const pieces = [], PENNANT = new T.BufferGeometry(); PENNANT.setAttribute('position', new T.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.36, 0.04], 3)); PENNANT.setIndex([0, 2, 1]); PENNANT.computeVertexNormals();
@@ -245,21 +251,37 @@ export function buildLand(level, stock, weather) {
   add(assetInstances('SM_Kerbau', materials, theme.grazing.map(([x, off, yaw]) => { const y = core.path(x) + off; return matrix(at(x, y, floor(x, y) - 0.05), yawTurn(yaw), 1); })));
   if (features.herd.length) updates.push(buildHerd());
 
+  settle(freeze(root)); yield 1;
+
+  // Umbul-umbul: semua digambar sekaligus, dan kibarannya dihitung kartu grafis untuk gambar maupun bayangannya.
+  function buildFlags() {
+    const wave = (shader) => {
+      Object.assign(shader.uniforms, { flutter, gust, turning });
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float flutter, gust, turning; mat3 flagTurn(){ float a = .5 + sin(turning + float(gl_InstanceID)) * .3, c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = flagTurn() * objectNormal;')
+        .replace('#include <begin_vertex>', 'vec3 transformed = flagTurn() * vec3(position.xy, sin(flutter + float(gl_InstanceID) * 2. + position.y * 1.8 + position.x * 3.) * .16 * position.x * (1. + 1.4 * gust));');
+    };
+    const material = own(new T.MeshStandardMaterial({ roughness: 0.85, side: T.DoubleSide })), dark = own(new T.MeshDepthMaterial()); material.onBeforeCompile = (shader) => { share(shader); wave(shader); }; dark.onBeforeCompile = wave; material.customProgramCacheKey = dark.customProgramCacheKey = () => 'umbul-umbul';
+    const mesh = instanced(cloth, material, hung.map(([place]) => place), { receive: false }); hung.forEach(([, dye], i) => mesh.setColorAt(i, dye)); mesh.customDepthMaterial = dark; mesh.boundingSphere.radius += 1; add(mesh);
+  }
+
   // Semak, pakis, pisang, gelagah, dan kerikil di tepian: hanya hiasan, jadi selalu di luar jalur yang dilewati rumah.
-  function buildUndergrowth() {
+  function* buildUndergrowth() {
     const bushes = [], ferns = [], bananas = [], reeds = [], pebbles = [], clearOf = (x, y, gap) => obstacles.every((o) => Math.hypot(o.x - x, o.y - y) > o.radius + gap) && theme.homes.every(([hx, off]) => Math.hypot(hx - x, core.path(hx) + off - y) > 4.6);
     const put = (list, x, y, low, high, sink = 0.05) => list.push(matrix(at(x, y, floor(x, y) - sink), yawTurn(random() * 6.28), mix(low, high, random())));
     for (let i = 0; i < 900; i++) {
+      if (i % 150 === 0) yield;
       const x = -26 + random() * (shape.goal + 54), off = 7.6 + random() ** 1.2 * 27, y = core.path(x) + off * (random() < 0.5 ? -1 : 1), s = core.sample(x, y, true); if (s.water > 0 || theme.wet(x, y) > 0.35 || (Math.abs(off) < 26 && !wild(x, y, off, s)) || !clearOf(x, y, 0.8)) continue;
       const kind = random(); if (kind < 0.42) put(ferns, x, y, 0.7, 1.35); else if (kind < 0.86) put(bushes, x, y, 0.35, 0.95, -0.12); else if (off > 10.5 && !theme.pines) put(bananas, x, y, 0.8, 1.25);
     }
     for (const [x, off, size] of theme.rocks) for (let i = 0; i < 3; i++) { const a = random() * 6.28, px = x + Math.cos(a) * size * 1.5, py = core.path(x) + off + Math.sin(a) * size * 1.5; if (Math.abs(py - core.path(px)) > 6.4 && core.sample(px, py, true).water <= 0 && floor(px, py) > -0.05) put(ferns, px, py, 0.5, 0.9); }
     // Tepian air: cari tempat tinggi tanah memotong muka air, lalu tabur kerikil dan gelagah di sana.
     for (const [x0, x1, y0, y1, z, look] of theme.water) if (look !== PADDY) for (let i = 0; i < 2600; i++) {
+      if (i % 500 === 0) yield;
       const x = Math.min(shape.goal, x0 - 4 + random() * (x1 - x0 + 8)), y = Math.max(y0, core.path(x) - 34) + random() * (Math.min(y1, core.path(x) + 34) - Math.max(y0, core.path(x) - 34)), h = floor(x, y) - z, off = Math.abs(y - core.path(x)); if (off < 4.8 || h > 0.32 || h < -0.4) continue;
       if (random() < 0.8) pebbles.push(matrix(at(x, y, floor(x, y) + 0.01), yawTurn(random() * 6.28), new T.Vector3(1, 0.62, 0.8).multiplyScalar(0.05 + 0.2 * random() ** 3))); else if (h > -0.12 && look !== SEA && off > 6) reeds.push(place(x, y, 0.7, 1.3));
     }
-    for (const list of chunks(bushes)) keep(plants.bushes(shuffled(list))); for (const list of chunks(ferns)) keep(plants.ferns(shuffled(list))); for (const list of chunks(bananas)) add(plants.bananas(list)); for (const list of chunks(reeds)) scatter(reed, list);
+    for (const list of chunks(bushes)) keep(plants.bushes(shuffled(list))); yield; for (const list of chunks(ferns)) keep(plants.ferns(shuffled(list))); yield; for (const list of chunks(bananas)) add(plants.bananas(list)); for (const list of chunks(reeds)) scatter(reed, list); yield;
     if (pebbles.length) { const stone = new T.IcosahedronGeometry(1, 2), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { const v = new T.Vector3().fromBufferAttribute(p, i), k = 1 + 0.1 * Math.sin(v.x * 3 + 1) + 0.08 * Math.sin(v.z * 4 + v.y * 3); p.setXYZ(i, v.x * k, v.y * k, v.z * k); } stone.computeVertexNormals(); for (const list of chunks(pebbles)) keep(plants.grove(stone, stock.stone, shuffled(list), { cast: false, vary: 0.22 })); }
   }
 
@@ -295,15 +317,17 @@ export function buildLand(level, stock, weather) {
     add(planks, instanced(pole, stock.wood, piles), instanced(pole, stock.rope, ropes), instanced(pole, stock.wood, beams));
     const spot = new T.Vector3(), turn = new T.Quaternion(), m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1);
     // Papan titian yang menyerong ikut diputar supaya tepinya rata.
-    const slant = Array.from({ length: plankCount }, (_, i) => { const x = from + PLANK * (i + 0.5); return Math.atan2(core.path(x + 0.5) - core.path(x - 0.5), 1); });
+    const slant = Array.from({ length: plankCount }, (_, i) => { const x = from + PLANK * (i + 0.5); return Math.atan2(core.path(x + 0.5) - core.path(x - 0.5), 1); }), mids = slant.map((_, i) => core.path(from + PLANK * (i + 0.5))), turns = slant.map((a) => yawTurn(a)), seen = new Float32Array(plankCount * 2).fill(NaN);
     return (S, time, dt, camera) => {
       planks.visible = camera.position.x > from - 130 && camera.position.x < to + 130; if (!planks.visible) return;
+      let moved = false; // jembatan yang diam tidak perlu dihitung dan dikirim ulang
       for (let i = 0; i < plankCount; i++) {
-        const x = from + PLANK * (i + 0.5), mid = core.path(x), z = core.height(x, mid), roll = Math.atan2(core.height(x, mid + 1) - z, 1);
-        setTurn(turn, Math.cos(roll / 2), Math.sin(roll / 2), 0, 0); if (slant[i]) turn.premultiply(yawTurn(slant[i]));
+        const x = from + PLANK * (i + 0.5), mid = mids[i], z = core.height(x, mid), roll = Math.atan2(core.height(x, mid + 1) - z, 1); if (Math.abs(z - seen[i * 2]) < 1e-4 && Math.abs(roll - seen[i * 2 + 1]) < 1e-4) continue;
+        seen[i * 2] = z; seen[i * 2 + 1] = roll; moved = true;
+        setTurn(turn, Math.cos(roll / 2), Math.sin(roll / 2), 0, 0); if (slant[i]) turn.premultiply(turns[i]);
         planks.setMatrixAt(i, m4.compose(spot.set(x, z - 0.04, mid), turn, one.set(1, 1, Math.cos(slant[i]))));
       }
-      planks.instanceMatrix.needsUpdate = true;
+      if (moved) planks.instanceMatrix.needsUpdate = true;
     };
   }
 
@@ -367,13 +391,13 @@ export function buildLand(level, stock, weather) {
     const nx = 36, ny = 34, x0 = from - 3, dx = (to - from + 6) / (nx - 1), y0 = -13, dy = 1.2, geometry = new T.PlaneGeometry(1, 1, nx - 1, ny - 1), p = geometry.attributes.position, color = new Float32Array(p.count * 4), normal = geometry.attributes.normal;
     geometry.setAttribute('color', new T.BufferAttribute(color, 4)); p.setUsage(T.DynamicDrawUsage); geometry.attributes.color.setUsage(T.DynamicDrawUsage); for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
     const material = own(water.make({ color: 0xffffff, ripple: 0.8, size: 5, flow: [0, -1.4], veil: true, vertexColors: true, opacity: 1, depthWrite: false, side: T.DoubleSide })); const sheet = new T.Mesh(geometry, material); sheet.frustumCulled = false; sheet.renderOrder = 2; add(sheet);
-    const sea = theme.water[0][4]; let skip = 0;
+    const sea = theme.water[0][4], along = Array.from({ length: nx }, (_, i) => core.path(x0 + i * dx)); let skip = 0;
     return (S, time, dt, camera) => {
       sheet.visible = camera.position.x > from - 60 && camera.position.x < to + 60; if (!sheet.visible || skip++ % 2) return;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const k = j * nx + i, x = x0 + i * dx, off = y0 + j * dy, y = core.path(x) + off, s = core.sample(x, y), out = smooth(13, 25, off), wet = s.water > 0.004, ripple = 0.02 * Math.sin(x * 1.7 + time * 2.1) * Math.sin(y * 1.3 - time * 1.7);
+        const k = j * nx + i, x = x0 + i * dx, off = y0 + j * dy, y = along[i] + off, s = core.probe(x, y), out = smooth(13, 25, off), wet = s.water > 0.004, ripple = 0.02 * Math.sin(x * 1.7 + time * 2.1) * Math.sin(y * 1.3 - time * 1.7);
         p.setXYZ(k, x, mix(wet ? s.height + s.water + ripple * Math.min(1, s.water * 6) : s.height - 0.06, sea + 0.012, out), y);
-        const thin = wet ? 1 - smooth(0.02, 0.1 + 0.03 * Math.sin(x * 0.9 + y * 1.7), s.water) : 0, side = smooth(x0, from + 2, x) * (1 - smooth(to - 2, to + 3, x)); color.set([mix(0.1, 1, thin), mix(0.42, 1, thin), mix(0.44, 1, thin), (wet ? mix(0.5, 0.85, thin) * smooth(0.004, 0.02, s.water) : 0) * (1 - out) * side], k * 4);
+        const thin = wet ? 1 - smooth(0.02, 0.1 + 0.03 * Math.sin(x * 0.9 + y * 1.7), s.water) : 0, side = smooth(x0, from + 2, x) * (1 - smooth(to - 2, to + 3, x)), c = k * 4; color[c] = mix(0.1, 1, thin); color[c + 1] = mix(0.42, 1, thin); color[c + 2] = mix(0.44, 1, thin); color[c + 3] = (wet ? mix(0.5, 0.85, thin) * smooth(0.004, 0.02, s.water) : 0) * (1 - out) * side;
       }
       p.needsUpdate = geometry.attributes.color.needsUpdate = true;
     };
@@ -419,7 +443,7 @@ export function buildLand(level, stock, weather) {
     const sail = (points) => new T.ShapeGeometry(new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)))), cloth_ = linear(0.82, 0.78, 0.68), mast = new T.CylinderGeometry(0.12, 0.2, 1, 6);
     const ship = merged([[hull(24, 5.6, 2.7, 1.9), linear(0.1, 0.07, 0.05)], [new T.BoxGeometry(6, 1.6, 3), linear(0.5, 0.42, 0.3), move(-6, 3, 0)], [mast, wood, move(3.5, 9.5, 0, 1, 17, 1)], [mast, wood, move(-4, 8, 0, 1, 14, 1)],
       [sail([[3.2, 4], [3.2, 15.5], [-3.2, 12], [-3.4, 4]]), cloth_], [sail([[-4.3, 4], [-4.3, 13], [-10.4, 10], [-10.8, 4]]), cloth_], [sail([[4, 16.5], [4.2, 5], [9.5, 4]]), cloth_], [sail([[4.6, 16.5], [9.8, 4.4], [13, 4.6]]), cloth_], [sail([[5.4, 16.8], [13.4, 5], [16.5, 5.4]]), cloth_], [sail([[3, 16], [-1.6, 13.4], [3, 18]]), cloth_], [sail([[-4.4, 13.6], [-8.8, 11], [-4.4, 15]]), cloth_]]);
-    const ships = theme.ships.map(([x, y, yaw, size]) => { const mesh = new T.Mesh(ship, paint); mesh.position.copy(at(x, y, -1)); mesh.scale.setScalar(size); mesh.userData.yaw = yaw; add(mesh); return mesh; });
+    const ships = theme.ships.map(([x, y, yaw, size]) => { const mesh = new T.Mesh(ship, paint); mesh.position.copy(at(x, y, -1)); mesh.scale.setScalar(size); mesh.userData.yaw = yaw; mesh.userData.moves = true; add(mesh); return mesh; });
 
     const stilts = [], decks = []; for (const [x, y] of theme.platforms) {
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) stilts.push(between(new T.Matrix4(), at(x + i * 1.6 - 2.4, y + j * 1.6 - 2.4, -4), at(x + i * 1.6 - 2.4, y + j * 1.6 - 2.4, 2.2), 0.06));
@@ -445,7 +469,7 @@ export function buildLand(level, stock, weather) {
     return (dark, time) => { const lit = smooth(0.25, 0.8, dark), flicker = 0.92 + 0.08 * Math.sin(time * 9); flame.color.setRGB(mix(0.32, 1.9 * flicker, lit), mix(0.25, 1.15 * flicker, lit), mix(0.17, 0.42, lit)); halo.opacity = 0.75 * lit * flicker; light.visible = lit > 0.01; };
   }
 
-  const spot = new T.Vector3(); let density = 1;
+  const spot = new T.Vector3(), beside = new T.Vector3(); let density = 1;
   return {
     root, soil, theme, lamps: [...lampSpots, ...homeSpots],
     setDensity(value) { density = value; },
@@ -457,20 +481,15 @@ export function buildLand(level, stock, weather) {
       for (const { mesh, z } of floods) mesh.position.y = z + 0.08 * smooth(0.3, 1, S[K.Wetness]);
       glow(dark, time); windows.visible = dark > 0.02;
       for (const canopy of canopies) {
-        const a = camera.position, ab = spot.subVectors(focus, a), t = clamp(canopy.center.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1);
-        canopy.leaves.visible = a.clone().addScaledVector(ab, t).distanceTo(canopy.center) > canopy.reach;
+        const a = camera.position, ab = spot.subVectors(focus, a), t = clamp(beside.copy(canopy.center).sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1);
+        canopy.leaves.visible = beside.copy(a).addScaledVector(ab, t).distanceTo(canopy.center) > canopy.reach;
       }
-      flags.forEach((flag, i) => {
-        const p = flag.geometry.attributes.position;
-        for (let k = 0; k < p.count; k++) p.setZ(k, Math.sin(time * (3 + 4 * gale) + i * 2 + p.getY(k) * 1.8 + p.getX(k) * 3) * 0.16 * p.getX(k) * (1 + 1.4 * gale));
-        p.needsUpdate = true; flag.rotation.y = 0.5 + Math.sin(time * 0.4 + i) * 0.3;
-      });
+      flutter.value = (flutter.value + dt * (3 + 4 * gale)) % (Math.PI * 2); gust.value = gale; turning.value = (time * 0.4) % (Math.PI * 2);
     },
     dispose() {
       root.removeFromParent();
       root.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
       for (const material of owned) { material.normalMap?.dispose(); material.dispose(); }
-      cloth.dispose();
     },
   };
 }

@@ -47,6 +47,10 @@ wasm.pr_boot();
 
 // Memori wasm bisa tumbuh dan memutus larik lama, jadi tampilannya selalu diambil ulang.
 const doubles = (at, count) => new Float64Array(wasm.memory.buffer, at, count);
+// Untuk pembacaan yang terjadi ratusan kali per frame: satu tampilan yang dipakai ulang selama memorinya belum berganti.
+let heap = new Float64Array(wasm.memory.buffer);
+const cell = (at, i = 0) => { if (heap.buffer !== wasm.memory.buffer) heap = new Float64Array(wasm.memory.buffer); return heap[(at >> 3) + i]; };
+const probed = { height: 0, type: 0, water: 0 };
 const state = new Float64Array(STATE_SIZE); // salinan, supaya tetap utuh saat pembuatan suara menumbuhkan memori di tengah frame
 const text = (at) => {
   if (!at) return '';
@@ -105,6 +109,7 @@ export const progress = {
   daily(day) { const [level, tier, seed, goal, target] = [0, 1, 2, 3, 4].map((i) => wasm.pr_daily(day, i)); return { day, level, tier, seed, goal, target }; },
 };
 
+const NOTHING = [];
 export const core = {
   clock: 0, // detik simulasi sejak pertandingan mulai
   start({ seed, level = 0, mode = 0, sky = -1, team, human, guard, difficulty, skill = 0.8 }) { core.clock = 0; wasm.pr_start(seed, level, mode, sky, team, human ? 1 : 0, guard ? 1 : 0, difficulty, skill); },
@@ -128,12 +133,13 @@ export const core = {
   callout: () => wasm.pr_callout(),
   step() { core.clock += STEP; wasm.pr_step(core.clock); },
   // ahead = sisa waktu yang belum genap satu langkah.
-  view(ahead, dt) { wasm.pr_view(core.clock + ahead, dt); state.set(doubles(wasm.pr_state(), STATE_SIZE)); return state; },
+  view(ahead, dt) { wasm.pr_view(core.clock + ahead, dt); const from = wasm.pr_state() >> 3; cell(0); state.set(heap.subarray(from, from + STATE_SIZE)); return state; },
   // Keadaan berisi satu tokoh saja, untuk buildFigures dengan count = 1.
   doll(which, { x, y, z, yaw, wave = false }, dt) { const out = new Float64Array(BODIES + BODY_SIZE); out.set(doubles(wasm.pr_doll(which, x, y, z, yaw, wave ? 1 : 0, dt), BODY_SIZE), BODIES); return out; },
   state: () => state, // keadaan terakhir tanpa menghitung ulang; dipakai uji
   takeCues() {
-    const count = wasm.pr_cue_count(), data = doubles(wasm.pr_cues(), count * 7), out = [];
+    const count = wasm.pr_cue_count(); if (!count) return NOTHING;
+    const data = doubles(wasm.pr_cues(), count * 7), out = [];
     for (let i = 0; i < count; i++) out.push({ type: data[i * 7], a: data[i * 7 + 1], b: data[i * 7 + 2], value: data[i * 7 + 3], pos: [data[i * 7 + 4], data[i * 7 + 5], data[i * 7 + 6]] });
     wasm.pr_cue_clear();
     return out;
@@ -147,13 +153,19 @@ export const core = {
   medals: (level) => [0, 1, 2].map((i) => wasm.pr_medal(level, i)), // batas detik emas, perak, perunggu
   // base = true: dasar sungai di bawah papan jembatan, pada cuaca kering.
   sample(x, y, base = false) { const d = doubles(wasm.pr_sample(x, y, base ? 1 : 0), 3); return { height: d[0], type: d[1], water: d[2] }; },
-  height: (x, y) => doubles(wasm.pr_sample(x, y, 0), 1)[0],
+  // Seperti sample, tetapi hasilnya ditulis ke objek yang sama setiap kali: baca segera, jangan disimpan.
+  probe(x, y) { const at = wasm.pr_sample(x, y, 0); probed.height = cell(at); probed.type = cell(at, 1); probed.water = cell(at, 2); return probed; },
+  base(x, y) { const at = wasm.pr_sample(x, y, 1); probed.height = cell(at); probed.type = cell(at, 1); probed.water = cell(at, 2); return probed; }, // probe dengan base = true
+  height: (x, y) => cell(wasm.pr_sample(x, y, 0)),
+  floor: (x, y) => cell(wasm.pr_sample(x, y, 1)), // seperti sample(x, y, true).height
   path: (x) => wasm.pr_path(x),
   // Titian: tengahnya (rakit ikut bergeser) dan setengah lebarnya, 0 di jalan biasa.
   deck: (x) => wasm.pr_deck(x, 0), deckHalf: (x) => wasm.pr_deck(x, 1), elevation: (x) => wasm.pr_elevation(x),
   weather(i) { const [cloud, rain, fog, wind, drain, lightning] = [0, 1, 2, 3, 4, 5].map((field) => wasm.pr_weather(i, field)); return { cloud, rain, fog, wind, drain, lightning: !!lightning }; },
   // Bentuk level yang sedang dipakai. showLevel menggantinya tanpa memulai pertandingan, untuk membangun gambarnya.
   showLevel: (level) => wasm.pr_level(level),
+  // Selama merancang, shape, features, obstacles, sample, path, dan sejenisnya menjawab untuk level itu, bukan yang sedang dimainkan. -1 mengakhirinya.
+  draft: (level) => wasm.pr_draft(level),
   shape() {
     const d = doubles(wasm.pr_stages(), 21), stages = Array.from({ length: d[0] }, (_, i) => ({ from: d[3 + i * 2], kind: Sections[d[4 + i * 2]] }));
     stages.forEach((stage, i) => { stage.to = stages[i + 1]?.from ?? d[2]; });

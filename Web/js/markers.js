@@ -6,7 +6,7 @@ import { at } from './kit.js';
 const CORNERS = [[3.1, 2.15], [3.1, -2.15], [-3.1, 2.15], [-3.1, -2.15]];
 
 export function buildMarkers(scene, figures, house) {
-  const flat = (color, opacity = 1, over = true) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: !over, depthWrite: false, side: T.DoubleSide });
+  const flat = (color, opacity = 1, over = true) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: !over, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
   const own = new T.Mesh(new T.ConeGeometry(0.13, 0.26, 4).rotateX(Math.PI), flat(0xf7bd3e)); own.renderOrder = 21;
 
   // Dua sudut panah di tanah, menunjuk ke arah yang diminta pemain. Rumah boleh menutupinya.
@@ -26,13 +26,13 @@ export function buildMarkers(scene, figures, house) {
       own.visible = live && carrier;
       if (own.visible) { figures.head(S, Math.max(0, S[K.Human]), own.position); own.position.y += 0.62 + (calm ? 0 : 0.05 * Math.sin(now * 4)); own.rotation.y = now * 1.5; }
 
-      const carrying = live && carrier && S[K.MyMode] === Mode.Carrying, push = Math.hypot(...move);
+      const carrying = live && carrier && S[K.MyMode] === Mode.Carrying, push = Math.hypot(move[0], move[1]);
       strength += ((carrying && S[K.Balance] !== 0 && push > 0.15 ? push : 0) - strength) * Math.min(1, dt * 9);
       way.visible = strength > 0.05;
       if (way.visible) {
         if (push > 0.15) way.rotation.y = -Math.atan2(move[1], move[0]);
         const a = -way.rotation.y, reach = 1 / Math.max(Math.abs(Math.cos(a - houseYaw(S))) / 4.3, Math.abs(Math.sin(a - houseYaw(S))) / 3.3), x = S[K.Pos] + Math.cos(a) * reach, y = S[K.Pos + 1] + Math.sin(a) * reach;
-        way.position.copy(at(x, y, Math.max(core.height(x, y), S[K.Pos + 2] - 2.4) + 0.12)); wayMaterial.opacity = 0.7 * Math.min(1, strength);
+        at(x, y, Math.max(core.height(x, y), S[K.Pos + 2] - 2.4) + 0.12, way.position); wayMaterial.opacity = 0.7 * Math.min(1, strength);
         way.children.forEach((m, i) => { m.position.x = i * 0.75 + (calm ? 0 : 0.1 * Math.sin(now * 6 - i)); });
       }
 
@@ -51,4 +51,4 @@ export function buildMarkers(scene, figures, house) {
     get wayVisible() { return way.visible; },
   };
 }
-const houseYaw = (S) => { const [w, x, y, z] = [S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]]; return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); };
+const houseYaw = (S) => { const w = S[K.Rot], x = S[K.Rot + 1], y = S[K.Rot + 2], z = S[K.Rot + 3]; return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); };

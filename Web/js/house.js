@@ -12,12 +12,13 @@ export function roofMaterial(materials, textures) {
   return { material, paint(index) { material.color.set(ROOFS[index] ?? ROOFS[0]); material.face = index === PLAID_ROOF ? plaid : null; material.map = material.face ?? thatch; } };
 }
 
+const CUT = ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']; // dinding yang dipotong saat melihat ke dalam
 export function buildHouse(scene, materials, textures, baker) {
   const root = new T.Group(), roof = new T.Group();
   scene.add(root);
   // Material tersendiri: warnanya menggelap saat rumah rusak, dan bagian atasnya bisa dipotong.
   const cut = new T.Plane(), wall = { ...materials };
-  for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) wall[name] = twin(materials[name]);
+  for (const name of CUT) wall[name] = twin(materials[name]);
   const cover = roofMaterial(materials, textures), wallClean = wall.M_KayuPapan.color.clone(), wallBroken = linear(0.1, 0.075, 0.06);
   // Badan dan atap berada dalam satu cangkang yang bisa miring saat rumah roboh.
   const shell = new T.Group(), frame = assetObject('SM_Rumah_Tiang', wall); shell.matrixAutoUpdate = false; shell.add(assetObject('SM_Rumah_Badan', wall), roof); root.add(frame, shell);
@@ -38,7 +39,7 @@ export function buildHouse(scene, materials, textures, baker) {
 
   const items = ITEM_ASSETS.map((name) => { const o = assetObject(name, materials); root.add(o); return o; });
   const lamp = new T.PointLight(0xff8a30, 0, 7, 1.6), flames = [0, 1, 2].map((i) => {
-    const m = new T.Mesh(new T.ConeGeometry(0.16 - i * 0.04, 0.6 - i * 0.12, 9, 1, true), new T.MeshBasicMaterial({ color: [0xff5a12, 0xffa21f, 0xffe28a][i], transparent: true, opacity: 0.88, depthWrite: false, side: T.DoubleSide }));
+    const m = new T.Mesh(new T.ConeGeometry(0.16 - i * 0.04, 0.6 - i * 0.12, 9, 1, true), new T.MeshBasicMaterial({ color: [0xff5a12, 0xffa21f, 0xffe28a][i], transparent: true, opacity: 0.88, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }));
     m.visible = false; items[1].add(m); return m;
   });
   lamp.position.y = 1.1; items[1].add(lamp);
@@ -62,21 +63,21 @@ export function buildHouse(scene, materials, textures, baker) {
     root, setRoof: cover.paint,
     // live = ada orang yang bermain; di menu dan lemari penanda pegangan disembunyikan.
     update(S, time, inside, live = true, dt = 0, dark = 0) {
-      root.position.copy(at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
+      at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], root.position);
       setTurn(root.quaternion, S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]);
       roof.visible = !inside;
       // Roboh: tiang patah dan badan rumah condong, lalu tegak lagi sedikit demi sedikit selama dibangun bersama.
       const ruin = S[K.Ruin]; broken = ruin > broken ? Math.min(ruin, broken + dt * 3.2) : ruin; frame.visible = broken < 0.02;
       const lean = 0.24 * broken * (S[K.UpY] > 0 ? 1 : -1); shell.matrix.set(1, 0.1 * broken, 0, 0.06 * broken, 0, 1, 0, 0, 0, lean, 1, -lean * FLOOR, 0, 0, 0, 1); shell.matrixWorldNeedsUpdate = true;
-      roof.rotation.set(0.1 * broken * Math.sign(lean || 1), 0, 0.07 * broken); roof.position.set(0.1 * broken, -0.16 * broken, 0); root.updateMatrixWorld(); wreck.update(broken, S, time, root.matrixWorld);
-      if (inside !== cutting) { cutting = inside; for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) { wall[name].clippingPlanes = inside ? [cut] : null; wall[name].needsUpdate = true; } }
+      roof.rotation.set(0.1 * broken * Math.sign(lean || 1), 0, 0.07 * broken); roof.position.set(0.1 * broken, -0.16 * broken, 0); wreck.update(broken, S, time, root);
+      if (inside !== cutting) { cutting = inside; for (const name of CUT) { wall[name].clippingPlanes = inside ? [cut] : null; wall[name].needsUpdate = true; } }
       if (inside) { up.set(0, -1, 0).applyQuaternion(root.quaternion); cut.setFromNormalAndCoplanarPoint(up, spot.set(0, FLOOR + 0.66, 0).applyQuaternion(root.quaternion).add(root.position)); }
       wall.M_KayuPapan.color.copy(wallBroken).lerp(wallClean, 0.25 + 0.75 * S[K.Integrity] / 100);
 
       for (let i = 0; i < items.length; i++) {
         const o = ITEMS + i * ITEM_SIZE, half = S[o + 9];
         setTurn(items[i].quaternion, S[o + 3], S[o + 4], S[o + 5], S[o + 6]);
-        items[i].position.copy(at(S[o], S[o + 1], S[o + 2])).add(spot.set(0, -half, 0).applyQuaternion(items[i].quaternion));
+        at(S[o], S[o + 1], S[o + 2], items[i].position).add(spot.set(0, -half, 0).applyQuaternion(items[i].quaternion));
       }
       const fire = S[K.Fire];
       lamp.intensity = fire > 0.01 ? (8 + 14 * fire) * (0.8 + 0.25 * Math.sin(time * 23)) : 7 * dark * (0.95 + 0.05 * Math.sin(time * 9)); glowing.visible = dark > 0.02;
@@ -103,15 +104,16 @@ function buildWreck(scene, wall, thatch) {
   const shapes = [[metreUV(new T.BoxGeometry(1.15, 0.035, 0.17)), wall.M_KayuPapan, 16], [scaleUV(new T.CylinderGeometry(0.035, 0.035, 1.3, 7), 0.25, 1.3).rotateZ(Math.PI / 2), wall.M_Bambu, 10], [metreUV(new T.BoxGeometry(0.7, 0.09, 0.42)), thatch, 8]];
   const heaps = shapes.map(([geometry, material, count]) => { if (!geometry.attributes.color) geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(0.8), 3)); return new T.InstancedMesh(geometry, material, count); });
   posts.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(posts.geometry.attributes.position.count * 3).fill(0.75), 3));
-  for (const mesh of [posts, ...heaps]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); }
+  const all = [posts, ...heaps]; for (const mesh of all) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); }
   const roll = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; // acak yang tetap sama untuk setiap keping
   const pieces = Array.from({ length: PIECES }, (_, i) => { const side = i % 2 ? 1 : -1, end = i % 5 === 0, a = roll(i, 1) * 2 - 1; return { from: end ? at(side * 2.5, a * 1.6, 0.1 + roll(i, 2) * 0.9) : at(a * 2.4, side * 2, -0.3 + roll(i, 2) * 1.2), out: end ? [side * (3.5 + roll(i, 3) * 1.7), a * 2.6] : [a * 3.3, side * (2.7 + roll(i, 3) * 2)], turn: roll(i, 4) * 6.28, delay: roll(i, 5) * 0.3, spin: 3 + roll(i, 6) * 6 }; });
   const top = new T.Vector3(), foot = new T.Vector3(), way = new T.Vector3(), start = new T.Vector3(), end = new T.Vector3(), turn = new T.Quaternion(), tumble = new T.Euler(), one = new T.Vector3(1, 1, 1);
   let since = -1;
   return {
-    update(broken, S, time, matrix) {
-      const on = broken > 0.02; for (const mesh of [posts, ...heaps]) mesh.visible = on; if (!on) { since = -1; return; }
-      if (since < 0) since = time; const age = time - since;
+    update(broken, S, time, root) {
+      const matrix = root.matrixWorld;
+      const on = broken > 0.02; for (const mesh of all) mesh.visible = on; if (!on) { since = -1; return; }
+      root.updateMatrixWorld(); if (since < 0) since = time; const age = time - since;
       for (let i = 0; i < POSTS; i++) {
         const [px, py] = core.post(i), splay = broken * (0.55 + 0.4 * roll(i, 7)); top.copy(at(px, py, -0.62)).applyMatrix4(matrix); foot.copy(at(px + Math.sign(px) * splay * 0.6 + (roll(i, 8) - 0.5) * broken * 0.7, py + Math.sign(py) * splay, -1.62)).applyMatrix4(matrix);
         way.subVectors(foot, top).setLength(1.02); foot.copy(top).add(way); posts.setMatrixAt(i, between(m4, foot, top, 0.105));

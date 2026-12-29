@@ -4,12 +4,14 @@ import { core, SessionPhase, STEP, K, Mode, Phase, Balance, Sections, Cue, Insid
 import { sound } from './sound.js';
 import { makeParty } from './party.js';
 import { makeCareer } from './career.js';
-import { CHOICES, PRESETS, SCALE, preset, named, recommend, fourK } from './quality.js';
+import { CHOICES, PRESETS, SCALE, preset, named, recommend, fourK, lighter, risk, native4K } from './quality.js';
+import { makeMonitor } from './monitor.js';
 import { HOURS, defaults, readPrefs, keepRecord, levelOpen, canPlay, today } from './prefs.js';
 import { makeRecorder, loadGhost } from './ghost.js';
 import { makePad, moveFocus, turnOption } from './gamepad.js';
 
-const $ = (id) => document.getElementById(id);
+const found = new Map(); // elemen dicari sekali saja; yang sudah dibangun ulang dicari lagi
+const $ = (id) => { let element = found.get(id); if (!element?.isConnected) { element = document.getElementById(id); found.set(id, element); } return element; };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -28,6 +30,11 @@ addEventListener('storage', (event) => {
   if (stage === 'menu') buildMenu();
 });
 const t = (key, ...values) => (texts[prefs.lang][key] ?? key).replace(/\{(\d)\}/g, (_, i) => values[i] ?? '');
+// Tulis ke halaman hanya bila isinya berubah. Nilai terakhir diingat di sini, jadi halaman tidak perlu dibaca ulang setiap frame.
+const written = new WeakMap();
+const once = (element, key, value, write) => { let memo = written.get(element); if (!memo) written.set(element, (memo = {})); if (memo[key] !== value) { memo[key] = value; write(element, key, value); } };
+const intoStyle = (element, key, value) => { element.style[key] = value; }, intoAttribute = (element, key, value) => { element.setAttribute(key, value); };
+const setStyle = (element, key, value) => once(element, key, value, intoStyle), setAttribute = (element, key, value) => once(element, key, value, intoAttribute);
 const setText = (element, value) => { if (element.textContent !== value) element.textContent = value; };
 const comma = (value) => (prefs.lang === 'id' ? value.replace('.', ',') : value);
 const exact = (seconds) => comma(`${Math.floor(seconds / 60)}:${(Math.floor(seconds * 10) / 10 % 60).toFixed(1).padStart(4, '0')}`);
@@ -54,11 +61,12 @@ try {
   // Pemain yang belum pernah memilih mendapat mutu yang cocok untuk kartu grafisnya.
   if (!saved?.gfx && saved?.quality !== 0 && saved?.quality !== 1) prefs.gfx = base.gfx = recommend(graphics.gpu);
   await loaded(70);
-  const built = world.buildWorld(scene, renderer, maps, materials, baker, graphics.behind); graphics.extraBytes = built.bytes;
-  core.showLevel(prefs.level); built.show(prefs.level);
+  const built = world.buildWorld(scene, renderer, maps, materials, baker, graphics.behind, graphics.compile); graphics.extraBytes = built.bytes;
+  core.showLevel(prefs.level);
   await loaded(90);
   view = { baker, renderer, scene, camera, graphics, world: built, house: house.buildHouse(scene, materials, maps, baker), figures: figures.buildFigures(scene, maps, baker), swatch: figures.swatch };
   view.markers = markers.buildMarkers(scene, view.figures, view.house.root); view.ghost = house.buildGhost(scene); view.studio = studio.buildStudio(renderer, scene, maps, materials, baker);
+  kit.settle(scene); kit.settle(view.studio.scene);
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
 // ---- Keadaan
@@ -283,6 +291,7 @@ function footsteps() {
 
 // ---- HUD
 const meters = {};
+const trackFill = $('track').querySelector('i'), trackHouse = $('track').querySelector('svg');
 function buildHud() {
   $('meters').replaceChildren(...['Hud.House', 'Hud.Grandma', ...(guardRole() ? [] : ['Hud.Stamina'])].map((key) => { const row = document.createElement('div'); row.className = 'meter'; const name = document.createElement('span'), box = document.createElement('div'), bar = document.createElement('i'); name.textContent = t(key); box.append(bar); row.append(name, box); meters[key] = bar; return row; }));
   if (guardRole()) { delete meters['Hud.Stamina']; meters.items = document.createElement('div'); $('meters').append(meters.items); } else delete meters.items;
@@ -307,7 +316,7 @@ function placeTags() {
     if (seen) tag.style.transform = `translate(${((above.x + 1) / 2) * innerWidth}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
 }
-let tutorialKey = '', tutorialSince = 0, skyShown = '';
+let wordsAt = 0, tutorialKey = '', tutorialSince = 0, skyShown = '';
 // Cuaca sekarang dan yang segera datang, di bawah jarak tempuh.
 function showSky(sky, coming) {
   const shown = `${prefs.lang}${sky},${coming}`; if (shown === skyShown) return; skyShown = shown;
@@ -317,8 +326,10 @@ function flashSky() { const box = $('sky'); box.classList.remove('coming'); void
 const WAITING = { offline: 'Web.PartyOffline', hidden: 'Web.PartyHostAway', slow: 'Web.PartySlow' };
 function updateHud(now) {
   buildTeam();
-  const bar = (key, v) => { const m = meters[key]; if (m) { m.style.width = `${clamp(v, 0, 1) * 100}%`; m.style.background = tone(v); } };
+  const words = now >= wordsAt || now < wordsAt - 1; if (words) wordsAt = now + 0.1; // kalimat cukup disusun sepuluh kali per detik; alat ukur setiap frame
+  const bar = (key, v) => { const m = meters[key]; if (m) { setStyle(m, 'width', `${(clamp(v, 0, 1) * 100).toFixed(1)}%`); setStyle(m, 'background', tone(v)); } };
   bar('Hud.House', S[K.Integrity] / 100); bar('Hud.Grandma', S[K.Composure] / 100); bar('Hud.Stamina', S[K.Stamina]);
+  if (words) {
   let fallen = 0; for (let i = 0; i < 8; i++) fallen += S[ITEMS + i * ITEM_SIZE + 7] === 2 ? 1 : 0;
   if (meters.items) { setText(meters.items, fallen ? t('Web.ItemsDown', fallen) : t('Web.AllUpright')); meters.items.style.color = fallen ? 'var(--bad)' : ''; }
   setText($('objective'), S[K.Phase] === Phase.Finished ? t('Hud.Arrived') : t('Hud.Objective', t(`Section.${Sections[S[K.Where]]}`), Math.max(0, Math.round(S[K.Distance])), time(S[K.Time])));
@@ -327,24 +338,25 @@ function updateHud(now) {
     const ahead = ghost ? S[K.Time] - ghost.timeAt(S[K.Pos]) : 0;
     setText($('pace'), ghost ? t('Hud.Ghost', `${ahead < 0 ? '−' : '+'}${comma(Math.abs(ahead).toFixed(1))}`) : t('Hud.Gold', time(core.medals(match.level)[0]))); $('pace').style.color = ghost ? (ahead <= 0 ? 'var(--good)' : 'var(--warn)') : '';
   }
-  const part = clamp(S[K.Pos] / shape.goal, 0, 1) * 100; $('track').querySelector('i').style.width = `${part}%`; $('track').querySelector('svg').style.left = `${part}%`;
+  }
+  const part = clamp(S[K.Pos] / shape.goal, 0, 1) * 100; setStyle(trackFill, 'width', `${part.toFixed(2)}%`); setStyle(trackHouse, 'left', `${part.toFixed(2)}%`);
 
   const sky = S[K.Sky], coming = S[K.Forecast]; showSky(sky, coming === sky ? -1 : coming);
   const topple = S[K.Topple], falling = topple > 0.3 && S[K.Phase] === Phase.Carrying, tilt = S[K.Tilt], state = falling ? 3 : S[K.Balance] === 1 && S[K.Sway] > 0.6 ? 2 : S[K.Balance], turn = Math.atan2(S[K.UpY], S[K.UpX]) + (guardRole() ? 0 : houseYaw()) - cam.yaw, r = Math.min(37, tilt * 2.3);
-  $('bubble').setAttribute('cx', (Math.sin(turn) * r).toFixed(1)); $('bubble').setAttribute('cy', (-Math.cos(turn) * r).toFixed(1));
-  const color = state === 3 ? 'var(--bad)' : state === 2 ? 'var(--warn)' : 'var(--good)'; $('bubble').style.fill = color; $('balance-text').style.color = color; setText($('balance-text'), t(Balance[state]));
+  setAttribute($('bubble'), 'cx', (Math.sin(turn) * r).toFixed(1)); setAttribute($('bubble'), 'cy', (-Math.cos(turn) * r).toFixed(1));
+  const color = state === 3 ? 'var(--bad)' : state === 2 ? 'var(--warn)' : 'var(--good)'; setStyle($('bubble'), 'fill', color); setStyle($('balance-text'), 'color', color); setText($('balance-text'), t(Balance[state]));
   // Tepi layar di sisi yang rendah ikut memberi tahu, supaya mata tidak perlu mencari alat ukur.
   const risk = state >= 2 && S[K.Phase] === Phase.Carrying ? clamp((tilt - 4) / 8, 0.25, 1) : 0, glow = $('danger');
-  glow.style.opacity = (risk * 0.75).toFixed(2); if (risk) { glow.style.transform = `translate(${(Math.sin(turn) * 50).toFixed(1)}vw, ${(-Math.cos(turn) * 50).toFixed(1)}vh)`; glow.style.setProperty('--glow', color); }
+  setStyle(glow, 'opacity', (risk * 0.75).toFixed(2)); if (risk) { glow.style.transform = `translate(${(Math.sin(turn) * 50).toFixed(1)}vw, ${(-Math.cos(turn) * 50).toFixed(1)}vh)`; glow.style.setProperty('--glow', color); }
   // Gelang di alat ukur terisi selama rumah terlalu miring. Penuh berarti roboh.
-  $('topple').setAttribute('stroke-dasharray', `${(topple * 100).toFixed(1)} 200`);
+  setAttribute($('topple'), 'stroke-dasharray', `${(topple * 100).toFixed(1)} 200`);
   if (falling && now > toppleAt) { toppleAt = now + 0.95 - 0.5 * topple; sound.ui(Sound.Warning, 0.35 + 0.3 * topple); sound.play(Sound.WoodCreak, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.6 + 0.4 * topple); shake = Math.max(shake, 0.12 + 0.3 * topple); }
   $('balance').classList.toggle('alarm', state === 3);
   if (state === 3 && lastBalance !== 3 && core.clock > alarmAt) { alarmAt = core.clock + 4; sound.ui(Sound.Warning, 0.5); sound.play(Sound.WoodCreak, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 1); }
   if (core.clock < alarmAt - 5) alarmAt = 0; // pertandingan baru
   lastBalance = state;
 
-  for (const mate of $('team').children) {
+  if (words) for (const mate of $('team').children) {
     const slot = Number(mate.dataset.slot), o = PLAYERS + slot * PLAYER_SIZE, mode = S[o + 2]; let text = mode === Mode.Down ? t('Status.Down') : mode === Mode.Inside ? t('Status.Inside') : t('Status.Free');
     if (mode === Mode.Carrying) for (let g = 0; g < GRIP_COUNT; g++) { const at = GRIPS + g * GRIP_SIZE; if (S[at] === slot) text = S[at + 1] < 0.2 ? t('Status.Tired') : t('Status.Carrying', `${Math.round(S[at + 3] * 100)}%`); }
     setText(mate.lastChild, text); mate.classList.toggle('down', mode === Mode.Down);
@@ -368,7 +380,7 @@ function updateHud(now) {
 const pivot = new T.Vector3(), direction = new T.Vector3(), me = new T.Vector3(), housePos = new T.Vector3(), eye = new T.Vector3();
 function moveCamera(dt, now) {
   const { camera } = view, wide = innerWidth > 760, aspect = innerWidth / innerHeight;
-  housePos.copy(kit.at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
+  kit.at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], housePos);
   let distance, yaw = cam.yaw, pitch = cam.pitch, fov = 55;
   if (stage === 'wardrobe') {
     const look = career.view, { spot, yaw: facing } = view.studio; pivot.copy(look.roof ? housePos : spot); pivot.y += look.height; distance = look.distance; pitch = look.roof ? -17 : -5;
@@ -379,14 +391,14 @@ function moveCamera(dt, now) {
     if (wide) camera.setViewOffset(innerWidth, innerHeight, -Math.min(424, innerWidth * 0.46) / 2, 0, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.32, innerWidth, innerHeight);
   } else {
     camera.clearViewOffset();
-    const o = PLAYERS + Math.max(0, S[K.Human]) * PLAYER_SIZE, mode = S[K.MyMode]; me.copy(kit.at(S[o + 3], S[o + 4], S[o + 5]));
+    const o = PLAYERS + Math.max(0, S[K.Human]) * PLAYER_SIZE, mode = S[K.MyMode]; kit.at(S[o + 3], S[o + 4], S[o + 5], me);
     if (guardRole()) { pivot.copy(housePos).lerp(me, 0.6); distance = 6.6; pitch = clamp(pitch, -68, -30); cam.pitch = pitch; yaw += houseYaw(); }
     else if (S[K.Phase] === Phase.Broken) { pivot.copy(housePos).lerp(me, 0.3); pivot.y += 0.9; distance = 13.5; } // seluruh puing dan rekan yang membangun terlihat
     else if (mode === Mode.Carrying) {
       pivot.copy(housePos).lerp(me, 0.25); pivot.y += 0.6; distance = 12.5;
       // Kalau kamera tidak disentuh, pandangan menoleh pelan ke arah jalur. Menahan W saja cukup untuk mengikuti belokan.
       const along = Math.atan2(core.path(S[K.Pos] + 6) - core.path(S[K.Pos]), 6);
-      if (prefs.follow && now - cam.touched > 2 && Math.hypot(...moving) > 0.3 && Math.abs(wrap(Math.atan2(moving[1], moving[0]) - along)) < 1.2) { cam.yaw += wrap(along - cam.yaw) * (1 - Math.exp(-0.9 * dt)); yaw = cam.yaw; }
+      if (prefs.follow && now - cam.touched > 2 && Math.hypot(moving[0], moving[1]) > 0.3 && Math.abs(wrap(Math.atan2(moving[1], moving[0]) - along)) < 1.2) { cam.yaw += wrap(along - cam.yaw) * (1 - Math.exp(-0.9 * dt)); yaw = cam.yaw; }
     }
     else { pivot.copy(me); pivot.y += 1.35; distance = mode === Mode.Down ? 5 : 6.8; }
   }
@@ -405,29 +417,68 @@ function moveCamera(dt, now) {
 const can4K = fourK({ coarse, limit: view.graphics.limit });
 function applyGraphics() {
   const wanted = !can4K && prefs.gfx.resolution === '2160' ? { ...prefs.gfx, resolution: 'auto' } : prefs.gfx;
-  view.world.setQuality(view.graphics.apply(wanted)); view.baker.dress(view.studio.scene); showSizes();
+  view.world.setQuality(view.graphics.apply(wanted)); view.baker.dress(view.studio.scene); view.world.relief = false; showSizes(); if (monitor) { monitor.settle(); advise(null); }
+  if ($('loading').hidden) { // program bahan yang baru disusun di latar; gambar terakhir bertahan sampai siap, paling lama tiga detik
+    const job = Promise.race([view.graphics.compile(), new Promise((done) => setTimeout(done, 3000))]).catch(() => {}).then(() => { if (compiling === job) { compiling = null; wake(); } }); compiling = job;
+  }
 }
-addEventListener('resize', () => { view.graphics.resize(); showSizes(); });
+// Peramban ponsel mengirim banyak perubahan ukuran saat bilah alamatnya bergerak; semua bidang gambar cukup dibuat ulang sekali setelahnya.
+let resizeAt = 0, awakeUntil = 0, compiling = null, scriptMs = 0;
+addEventListener('resize', () => { resizeAt = last / 1000 + 0.12; });
+// Selama permainan dijeda gambar tidak digambar ulang, kecuali sebentar setelah ada yang berubah.
+function wake() { awakeUntil = last / 1000 + 1.5; }
+for (const name of ['input', 'change', 'close', 'pointerdown', 'visibilitychange']) document.addEventListener(name, () => wake(), true);
 const pixels = ({ width, height }) => `${width} × ${height}`;
-function showSizes() { const note = $('size-note'); if (note) setText(note, `${t('Web.SizeNote', pixels(view.graphics.inner), pixels(view.graphics.output))} ${t(view.graphics.supported ? 'Web.SyncNote' : 'Web.NoEffects')}`); }
-// Bacaan kinerja, diperbarui dua kali per detik bila dinyalakan di setelan.
-let meanFrame = 16.7, statsAt = 0;
-function showStats(ms, now) {
-  meanFrame += (ms - meanFrame) * 0.06; if (now < statsAt) return; statsAt = now + 0.5; if ($('settings').open) showSizes();
-  $('stats').hidden = !prefs.stats; view.graphics.showStats = prefs.stats; if (!prefs.stats) return;
-  const s = view.graphics.stats(), mega = (bytes) => Math.round(bytes / 1048576).toLocaleString(locale()), heap = performance.memory?.usedJSHeapSize;
-  setText($('stats'), t('Web.Stats', Math.round(1000 / meanFrame), comma(meanFrame.toFixed(1)), s.gpuMs ? `${comma(s.gpuMs.toFixed(1))} ms` : '–', pixels(s.inner), pixels(s.output), s.calls, s.triangles.toLocaleString(locale()), mega(s.bytes), heap ? `${mega(heap)} MB` : '–').replaceAll(' | ', '\n'));
+function showSizes() {
+  const note = $('size-note'); if (!note) return;
+  const { inner, output, gpu, supported } = view.graphics, danger = risk(prefs.gfx, { gpu, inner, bytes: view.graphics.stats().bytes, memory: navigator.deviceMemory });
+  const uhd = native4K(inner, output) ? t('Web.Native4K') : prefs.gfx.resolution === '2160' ? t('Web.Below4K') : '';
+  setText(note, [t('Web.SizeNote', pixels(inner), pixels(output)), uhd, prefs.gfx.dynamic ? t('Web.DynamicNote') : t(prefs.gfx.policy === 'full' ? 'Web.FullNote' : 'Web.AdaptiveNote'), t(supported ? 'Web.SyncNote' : 'Web.NoEffects')].filter(Boolean).join(' '));
+  const warn = $('size-warning'); warn.hidden = !danger; if (danger) setText(warn, t(danger === 'gpu' ? 'Web.RiskGpu' : 'Web.RiskMemory', mega(view.graphics.stats().bytes)));
+}
+const mega = (bytes) => Math.round(bytes / 1048576).toLocaleString(locale());
+
+// ---- Pemantau kinerja. Selalu menghitung karena murah; angkanya hanya ditampilkan bila dinyalakan di setelan.
+const monitor = makeMonitor(), CAUSE = { shader: 'Web.CauseShader', loading: 'Web.CauseLoading', script: 'Web.CauseScript', graphics: 'Web.CauseGraphics' }, BLOCK = { '': 'Web.BlockNone', gpu: 'Web.BlockGpu', cpu: 'Web.BlockCpu', limit: 'Web.BlockLimit' };
+let statsAt = 0, heapAt = 0, heapBytes = 0, advice = null, refused = false, counted = null;
+function watch(ms, now) {
+  const { graphics, world } = view, idle = !!compiling || !!trip || stage !== 'match' || paused || $('results').open;
+  if (now > heapAt) { monitor.heap(heapBytes = performance.memory?.usedJSHeapSize ?? 0, 5000); heapAt = now + 5; if (stage === 'match' && !world.pending && counted !== shape) { counted = shape; monitor.level(match.level, graphics.objects()); } }
+  monitor.frame(ms, scriptMs, graphics.gpuMs, graphics.programs, idle || world.preparing);
+  graphics.showStats = prefs.stats || monitor.strained; // waktu kartu grafis baru diukur ketika ada gunanya
+  if (prefs.gfx.policy === 'adaptive') { if (monitor.strained) world.relief = true; else if (monitor.easy) world.relief = false; } else world.relief = false;
+  if (monitor.struggling && !advice && !refused && !idle) suggest(monitor.bottleneck);
+  if (now < statsAt) return; statsAt = now + 0.5; if ($('settings').open) showSizes();
+  $('stats').hidden = !prefs.stats; if (!prefs.stats) return;
+  const s = graphics.stats(), r = monitor.read(), short = (value) => comma(value.toFixed(1)), leak = monitor.leak;
+  setText($('stats'), [t('Web.Stats', Math.round(r.fps), short(r.mean), s.gpuMs ? `${short(s.gpuMs)} ms` : '–', pixels(s.inner), pixels(s.output), s.calls, s.triangles.toLocaleString(locale()), mega(s.bytes), heapBytes ? `${mega(heapBytes)} MB` : '–'),
+    t('Web.StatsMore', short(r.p95), short(r.p99), short(r.worst), short(r.cpu), monitor.spikes, monitor.last ? t(CAUSE[monitor.last]) : '–', t(BLOCK[monitor.bottleneck])), leak ? t(leak === 'ram' ? 'Web.LeakRam' : 'Web.LeakVram') : ''].filter(Boolean).join(' | ').replaceAll(' | ', '\n'));
+}
+// Perangkat tidak sanggup mempertahankan targetnya: beri tahu, tawarkan satu langkah, dan biarkan pemain memilih. Tidak ada yang diubah sendiri.
+function suggest(cause) {
+  if (cause !== 'gpu') { refused = true; if (cause === 'cpu') { notice(t('Web.AdviceCpu')); advise({ text: 'Web.AdviceCpu' }); } return; }
+  const step = lighter(prefs.gfx, view.graphics.output); if (!step) { refused = true; return; }
+  advise({ text: { effects: 'Web.AdviceEffects', scale: 'Web.AdviceScale', resolution: 'Web.AdviceResolution' }[step.kind], gfx: step.gfx, value: step.kind === 'resolution' ? `${step.gfx.resolution}p` : '' }); notice(t('Web.AdviceNotice'));
+}
+function advise(next) {
+  if (!next && !advice) return; advice = next;
+  for (const box of document.querySelectorAll('.advice')) {
+    box.hidden = !advice; if (!advice) { box.replaceChildren(); continue; }
+    const text = document.createElement('p'), row = document.createElement('div'), button = (key, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'button'; b.textContent = t(key); b.addEventListener('click', () => { sound.click(); act(); }); return b; };
+    text.textContent = t(advice.text, advice.value ?? ''); row.className = 'options two'; const { gfx } = advice;
+    row.append(...(gfx ? [button('Web.AdviceApply', () => setGraphics(gfx))] : []), button('Web.AdviceLater', () => { refused = true; advise(null); })); box.append(text, row); while (box.children.length > 2) box.firstChild.remove();
+  }
 }
 // Kartu grafis kehabisan memori: mutu diturunkan dan permainan berlanjut begitu peramban memulihkannya.
-canvas.addEventListener('webglcontextrestored', () => { prefs.gfx = preset('performance'); view.world.restore(); applyGraphics(); syncGraphics(); save(); notice(t('Web.GraphicsReset'), 'bad'); });
+canvas.addEventListener('webglcontextrestored', () => { prefs.gfx = preset('performance'); view.world.restore(); view.world.relief = false; applyGraphics(); syncGraphics(); save(); notice(t('Web.GraphicsReset'), 'bad'); });
 
 // ---- Layar menu, setelan, hasil
-function openPause() { if (paused || stage !== 'match' || $('results').open) return; paused = true; $('restart').hidden = together(); keys.clear(); touch.held.clear(); if (document.pointerLockElement) document.exitPointerLock(); if (!together()) sound.pause(true); setText($('pause-note'), t(together() ? 'Menu.PauseNote' : 'Web.Paused')); setText($('leave'), t(together() ? 'Menu.Leave' : 'Web.ToMenu')); $('pause').showModal(); }
+function openPause() { if (trip?.covered || paused || stage !== 'match' || $('results').open) return; paused = true; $('restart').hidden = together(); keys.clear(); touch.held.clear(); if (document.pointerLockElement) document.exitPointerLock(); if (!together()) sound.pause(true); setText($('pause-note'), t(together() ? 'Menu.PauseNote' : 'Web.Paused')); setText($('leave'), t(together() ? 'Menu.Leave' : 'Web.ToMenu')); $('pause').showModal(); }
 function closePause() { $('pause').close(); }
 $('pause').addEventListener('close', () => { if (stage === 'match' && paused) { paused = false; sound.pause(false); canvas.focus({ preventScroll: true }); } });
 $('gear').addEventListener('click', openPause); $('resume').addEventListener('click', closePause);
 $('restart').addEventListener('click', () => { closePause(); startMatch(); });
-$('leave').addEventListener('click', () => { if (together()) { rememberSession(''); party.leave(); } begin('menu'); closePause(); sound.pause(false); refreshParty(true); });
+$('leave').addEventListener('click', () => { if (together()) { rememberSession(''); party.leave(); } travel(() => begin('menu'), true); closePause(); sound.pause(false); refreshParty(true); });
 document.addEventListener('click', (event) => { const open = event.target.closest('[data-open]'), close = event.target.closest('[data-close]'); if (open) { sound.start(); sound.click(); $(open.dataset.open).showModal(); } if (close) { sound.click(); close.closest('dialog').close(); } });
 
 // trip = fakta perjalanan menurut pemain di halaman ini, untuk XP, koin, dan pencapaian.
@@ -449,7 +500,7 @@ function showResults(score, trip) {
   $('next').hidden = !hasNext || guesting(); $('next').classList.toggle('main', levelNew); $('again').classList.toggle('main', !levelNew); if (hasNext) setText($('next'), t('Results.Next', t(`Level.${Levels[next]}`)));
   $('again').hidden = guesting(); setText($('to-menu'), t(together() ? 'Results.Lobby' : 'Web.ToMenu')); $('to-menu').classList.toggle('main', guesting());
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-  $('results').showModal(); $('results').querySelector('.inner').scrollTop = 0;
+  $('results').showModal(); $('results').querySelector('.inner').scrollTop = 0; if (hasNext) view.world.prepare(next); // level berikutnya disiapkan selagi skor dibaca
 }
 const locale = () => (prefs.lang === 'id' ? 'id-ID' : 'en-GB'), plus = (seconds) => t('Results.Seconds', comma(seconds.toFixed(1)));
 function showMedals(won) {
@@ -459,7 +510,7 @@ function showMedals(won) {
 $('next').addEventListener('click', () => { prefs.level = match.level + 1; save(); $('results').close(); if (hosting()) { party.setSetup({ level: prefs.level }); party.reopen(); toMenu(); party.go(); } else { buildMenu(); startMatch(); } });
 $('again').addEventListener('click', () => { $('results').close(); if (hosting()) { party.reopen(); toMenu(); party.go(); } else startMatch(); });
 $('to-menu').addEventListener('click', () => { $('results').close(); if (hosting()) party.reopen(); toMenu(); });
-function toMenu() { buildMenu(); begin('menu'); refreshParty(true); }
+function toMenu() { buildMenu(); travel(() => begin('menu'), true); refreshParty(true); }
 $('results').addEventListener('cancel', (event) => event.preventDefault());
 
 // Gambar kecil untuk pilihan berganti (urutan 0) dan delapan cuaca menurut urutan di PRWeather.h.
@@ -499,38 +550,56 @@ function buildSettings() {
   const field = (key, input) => { const row = document.createElement('label'); row.className = 'row'; const name = document.createElement('span'); name.textContent = t(key); row.append(name, input); return row; };
   const range = (key, name, min, max) => { const input = document.createElement('input'); Object.assign(input, { type: 'range', min, max, step: 0.05, value: prefs[name] }); input.addEventListener('input', () => { prefs[name] = Number(input.value); applyPrefs(); }); return field(key, input); };
   const check = (key, name) => { const input = document.createElement('input'); input.type = 'checkbox'; input.checked = prefs[name]; input.addEventListener('change', () => { prefs[name] = input.checked; applyPrefs(); }); return field(key, input); };
-  const quality = document.createElement('fieldset'), legend = document.createElement('legend'), options = document.createElement('div'), size = document.createElement('p'); legend.textContent = t('Settings.Quality'); options.className = 'options three'; size.className = 'note'; size.id = 'size-note';
-  options.append(...PRESETS.map((name) => radio('preset', name, [t(LABELS[name])], prefs.gfx.preset === name, name === 'cinematic' && !can4K))); options.addEventListener('change', (event) => setGraphics(preset(event.target.value)));
+  const quality = document.createElement('fieldset'), legend = document.createElement('legend'), options = document.createElement('div'), size = document.createElement('p'); legend.textContent = t('Settings.Quality'); options.className = 'options'; size.className = 'note'; size.id = 'size-note'; const warning = document.createElement('p'); warning.className = 'note warn'; warning.id = 'size-warning'; warning.hidden = true;
+  options.append(...PRESETS.map((name) => radio('preset', name, PRESET_LABELS[name].map((key, i) => { const line = document.createElement(i ? 'small' : 'span'); line.textContent = t(key); return line; }), prefs.gfx.preset === name, name === 'cinematic' && !can4K))); options.addEventListener('change', (event) => setGraphics(preset(event.target.value)));
   const pick = (key, name, list, value, set, blocked = () => false) => { const select = document.createElement('select'); select.name = name; select.append(...list.map((v) => { const option = document.createElement('option'); option.value = v; option.textContent = t(LABELS[v]); option.disabled = blocked(v); return option; })); select.value = value; select.addEventListener('change', () => set(select.value)); return field(key, select); };
   const choice = (key, name) => pick(key, name, CHOICES[name], prefs.gfx[name], (value) => setGraphics({ ...prefs.gfx, [name]: value }), (v) => v === '2160' && !can4K);
   const details = document.createElement('details'), summary = document.createElement('summary'), scale = document.createElement('input'), dynamic = document.createElement('input'), percent = document.createElement('span'); details.className = 'box'; details.open = detailsOpen; details.addEventListener('toggle', () => { detailsOpen = details.open; }); summary.textContent = t('Settings.Details');
   Object.assign(scale, { type: 'range', name: 'scale', min: SCALE[0], max: SCALE[1], step: 0.1, value: prefs.gfx.scale }); scale.addEventListener('input', () => { percent.textContent = `${Math.round(scale.value * 100)}%`; }); scale.addEventListener('change', () => setGraphics({ ...prefs.gfx, scale: Number(scale.value) })); percent.id = 'scale-value';
   Object.assign(dynamic, { type: 'checkbox', name: 'dynamic', checked: prefs.gfx.dynamic }); dynamic.addEventListener('change', () => setGraphics({ ...prefs.gfx, dynamic: dynamic.checked }));
   const scaleRow = field('Settings.Scale', scale); scaleRow.firstChild.append(' ', percent); percent.textContent = `${Math.round(prefs.gfx.scale * 100)}%`;
-  details.append(summary, choice('Settings.Resolution', 'resolution'), scaleRow, field('Settings.Dynamic', dynamic), choice('Settings.Texture', 'texture'), choice('Settings.Shadow', 'shadow'), choice('Settings.AntiAlias', 'aa'), choice('Settings.Occlusion', 'ao'), choice('Settings.Post', 'post'), choice('Settings.Water', 'water'), choice('Settings.Plants', 'plants'), check('Settings.Stats', 'stats'));
-  quality.className = 'stack'; quality.append(legend, options, size, details);
+  dynamic.disabled = prefs.gfx.policy === 'full';
+  details.append(summary, choice('Settings.Policy', 'policy'), choice('Settings.Resolution', 'resolution'), scaleRow, field('Settings.Dynamic', dynamic), choice('Settings.Texture', 'texture'), choice('Settings.Shadow', 'shadow'), choice('Settings.AntiAlias', 'aa'), choice('Settings.Occlusion', 'ao'), choice('Settings.Post', 'post'), choice('Settings.Water', 'water'), choice('Settings.Plants', 'plants'), check('Settings.Stats', 'stats'));
+  quality.className = 'stack'; quality.append(legend, options, size, warning, details);
   const english = document.createElement('input'); english.type = 'checkbox'; english.checked = prefs.lang === 'en'; english.addEventListener('change', () => { prefs.lang = english.checked ? 'en' : 'id'; save(); buildMenu(); if (stage === 'match') { buildHud(); buildTouch(); } });
   $('fields').replaceChildren(quality, pick('Settings.Hour', 'hour', HOURS, prefs.hour, (value) => { prefs.hour = value; applyPrefs(); }), range('Settings.Volume', 'volume', 0, 1), range('Settings.Music', 'music', 0, 1), range('Settings.Look', 'look', 0.3, 2.5), range('Settings.HudScale', 'hud', 0.85, 1.4), check('Settings.CameraMotion', 'shake'), check('Settings.CameraFollow', 'follow'), check('Settings.Flash', 'flash'), check('Settings.ColorSafe', 'colorSafe'), check('Settings.Captions', 'captions'), check('Settings.Tutorial', 'tutorial'), field('Settings.English', english));
 }
 let detailsOpen = false;
-const LABELS = { performance: 'Settings.Performance', ultra: 'Settings.Ultra', cinematic: 'Settings.Cinematic', auto: 'Settings.Auto', 1080: 'Settings.P1080', 1440: 'Settings.P1440', 2160: 'Settings.P2160', off: 'Settings.Off', low: 'Settings.Low', medium: 'Settings.Medium', high: 'Settings.High', fxaa: 'Settings.Fxaa', smaa: 'Settings.Smaa', day: 'Settings.Day', dusk: 'Settings.Dusk', night: 'Settings.Night' };
-function setGraphics(next) { prefs.gfx = named(next); applyGraphics(); syncGraphics(); save(); }
+const PRESET_LABELS = { full: ['Settings.PresetFull', 'Web.PresetFull'], performance: ['Settings.PresetPerformance', 'Web.PresetPerformance'], balanced: ['Settings.PresetBalanced', 'Web.PresetBalanced'], ultra: ['Settings.PresetUltra', 'Web.PresetUltra'], cinematic: ['Settings.Cinematic', 'Web.PresetCinematic'] };
+const LABELS = { ultra: 'Settings.Ultra', full: 'Settings.PolicyFull', adaptive: 'Settings.PolicyAdaptive', auto: 'Settings.Auto', 1080: 'Settings.P1080', 1440: 'Settings.P1440', 2160: 'Settings.P2160', off: 'Settings.Off', low: 'Settings.Low', medium: 'Settings.Medium', high: 'Settings.High', fxaa: 'Settings.Fxaa', smaa: 'Settings.Smaa', day: 'Settings.Day', dusk: 'Settings.Dusk', night: 'Settings.Night' };
+function setGraphics(next) { refused = false; prefs.gfx = named(next); applyGraphics(); syncGraphics(); save(); }
 // Samakan isi layar setelan dengan pilihan yang berlaku tanpa membangunnya ulang, supaya fokus tidak hilang.
 function syncGraphics() {
   for (const input of $('fields').querySelectorAll('input[name=preset]')) input.checked = input.value === prefs.gfx.preset;
   for (const name of Object.keys(CHOICES)) { const select = $('fields').querySelector(`select[name=${name}]`); if (select) select.value = prefs.gfx[name]; }
-  const scale = $('fields').querySelector('input[name=scale]'); if (scale) { scale.value = prefs.gfx.scale; setText($('scale-value'), `${Math.round(prefs.gfx.scale * 100)}%`); $('fields').querySelector('input[name=dynamic]').checked = prefs.gfx.dynamic; } showSizes();
+  const scale = $('fields').querySelector('input[name=scale]'); if (scale) { scale.value = prefs.gfx.scale; setText($('scale-value'), `${Math.round(prefs.gfx.scale * 100)}%`); const dynamic = $('fields').querySelector('input[name=dynamic]'); dynamic.checked = prefs.gfx.dynamic; dynamic.disabled = prefs.gfx.policy === 'full'; } showSizes();
 }
 function applyPrefs() { view.world.setHour(prefs.hour); document.documentElement.style.setProperty('--hud', prefs.hud); document.body.classList.toggle('color-safe', prefs.colorSafe); Object.assign(view.world, { flashes: prefs.flash, colorSafe: prefs.colorSafe, calm }); sound.setVolume(prefs.volume); save(); }
 $('menu').addEventListener('change', (event) => { const { name, value } = event.target; if (name === 'role') prefs.role = value; else if (name in prefs) prefs[name] = Number(value); if (name === 'sky') skyNote(prefs.sky); if (name === 'mode' || name === 'tier') { buildLevels(); $('menu').querySelector(`input[name=${name}][value="${value}"]`)?.focus(); } $('team-note').textContent = t('Web.TeamNote', prefs.team - 1); $('nickname').placeholder = t(`Character.${prefs.character}`); sound.start(); sound.click(); save();
-  if (name === 'level' || name === 'mode' || name === 'character' || name === 'sky') requestAnimationFrame(() => setTimeout(() => { if (stage === 'menu') begin('menu'); }, 0)); // pilihan tampak dulu, baru latarnya dibangun
+  if (name === 'level' || name === 'mode' || name === 'character' || name === 'sky') travel(() => { if (stage === 'menu') begin('menu'); }); // latarnya menyusul begitu daratannya siap
   if (together()) { party.setProfile({ character: prefs.character, guard: prefs.role === 'guard' }); if (hosting()) party.setSetup(setupOf()); choseAt = performance.now(); }
 });
 $('menu').addEventListener('submit', (event) => { event.preventDefault(); if (!together()) startMatch(); else if (hosting()) { sound.start(); sound.click(true); party.go(); refreshParty(true); } });
-function startMatch() { touch.on ||= coarse && !usingPad; begin('match'); buildHud(); sound.click(true); }
+function startMatch() { touch.on ||= coarse && !usingPad; sound.click(true); travel(() => { begin('match'); buildHud(); }, true); }
+
+// ---- Pindah level tanpa membekukan layar: daratannya disiapkan sedikit demi sedikit, lalu then() dijalankan saat siap.
+// covered: pemain sedang menunggu, jadi layar muat ditampilkan dan pekerjaannya dipercepat.
+let trip = null;
+function travel(then, covered = false) {
+  const { level } = plan(); view.world.prepare(level); trip = view.world.ready(level) ? null : { level, then, covered };
+  $('loading').hidden = !trip?.covered; if (trip?.covered) setText($('loading-text'), t('Web.Loading')); if (!trip) then();
+}
+function tendTrip() {
+  if (trip) view.world.prepare(trip.level); else if (guesting() && stage === 'menu') view.world.prepare(party.setup.level); // tamu ikut menyiapkan level pilihan host
+  if (!view.world.preparing && !trip) return;
+  view.world.work(trip?.covered ? 22 : stage === 'match' && !$('results').open ? 2 : 6);
+  if (trip?.covered) setStyle($('bar').firstElementChild, 'width', `${Math.round(view.world.progress * 100)}%`);
+  if (trip && view.world.ready(trip.level)) { const { then } = trip; trip = null; $('loading').hidden = true; then(); }
+}
 
 // ---- Lemari: latarnya memperlihatkan tokoh sendiri di depan rumah
-$('wardrobe-open').addEventListener('click', () => { sound.start(); sound.click(); begin('wardrobe'); career.enter(); view.studio.dress(prefs.character, prefs.wear); $('wardrobe').querySelector('.scroll').scrollTop = 0; $('wardrobe').querySelector('input:checked').focus({ preventScroll: true }); });
+$('wardrobe-open').addEventListener('click', () => { sound.start(); sound.click(); travel(openWardrobe, true); });
+function openWardrobe() { begin('wardrobe'); career.enter(); view.studio.dress(prefs.character, prefs.wear); $('wardrobe').querySelector('.scroll').scrollTop = 0; $('wardrobe').querySelector('input:checked').focus({ preventScroll: true }); }
 function closeWardrobe() { sound.click(); begin('menu'); buildMenu(); if (together()) { party.setProfile(profile()); if (hosting()) party.setSetup(setupOf()); } refreshParty(true); $('wardrobe-open').focus({ preventScroll: true }); }
 $('wardrobe-close').addEventListener('click', closeWardrobe);
 addEventListener('keydown', (event) => { if (event.code === 'Escape' && stage === 'wardrobe' && !document.querySelector('dialog[open]')) closeWardrobe(); });
@@ -561,7 +630,7 @@ function onParty(event) {
   if (event.type === 'start') {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     if (guesting()) rememberSession(party.hostPeer);
-    touch.on ||= coarse; begin('match', event); buildHud(); sound.click(true);
+    trip = null; $('loading').hidden = true; touch.on ||= coarse; begin('match', event); buildHud(); sound.click(true);
   } else if (event.type === 'cue') heardCues.push(event.cue);
   else if (event.type === 'results') showResults(event.score, event.trip);
   else if (event.type === 'lobby') { for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); toMenu(); }
@@ -650,11 +719,12 @@ function setMood(dt) {
 let last = performance.now();
 function frame(stamp) {
   requestAnimationFrame(frame);
-  const real = (stamp - last) / 1000; last = stamp;
+  const began = performance.now(), real = (stamp - last) / 1000; last = stamp;
   const still = guesting() ? false : hosting() ? $('results').open : paused || $('results').open, dt = still ? 0 : clamp(real, 0, 0.1), now = stamp / 1000;
   if (party) { for (const event of party.tick(clamp(real, 0, 0.5))) onParty(event); refreshParty(); }
-  readPad(clamp(real, 0, 0.1));
-  if (!document.hidden) { view.graphics.pace(real * 1000); showStats(real * 1000, now); }
+  readPad(clamp(real, 0, 0.1)); tendTrip();
+  if (!document.hidden) { view.graphics.pace(real * 1000); watch(real * 1000, now); }
+  if (resizeAt && now > resizeAt) { resizeAt = 0; view.graphics.resize(); showSizes(); wake(); }
   if (dt > 0) {
     spare += dt;
     while (spare >= STEP) { if (stage === 'match') sendInput(); spare -= STEP; core.step(); }
@@ -674,18 +744,23 @@ function frame(stamp) {
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); }
   view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.waving); view.studio.work();
-  setMood(real); view.graphics.render(now);
+  setMood(real); if (!compiling && (!still || now < awakeUntil)) view.graphics.render(now); // jeda: gambar terakhir tetap di layar dan kartu grafis beristirahat
   if (finishAt && core.clock > finishAt) {
     finishAt = 0;
-    if (!live) begin('menu');
+    if (!live) travel(() => begin('menu'));
     else if (!guesting()) { const score = core.score(), { tier, day } = match, people = hosting() ? party.roster().filter((p) => p.connected).length : 1, trips = Array.from({ length: MAX_PLAYERS }, (_, slot) => core.trip(slot, { tier, people, day })); if (hosting()) party.finish(score, trips); showResults(score, trips[S[K.Human]]); } // tamu menunggu skor dari host
   }
   party?.send(clamp(real, 0, 0.5));
+  scriptMs = performance.now() - began;
 }
 
 const career = makeCareer({ $, t, prefs, save, stored: () => stored, studio: view.studio, sound, amount: (value) => value.toLocaleString(locale()), clock: time, radio, changed(outfit) { view.studio.dress(prefs.character, outfit); view.house.setRoof(outfit[2]); } });
-buildMenu(); applyPrefs(); applyGraphics(); showSizes(); begin('menu');
+buildMenu(); applyPrefs(); applyGraphics(); showSizes();
+for (const { level } = plan(); view.world.prepare(level), !view.world.ready(level);) { view.world.work(30); await loaded(70 + 25 * view.world.progress); }
+begin('menu');
+// Semua program bahan disusun dan dicoba sekali di balik layar muat, dengan rumah tertutup dan terbuka, supaya permainan tidak tersendat saat sesuatu muncul pertama kali.
+await Promise.all([view.graphics.compile(), view.studio.compile()]); await loaded(98);
+for (const inside of [true, false]) { view.house.update(S, 0, inside, true); view.world.update(S, 0, 0, view.camera, housePos); view.graphics.warm(); await loaded(99); }
 await loaded(100);
-view.graphics.compile();
 $('loading').hidden = true; connectParty();
-requestAnimationFrame(frame);
+last = performance.now(); requestAnimationFrame(frame);

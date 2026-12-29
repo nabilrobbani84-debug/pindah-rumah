@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, Medals, Badges, Goals, Weathers, Struck, Cue, WearNames, WearKinds, WEAR_PER_KIND, CHARACTERS, progress } from '../out/web/js/core.js';
 import texts from '../out/web/js/strings.js';
-import { CHOICES, PRESETS, preset, named, lightest, recommend, gpuClass, outputSize, sceneSize, fourK, makeGovernor } from '../out/web/js/quality.js';
+import { CHOICES, PRESETS, preset, named, lightest, recommend, gpuClass, outputSize, sceneSize, fourK, makeGovernor, lighter, risk, native4K } from '../out/web/js/quality.js';
+import { makeMonitor } from '../out/web/js/monitor.js';
 import { defaults, readPrefs, keepRecord, levelOpen, emptyRecord, canPlay, today } from '../out/web/js/prefs.js';
 import { makeRecorder, readGhost } from '../out/web/js/ghost.js';
 import { makePad } from '../out/web/js/gamepad.js';
@@ -60,7 +61,13 @@ assert.deepEqual(readPrefs({ lang: 'en', team: 7, tier: 3, unlocked: 2, best: { 
   assert.deepEqual(readPrefs({ quality: 0 }, base).gfx, lightest()); assert.deepEqual(readPrefs({ quality: 1 }, base).gfx, preset('performance')); assert.deepEqual(readPrefs({ quality: 2 }, base).gfx, ultra);
   for (const wrong of [null, 4, 'x', [], {}, { scale: 9, texture: 'x', dynamic: 1, preset: 'asing' }, { scale: NaN }]) assert.deepEqual(read(wrong), ultra);
   for (const name of PRESETS) assert.deepEqual(read(JSON.parse(JSON.stringify(preset(name)))), preset(name));
-  for (const [key, list] of Object.entries(CHOICES)) for (const value of list) { const gfx = named({ ...ultra, [key]: value }); assert.deepEqual(read(JSON.parse(JSON.stringify(gfx))), gfx); assert.equal(gfx.preset === 'custom', value !== ultra[key], `${key} ${value}`); }
+  for (const [key, list] of Object.entries(CHOICES)) for (const value of list) { const gfx = named({ ...ultra, [key]: value }); assert.deepEqual(read(JSON.parse(JSON.stringify(gfx))), gfx); assert.equal(gfx.preset === 'custom', value !== ultra[key] && key !== 'policy', `${key} ${value}`); }
+  // Kebijakan: Resolusi Penuh tidak pernah memakai resolusi dinamis, dan simpanan lama yang menyalakannya diam-diam dipadamkan.
+  for (const name of PRESETS) assert.equal(preset(name).dynamic, false, name); assert.equal(named({ ...preset('full'), dynamic: true }).dynamic, false); assert.equal(read({ ...ultra, dynamic: true }).dynamic, true);
+  { const old = { ...ultra, dynamic: true, preset: 'ultra' }; delete old.policy; assert.deepEqual(read(old), ultra); const old4K = { ...preset('cinematic'), dynamic: true }; delete old4K.policy; const now = read(old4K); assert.equal(now.resolution, '2160'); assert.equal(now.dynamic, false); }
+  // Saran: selalu lebih ringan, tidak menyentuh resolusi selama efek masih bisa diringankan, dan akhirnya habis.
+  for (const name of PRESETS) { let gfx = preset(name), steps = 0; const kinds = []; for (let step; (step = lighter(gfx, { width: 3840, height: gfx.resolution === '2160' || gfx.resolution === 'auto' ? 2160 : Number(gfx.resolution) })); gfx = step.gfx) { kinds.push(step.kind); if (step.kind === 'effects') for (const key of ['resolution', 'scale', 'policy', 'dynamic']) assert.equal(step.gfx[key], gfx[key], `${name} ${key}`); assert(++steps < 10, name); } assert(kinds.length >= 2 && kinds.at(-1) === 'resolution' && kinds.lastIndexOf('effects') < kinds.indexOf('resolution'), `${name} ${kinds}`); }
+  { const inner = { width: 3840, height: 2160 }, small = { width: 1920, height: 1080 }; assert.equal(risk(preset('cinematic'), { gpu: 'weak', bytes: 1.4e9, inner }), 'gpu'); assert.equal(risk(preset('cinematic'), { gpu: 'strong', bytes: 1.5e9, inner }), ''); assert.equal(risk(preset('cinematic'), { gpu: 'strong', bytes: 3e9, inner }), 'memory'); assert.equal(risk(preset('performance'), { gpu: 'weak', bytes: 1.1e8, inner: small }), ''); assert.equal(risk(ultra, { gpu: 'none', bytes: 4e8, inner: small }), 'gpu'); assert(native4K(inner, inner) && native4K({ width: 2160, height: 3840 }, inner) && !native4K(small, inner) && !native4K(inner, small)); }
   assert.equal(readPrefs({ hour: 'dusk' }, base).hour, 'dusk'); assert.equal(readPrefs({ hour: 'pagi buta' }, base).hour, 'auto');
   for (const [name, kind] of [['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)', 'none'], ['ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', 'weak'], ['ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)', 'weak'], ['ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11)', 'strong'], ['ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)', 'weak'], ['ANGLE (AMD, AMD Radeon RX 7800 XT Direct3D11)', 'strong'], ['ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11)', 'strong'], ['ANGLE (Apple, ANGLE Metal Renderer: Apple M2)', 'strong'], ['Adreno (TM) 730', 'weak'], ['Mali-G78', 'weak'], ['', 'strong']]) assert.equal(gpuClass(name), kind, name);
   assert.equal(gpuClass('Apple GPU', true), 'weak'); assert.equal(recommend('none').shadow, 'off'); assert.equal(recommend('weak').preset, 'performance'); assert.equal(recommend('strong').preset, 'ultra');
@@ -70,12 +77,24 @@ assert.deepEqual(readPrefs({ lang: 'en', team: 7, tier: 3, unlocked: 2, best: { 
 {
   const wide = { width: 1920, height: 1080, ratio: 1 }, size = (w, h) => ({ width: w, height: h });
   assert.deepEqual(outputSize(wide, '2160'), size(3840, 2160)); assert.deepEqual(outputSize(wide, '1440'), size(2560, 1440)); assert.deepEqual(outputSize(wide, '1080'), size(1920, 1080)); assert.deepEqual(outputSize(wide, 'auto'), size(1920, 1080));
+  assert.deepEqual(outputSize({ ...wide, ratio: 2 }, 'auto', { strong: false }), size(1920, 1080)); assert.deepEqual(outputSize({ ...wide, ratio: 2 }, 'auto', { strong: false, full: true }), size(3840, 2160), 'Resolusi Penuh memakai semua piksel layar');
   assert.deepEqual(outputSize({ ...wide, ratio: 2 }, 'auto'), size(3840, 2160)); assert.deepEqual(outputSize({ width: 1080, height: 1920 }, '2160'), size(2160, 3840)); assert.deepEqual(outputSize({ width: 3440, height: 1440 }, '2160').width, 3840);
   for (const strong of [true, false]) for (const resolution of CHOICES.resolution) for (const [w, h, ratio] of [[1920, 1080, 1], [412, 915, 2.6], [3840, 2160, 1.5], [1024, 1366, 2], [320, 200, 3]]) {
     const out = outputSize({ width: w, height: h, ratio }, resolution, { strong, limit: 4096 }); assert(Math.max(out.width, out.height) <= 4096 && out.width % 2 === 0 && out.height % 2 === 0, `${resolution} ${w}x${h}`); assert(Math.abs(out.width / out.height / (w / h) - 1) < 0.02, 'perbandingan sisi tetap'); if (resolution === 'auto') assert(out.width * out.height <= 3840 * 2160 * (strong ? 1 : 0.25) * 1.01);
     for (const scale of [0.5, 1, 2]) { const inner = sceneSize(out, scale, 0.5, 4096); assert(Math.max(inner.width, inner.height) <= 4096); }
   }
   assert.deepEqual(sceneSize(size(1920, 1080), 2, 1, 16384), size(3840, 2160)); assert.deepEqual(sceneSize(size(3840, 2160), 0.5, 1), size(1920, 1080));
+}
+// Pemantau kinerja: lonjakan, penghambat, perangkat kewalahan, dan kebocoran.
+{
+  const run = (monitor, seconds, ms, cpu, gpu = 0) => { for (let t = 0; t < seconds * 1000; t += ms) monitor.frame(ms, cpu, gpu, 50, false); };
+  let m = makeMonitor(); run(m, 20, 16.7, 5); assert(!m.struggling && m.easy && m.bottleneck === '' && m.spikes === 0); assert.equal(Math.round(m.read().fps), 60);
+  assert.equal(m.frame(120, 4, 0, 51, false), 'shader'); run(m, 2, 16.7, 5); assert.equal(m.frame(90, 70, 0, 50, false), 'script'); run(m, 2, 16.7, 5); assert.equal(m.frame(90, 4, 0, 50, true), 'loading'); run(m, 2, 16.7, 5); assert.equal(m.frame(90, 4, 0, 50, false), 'graphics'); assert.equal(m.spikes, 4); assert(!m.struggling, 'lonjakan sesaat bukan alasan memberi saran'); assert(m.read().worst >= 89);
+  m = makeMonitor(); run(m, 5, 33, 6); assert(m.strained && !m.struggling); run(m, 5, 33, 6); assert(m.struggling); assert.equal(m.bottleneck, 'gpu'); run(m, 12, 16.7, 6); assert(!m.struggling && m.easy);
+  m = makeMonitor(); run(m, 12, 40, 34); assert.equal(m.bottleneck, 'cpu'); m = makeMonitor(); run(m, 12, 33.3, 4, 6); assert.equal(m.bottleneck, 'limit', 'layar 30 Hz bukan salah kartu grafis'); m.settle(); assert(!m.struggling);
+  m = makeMonitor(); for (const ms of [NaN, -4, 0, 5000, Infinity]) assert.equal(m.frame(ms, 1, 0, 1, false), ''); m = makeMonitor(); for (let i = 0; i < 30; i++) { m.frame(200, 3, 0, 9, true); } assert(!m.struggling, 'menyiapkan level tidak dinilai');
+  m = makeMonitor(); for (let i = 0; i < 60; i++) m.heap(1e8 + (i % 6) * 2e7, 5000); assert.equal(m.leak, ''); for (let i = 0; i < 60; i++) m.heap(1e8 + i * 4e6, 5000); assert.equal(m.leak, 'ram');
+  m = makeMonitor(); for (const n of [500, 520, 505, 510]) m.level(2, n); assert.equal(m.leak, ''); m.level(2, 600); assert.equal(m.leak, ''); m.level(2, 700); assert.equal(m.leak, 'vram');
 }
 // Resolusi dinamis: turun secukupnya di kartu lambat, tetap di tempat sesudahnya, dan tidak mengaburkan gambar bila penghambatnya prosesor.
 {

@@ -61,7 +61,7 @@ export function buildSky(renderer) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const mesh = new T.Mesh(new T.SphereGeometry(500, 48, 24), material); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.onBeforeRender = () => {};
+  const mesh = new T.Mesh(new T.SphereGeometry(500, 48, 24), material); mesh.frustumCulled = false; mesh.renderOrder = 60; // setelah semua benda padat, jadi hanya bagian yang benar-benar terlihat yang dihitung
 
   let size = [512, 128], pieces = 16, piece = 0, shown = 0, whole = true, coverNow = 0.4, drift = 0;
   const sunSide = cloudMaterial.uniforms.sun.value;
@@ -88,23 +88,43 @@ export function buildSky(renderer) {
 // Cahaya lingkungan HDR dari langit di atas dan warna tanah di bawah. Dibuat ulang hanya bila suasana berubah cukup jauh.
 export function buildAmbience(renderer, scene, sky) {
   const maker = new T.PMREMGenerator(renderer), room = new T.Scene(), dome = new T.Mesh(sky.mesh.geometry, sky.mesh.material); room.add(dome);
-  let current = null, mark = null, waited = 9;
-  return {
-    size: 256,
+  let current = null, spare = null, mark = [], fresh = true, waited = 9, job = null, camera = null;
+  // Satu tahap per frame: enam sisi langit, lalu tingkat kekasaran satu per satu dengan penyaring milik PMREMGenerator. Hasilnya dipasang setelah
+  // lengkap. Dua peta dipakai bergantian, jadi tidak ada memori baru yang dipesan setiap kali suasana berubah.
+  function* refresh() {
+    const { capture, flash } = sky.uniforms, draw = (work) => { const bright = flash.value; capture.value = 1; flash.value = 0; work(); capture.value = 0; flash.value = bright; renderer.setRenderTarget(null); };
+    maker._setSize(api.size); if (spare && spare.width !== maker._cubeSize) { spare.dispose(); spare = null; } spare ??= maker._allocateTarget();
+    const source = maker._getSourceTarget(true); if (camera?.renderTarget !== source) camera = new T.CubeCamera(1, 1000, source);
+    yield; draw(() => camera.update(renderer, room));
+    const { _ggxMaterial: rough, _integrationMaterial: rougher } = maker, last = spare.texture.mipmaps.length - 1, size = maker._cubeSize;
+    rough.uniforms.envMap.value = rougher.uniforms.envMap.value = source.texture;
+    for (let lod = 0; lod <= last; lod++) {
+      yield; const roughness = T.PMREMGenerator.lodToRoughness(lod, last), soft = lod > last - 3, material = soft ? rougher : rough; material.uniforms.roughness.value = roughness;
+      if (soft) rougher.uniforms.sourceLod.value = Math.log2(size / 16); else rough.uniforms.lodBias.value = roughness > 0 ? Math.log2(size) + 0.5 * Math.log2(6 / (256 * roughness ** 4)) + 0.5 : 0;
+      maker._renderCube(spare, lod, material);
+    }
+    renderer.setRenderTarget(null);
+  }
+  const whole = () => { const { capture, flash } = sky.uniforms, bright = flash.value; capture.value = 1; flash.value = 0; current?.dispose(); current = maker.fromScene(room, 0, 1, 1000, { size: api.size }); capture.value = 0; flash.value = bright; scene.environment = current.texture; };
+  const api = {
+    size: 256, every: 0.8, // detik paling singkat antara dua pembaruan
+    // signature: angka-angka yang menggambarkan suasana. force: suasananya melompat, jadi petanya harus benar di frame ini juga.
     update(dt, signature, force = false) {
-      waited += dt; const off = mark ? Math.max(...signature.map((v, i) => Math.abs(v - mark[i]))) : 9; if (!force && (off < 0.06 || waited < 0.8)) return;
-      waited = 0; mark = signature; const { capture, flash } = sky.uniforms, bright = flash.value; capture.value = 1; flash.value = 0;
-      const next = maker.fromScene(room, 0, 1, 1000, { size: this.size }); capture.value = 0; flash.value = bright; scene.environment = next.texture; current?.dispose(); current = next;
+      waited += dt; let off = fresh ? 9 : 0; for (let i = 0; i < signature.length; i++) off = Math.max(off, Math.abs(signature[i] - (mark[i] ?? 0)));
+      if (force || !current) { if (off < 0.06 && current) return; job = null; fresh = false; waited = 0; mark = [...signature]; whole(); return; }
+      if (!job) { if (off < 0.06 || waited < api.every) return; fresh = false; waited = 0; mark = [...signature]; job = refresh(); }
+      if (job.next().done) { job = null; [current, spare] = [spare, current]; scene.environment = current.texture; }
     },
-    reset() { mark = null; },
+    reset() { fresh = true; },
+    restore() { fresh = true; job = null; current?.dispose(); spare?.dispose(); current = spare = null; },
   };
+  return api;
 }
 
 // Pegunungan: hamparan bukit sungguhan yang mengelilingi kamera, jadi mendapat cahaya, kabut, dan rimbun hutannya sendiri.
 export function buildMountains(baker) {
-  const AROUND = 288, OUT = 30, geometry = new T.BufferGeometry(), position = new Float32Array((AROUND + 1) * OUT * 3), index = [];
+  const AROUND = 288, OUT = 30, index = [];
   for (let i = 0; i < AROUND; i++) for (let j = 0; j < OUT - 1; j++) { const v = i * OUT + j; index.push(v, v + 1, v + OUT, v + 1, v + OUT + 1, v + OUT); }
-  geometry.setAttribute('position', new T.BufferAttribute(position, 3)); geometry.setAttribute('normal', new T.BufferAttribute(new Float32Array(position.length), 3)); geometry.setIndex(index);
   const material = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
   material.onBeforeCompile = (shader) => {
     share(shader); shader.uniforms.layerMap = { value: baker.ground };
@@ -115,17 +135,21 @@ export function buildMountains(baker) {
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4((far1.y - .5) * 1.4, 0., (far1.z - .5) * 1.4, 0.)).xyz);');
   };
   material.customProgramCacheKey = () => 'gunung';
-  const mesh = new T.Mesh(geometry, material); mesh.frustumCulled = false; mesh.renderOrder = -9;
+  const mesh = new T.Mesh(new T.BufferGeometry(), material); mesh.frustumCulled = false; mesh.renderOrder = 50;
   return {
     mesh,
     // sea: sisi kanan jalan berupa laut lepas, hanya tersisa pulau rendah. tall: pengali tinggi.
-    shape(sea, tall) {
+    // Dicicil seperti buildLand; hasilnya baru dipakai setelah diserahkan ke use().
+    *shape(sea, tall) {
+      const geometry = new T.BufferGeometry(), position = new Float32Array((AROUND + 1) * OUT * 3); geometry.setAttribute('position', new T.BufferAttribute(position, 3)); geometry.setIndex(index);
       const ridge = (x, z) => { let s = 0, a = 0.5, f = 0.0105; for (let k = 0; k < 5; k++) { s += a * (1 - Math.abs(Math.sin(x * f + 1.7 * k + 1.3 * Math.sin(z * f * 0.7 + k)) * Math.cos(z * f * 0.9 - 2.1 * k + 1.1 * Math.sin(x * f * 0.6)))); f *= 2.03; a *= 0.48; } return s; };
       for (let i = 0; i <= AROUND; i++) for (let j = 0; j < OUT; j++) {
+        if (j === 0 && i % 12 === 0) yield;
         const a = (i / AROUND) * Math.PI * 2, t = j / (OUT - 1), r = 165 + 330 * t ** 1.25, x = Math.cos(a) * r, z = Math.sin(a) * r, open = sea ? smooth(-0.12, 0.2, Math.sin(a)) : 0, k = i === AROUND ? j : i * OUT + j, lift = smooth(0, 0.3, t) * (0.35 + 0.65 * smooth(0.25, 0.9, t)) * (1 - 0.55 * smooth(0.93, 1, t));
         const h = -14 + (24 + 92 * smooth(0.45, 1.05, ridge(x, z))) * lift * tall, isle = -14 + 34 * smooth(0.8, 1.05, ridge(x * 1.4 + 90, z * 1.4)) * smooth(0.55, 0.8, t); position.set(i === AROUND ? position.slice(k * 3, k * 3 + 3) : [x, mix(h, isle, open), z], (i * OUT + j) * 3);
       }
-      geometry.attributes.position.needsUpdate = true; geometry.computeVertexNormals(); geometry.attributes.normal.needsUpdate = true;
+      yield; geometry.computeVertexNormals(); return geometry;
     },
+    use(geometry) { mesh.geometry.dispose(); mesh.geometry = geometry; },
   };
 }

@@ -16,7 +16,7 @@ export function groundHeight(theme, shape, x, y) {
   const hills = smooth(30, 105, far) * (11 + 6 * Math.sin(x * 0.045 + y * 0.02) + 3 * Math.sin(x * 0.11 - y * 0.05));
   let extra = (rim + hills) * dry;
   if (theme.terraced) { const f = extra / theme.terraced, i = Math.floor(f); extra = (i + smooth(0.7, 1, f - i)) * theme.terraced; } // sawah bertingkat di lereng
-  return core.sample(x, y, true).height + extra + (theme.lift?.(x, y) ?? 0) + ends * 9 * dry * (0.7 + 0.3 * Math.sin(y * 0.09));
+  return core.floor(x, y) + extra + (theme.lift?.(x, y) ?? 0) + ends * 9 * dry * (0.7 + 0.3 * Math.sin(y * 0.09));
 }
 
 // Lapisan menurut jenis permukaan simulasi: [rumput, lumpur, pasir, kerikil]; sisanya tanah biasa.
@@ -24,15 +24,15 @@ const MIX = [[0, 0, 0, 0.06], [0, 0.35, 0, 0], [0, 1, 0, 0], [0, 0, 0, 0], [0, 0
 const GRASS = linear(0.12, 0.2, 0.04), GRASS_DRY = linear(0.25, 0.25, 0.07), FOREST = linear(0.06, 0.13, 0.04), tone = new T.Color();
 // Warna satu titik; bobot lapisannya ditambahkan ke weights.
 function soilAt(theme, x, y, out, weights) {
-  const s = core.sample(x, y, true), off = Math.abs(y - core.path(x)), wobble = 0.5 * Math.sin(x * 0.8) + 0.35 * Math.sin(x * 2.3 + y);
+  const s = core.base(x, y), off = Math.abs(y - core.path(x)), wobble = 0.5 * Math.sin(x * 0.8) + 0.35 * Math.sin(x * 2.3 + y);
   out.copy(theme.soil[s.type]);
   const open = theme.grassy(s.type, x, y, off + wobble), forest = smooth(30, 60, Math.abs(y)) * (1 - theme.wet(x, y) * (theme.lift ? 1 : 0.6));
   if (open > 0) out.lerp(tone.copy(GRASS).lerp(GRASS_DRY, 0.5 + 0.5 * Math.sin(x * 0.21 + Math.sin(y * 0.17) * 2)), open);
-  const green = Math.min(1, Math.max(open, 0) + (1 - open) * forest); MIX[s.type].forEach((w, i) => { weights[i] += i ? w * (1 - green) : green; });
+  const green = Math.min(1, Math.max(open, 0) + (1 - open) * forest); const w = MIX[s.type]; weights[0] += green; for (let i = 1; i < 4; i++) weights[i] += w[i] * (1 - green);
   return out.lerp(FOREST, forest);
 }
 
-export function buildGround(material, theme, shape, features) {
+export function* buildGround(material, theme, shape, features) {
   const xs = [], ys = [], last = shape.goal + 36;
   for (let x = -120; x < -30; x += 6) xs.push(x);
   for (let x = -30; x <= last; x += 0.5) { xs.push(x); if (features.roots.some((root) => Math.abs(root.x - x - 0.25) < 1.1)) xs.push(x + 0.17, x + 0.33); }
@@ -42,19 +42,20 @@ export function buildGround(material, theme, shape, features) {
   for (let y = -14; y <= 14; y += 0.5) ys.push(y);
   for (let y = 15.1; y <= 36; y += 1.1) ys.push(y);
   for (let y = 42; y <= 150; y += 6) ys.push(y);
-  const group = new T.Group(), spots = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]], one = new T.Color(), sum = new T.Color(), weights = [0, 0, 0, 0];
+  const group = new T.Group(), spots = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]], middle = [spots[0]], one = new T.Color(), sum = new T.Color(), weights = [0, 0, 0, 0];
   const rows = ys.length, CHUNK = 72, height = (x, y) => groundHeight(theme, shape, x, y);
   for (let start = 0; start < xs.length - 1; start += CHUNK) {
     const columns = Math.min(CHUNK, xs.length - 1 - start) + 1;
     const position = new Float32Array(columns * rows * 3), color = new Float32Array(columns * rows * 3), layers = new Uint8Array(columns * rows * 4), normal = new Float32Array(columns * rows * 3), index = [];
     for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
+      if (j === 0) yield;
       const x = xs[start + i], y = ys[j], v = i * rows + j, near = Math.abs(y) < 24;
       position.set([x, height(x, y), y], v * 3);
       const e = 0.25, dx = (height(x + e, y) - height(x - e, y)) / (2 * e), dy = (height(x, y + e) - height(x, y - e)) / (2 * e), length = Math.hypot(dx, dy, 1);
       normal.set([-dx / length, 1 / length, -dy / length], v * 3);
       sum.setRGB(0, 0, 0); weights.fill(0);
-      const used = near ? spots : spots.slice(0, 1);
-      for (const [a, b] of used) sum.add(soilAt(theme, x + a, y + b, one, weights));
+      const used = near ? spots : middle;
+      for (const spot of used) sum.add(soilAt(theme, x + spot[0], y + spot[1], one, weights));
       sum.multiplyScalar(1.12 / used.length); color.set([sum.r, sum.g, sum.b], v * 3);
       for (let k = 0; k < 4; k++) layers[v * 4 + k] = Math.round((255 * weights[k]) / used.length);
       if (i < columns - 1 && j < rows - 1) index.push(v, v + 1, v + rows + 1, v, v + rows + 1, v + rows);
@@ -86,7 +87,8 @@ export function groundMaterial(baker, weather) {
         float weights[5]; weights[0] = max(0., 1. - dot(vLayers, vec4(1.))); weights[1] = vLayers.x; weights[2] = vLayers.y; weights[3] = vLayers.z; weights[4] = vLayers.w;
         float broad = textureGrad(layerMap, vec3(p * .061, 0.), px * .061, py * .061).r, patches = textureGrad(layerMap, vec3(p.yx * .17, 1.), px.yx * .17, py.yx * .17).r;
         vec4 soilMix = vec4(0.); float soilTotal = 0.;
-        for (int i = 0; i < 5; i++) { float w = weights[i]; if (w < .006) continue; vec4 near_ = textureGrad(layerMap, vec3(p, i), px, py); near_.yz -= .5;
+        float least = max(.006, .05 * max(max(weights[0], weights[1]), max(weights[2], max(weights[3], weights[4])))); // sumbangan lapisan setipis ini di bawah satu tingkat warna
+        for (int i = 0; i < 5; i++) { float w = weights[i]; if (w < least) continue; vec4 near_ = textureGrad(layerMap, vec3(p, i), px, py); near_.yz -= .5;
           #ifdef RICH
           vec4 wide = textureGrad(layerMap, vec3(TURN * p + .37, i), TURN * px, TURN * py); wide.yz = (wide.yz - .5) * mat2(.8, .6, -.6, .8); near_ = mix(near_, wide, i == 1 ? .5 : .34);
           #endif

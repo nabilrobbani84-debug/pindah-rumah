@@ -71,6 +71,11 @@ struct Game
 
 Game* G = nullptr;
 LevelMap Dry; // level yang sedang digambar, dalam keadaan kering dan diam
+// Level yang gambarnya sedang disiapkan sedikit demi sedikit sementara level lama masih dimainkan. Selama bDrafting, pertanyaan tentang medan dijawab dari sini.
+LevelMap Draft;
+bool bDrafting = false;
+const LevelMap& Plan() { return bDrafting ? Draft : Dry; }
+const LevelMap& Live() { return bDrafting ? Draft : G ? G->ViewLevel : Dry; }
 double S[kStateSize];
 double CueData[kCueSize * kMaxCues];
 int NumCues = 0;
@@ -705,7 +710,7 @@ int PR_EXPORT(pr_daily)(int Day, int Field)
 // Medan pada cuaca saat ini: tinggi, jenis permukaan, kedalaman air. bBase memberi dasar sungai di bawah papan jembatan.
 double* PR_EXPORT(pr_sample)(double X, double Y, int bBase)
 {
-    const LevelMap& L = bBase || !G ? Dry : G->ViewLevel;
+    const LevelMap& L = bBase ? Plan() : Live();
     if (bBase && L.DeckHalf(X) > 0.0 && L.SectionAt(X) != Section::Ridge) // punggungan adalah tanah, bukan papan
     {
         const double Mid = L.DeckMid(X), Edge = L.DeckHalf(X) + 0.02;
@@ -720,20 +725,27 @@ double* PR_EXPORT(pr_sample)(double X, double Y, int bBase)
 }
 // Bentuk level: jumlah bagian, tujuan, panjang, lalu pasangan (awal, jenis) tiap bagian.
 void PR_EXPORT(pr_level)(int Level) { Dry = LevelMap(ToLevel(Level)); }
+// Mulai atau lanjutkan rancangan level; -1 mengembalikan semua pertanyaan medan ke level yang sedang dimainkan.
+void PR_EXPORT(pr_draft)(int Level)
+{
+    bDrafting = Level >= 0;
+    if (bDrafting && Draft.Id() != ToLevel(Level)) { Draft = LevelMap(ToLevel(Level)); }
+}
 double* PR_EXPORT(pr_stages)()
 {
     static double Out[3 + 2 * (kMaxStages + 1)];
-    Out[0] = Dry.NumStages();
-    Out[1] = Dry.GoalX();
-    Out[2] = Dry.Length();
-    for (int I = 0; I < Dry.NumStages(); ++I) { Out[3 + I * 2] = Dry.StageFrom(I); Out[4 + I * 2] = static_cast<double>(Dry.StageKind(I)); }
+    const LevelMap& L = Plan();
+    Out[0] = L.NumStages();
+    Out[1] = L.GoalX();
+    Out[2] = L.Length();
+    for (int I = 0; I < L.NumStages(); ++I) { Out[3 + I * 2] = L.StageFrom(I); Out[4 + I * 2] = static_cast<double>(L.StageKind(I)); }
     return Out;
 }
 // Titian di X: tengahnya, yang ikut bergeser bersama rakit, dan setengah lebarnya (0 di jalan biasa).
-double PR_EXPORT(pr_deck)(double X, int bHalf) { const LevelMap& L = G ? G->ViewLevel : Dry; return bHalf ? Dry.DeckHalf(X) : L.DeckMid(X); }
-double PR_EXPORT(pr_elevation)(double X) { return Dry.Elevation(X); }
+double PR_EXPORT(pr_deck)(double X, int bHalf) { return bHalf ? Plan().DeckHalf(X) : Live().DeckMid(X); }
+double PR_EXPORT(pr_elevation)(double X) { return Plan().Elevation(X); }
 // Ukuran level: 0 dalamnya air atau jurang di samping titian, 1 panjang satu ruas rakit.
-double PR_EXPORT(pr_measure)(int Index) { return Index == 0 ? Dry.Def().Chasm : LevelMap::kPontoon; }
+double PR_EXPORT(pr_measure)(int Index) { return Index == 0 ? Plan().Def().Chasm : LevelMap::kPontoon; }
 // Sifat satu jenis cuaca: 0 awan, 1 hujan, 2 kabut, 3 angin, 4 pengali lelah, 5 petir.
 double PR_EXPORT(pr_weather)(int Index, int Field)
 {
@@ -742,10 +754,10 @@ double PR_EXPORT(pr_weather)(int Index, int Field)
     return Index >= 0 && Index < kWeatherCount && Field >= 0 && Field < 6 ? Values[Field] : 0.0;
 }
 // Hiasan medan untuk digambar. Jenis 0 kubangan (X, jarak, setengah panjang, setengah lebar), 1 akar (X), 2 kerbau (X, jarak, jarak setelah menyingkir), 3 undakan (X).
-int PR_EXPORT(pr_feature_count)(int Kind) { const LevelDef& D = Dry.Def(); return static_cast<int>(Kind == 0 ? D.Puddles.size() : Kind == 1 ? D.Roots.size() : Kind == 2 ? D.Herd.size() : D.Steps.size()); }
+int PR_EXPORT(pr_feature_count)(int Kind) { const LevelDef& D = Plan().Def(); return static_cast<int>(Kind == 0 ? D.Puddles.size() : Kind == 1 ? D.Roots.size() : Kind == 2 ? D.Herd.size() : D.Steps.size()); }
 double* PR_EXPORT(pr_feature)(int Kind, int Index)
 {
-    const LevelDef& D = Dry.Def();
+    const LevelDef& D = Plan().Def();
     const size_t I = static_cast<size_t>(Index);
     if (Kind == 0) { const Puddle& P = D.Puddles[I]; SampleData[0] = P.X; SampleData[1] = P.Offset; SampleData[2] = P.HalfX; SampleData[3] = P.HalfY; }
     else if (Kind == 1) { SampleData[0] = D.Roots[I]; }
@@ -753,11 +765,11 @@ double* PR_EXPORT(pr_feature)(int Kind, int Index)
     else { const Beast& B = D.Herd[I]; SampleData[0] = B.X; SampleData[1] = B.Offset; SampleData[2] = B.Aside; }
     return SampleData;
 }
-double PR_EXPORT(pr_path)(double X) { return Dry.PathY(X); }
-int PR_EXPORT(pr_obstacle_count)() { return static_cast<int>(Dry.GetObstacles().size()); }
+double PR_EXPORT(pr_path)(double X) { return Plan().PathY(X); }
+int PR_EXPORT(pr_obstacle_count)() { return static_cast<int>(Plan().GetObstacles().size()); }
 double* PR_EXPORT(pr_obstacle)(int Index)
 {
-    const Obstacle& O = Dry.GetObstacles()[static_cast<size_t>(Index)];
+    const Obstacle& O = Plan().GetObstacles()[static_cast<size_t>(Index)];
     double* Out = SampleData;
     Put(Out, O.Base);
     *Out++ = O.Radius; *Out++ = O.Height; *Out++ = static_cast<double>(O.Kind);

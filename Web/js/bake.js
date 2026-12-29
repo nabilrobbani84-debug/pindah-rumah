@@ -117,6 +117,6 @@ export function makeBaker(renderer) {
     setLevel(next) { if (next === level) return false; level = next; bake(); return true; },
     rebake: bake,
     // Semua bahan yang terpasang di bawah satu simpul.
-    dress(root) { const seen = new Set(); root.traverse((o) => { for (const m of [o.material].flat()) if (m && !seen.has(m)) { seen.add(m); wear(m); } }); },
+    dress(root) { const seen = new Set(); root.traverse((o) => { const m = o.material?.trunk ?? o.material; if (m && !seen.has(m)) { seen.add(m); wear(m); } }); },
   };
 }

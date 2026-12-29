@@ -2,12 +2,17 @@
 export const CHOICES = {
   resolution: ['auto', '1080', '1440', '2160'], texture: ['low', 'medium', 'high', 'ultra'], shadow: ['off', 'low', 'medium', 'high', 'ultra'],
   aa: ['off', 'fxaa', 'smaa'], ao: ['off', 'medium', 'high'], post: ['off', 'medium', 'ultra'], water: ['low', 'high'], plants: ['low', 'medium', 'high'],
+  // full: ukuran gambar tidak pernah berubah sendiri dan 'auto' berarti piksel asli layar. adaptive: ukurannya juga tetap, tetapi pekerjaan yang
+  // tidak tampak boleh dijarangkan, pemain diberi saran, dan resolusi dinamis boleh dinyalakan pemain.
+  policy: ['full', 'adaptive'],
 };
-export const PRESETS = ['performance', 'ultra', 'cinematic'];
+export const PRESETS = ['full', 'performance', 'balanced', 'ultra', 'cinematic'];
 const TABLE = {
-  performance: { resolution: 'auto', texture: 'medium', shadow: 'medium', aa: 'fxaa', ao: 'off', post: 'off', water: 'low', plants: 'medium', scale: 1, dynamic: true },
-  ultra: { resolution: 'auto', texture: 'high', shadow: 'high', aa: 'smaa', ao: 'medium', post: 'medium', water: 'high', plants: 'high', scale: 1, dynamic: true },
-  cinematic: { resolution: '2160', texture: 'ultra', shadow: 'ultra', aa: 'smaa', ao: 'high', post: 'ultra', water: 'high', plants: 'high', scale: 1, dynamic: true },
+  full: { policy: 'full', resolution: 'auto', texture: 'high', shadow: 'high', aa: 'smaa', ao: 'medium', post: 'medium', water: 'high', plants: 'high', scale: 1, dynamic: false },
+  performance: { policy: 'adaptive', resolution: 'auto', texture: 'medium', shadow: 'medium', aa: 'fxaa', ao: 'off', post: 'off', water: 'low', plants: 'medium', scale: 1, dynamic: false },
+  balanced: { policy: 'adaptive', resolution: 'auto', texture: 'high', shadow: 'high', aa: 'fxaa', ao: 'medium', post: 'medium', water: 'low', plants: 'medium', scale: 1, dynamic: false },
+  ultra: { policy: 'adaptive', resolution: 'auto', texture: 'high', shadow: 'high', aa: 'smaa', ao: 'medium', post: 'medium', water: 'high', plants: 'high', scale: 1, dynamic: false },
+  cinematic: { policy: 'full', resolution: '2160', texture: 'ultra', shadow: 'ultra', aa: 'smaa', ao: 'high', post: 'ultra', water: 'high', plants: 'high', scale: 1, dynamic: false },
 };
 export const SCALE = [0.5, 2];
 export const preset = (name) => ({ preset: name, ...TABLE[name] });
@@ -28,21 +33,43 @@ export function readGraphics(saved, base, old) {
   const out = { ...base, preset: 'custom' };
   for (const [key, list] of Object.entries(CHOICES)) if (list.includes(saved[key])) out[key] = saved[key];
   if (Number.isFinite(saved.scale) && saved.scale >= SCALE[0] && saved.scale <= SCALE[1]) out.scale = saved.scale;
-  if (typeof saved.dynamic === 'boolean') out.dynamic = saved.dynamic;
+  // Simpanan sebelum ada kebijakan menyalakan resolusi dinamis tanpa ditanya, jadi hanya pilihan yang dibuat sesudahnya yang dipakai.
+  out.dynamic = CHOICES.policy.includes(saved.policy) && saved.dynamic === true;
   return named(out);
 }
 // Nama preset dihitung dari isinya, jadi mengubah satu pilihan otomatis menjadi "Atur sendiri".
 export function named(gfx) {
-  const same = PRESETS.find((name) => Object.entries(TABLE[name]).every(([key, value]) => gfx[key] === value));
-  return { ...gfx, preset: same ?? 'custom' };
+  const out = { ...gfx, dynamic: gfx.dynamic && gfx.policy !== 'full' }; // Resolusi Penuh tidak pernah menurunkan ukuran sendiri
+  return { ...out, preset: PRESETS.find((name) => Object.entries(TABLE[name]).every(([key, value]) => out[key] === value)) ?? 'custom' };
 }
+
+// Saran satu tingkat lebih ringan. Resolusi, skala, dan kebijakan pilihan pemain tidak disentuh selama masih ada efek yang bisa diringankan;
+// baru setelah itu disarankan resolusi yang lebih kecil. null berarti sudah paling ringan. Pemain yang memutuskan, tidak pernah dipasang sendiri.
+const EFFECTS = ['texture', 'shadow', 'aa', 'ao', 'post', 'water', 'plants'], RUNGS = [TABLE.cinematic, TABLE.ultra, TABLE.balanced, TABLE.performance, lightest()], RANK = Object.fromEntries(EFFECTS.map((key) => [key, CHOICES[key]]));
+export function lighter(gfx, output) {
+  for (const rung of RUNGS) {
+    const next = { ...gfx }; for (const key of EFFECTS) if (RANK[key].indexOf(rung[key]) < RANK[key].indexOf(gfx[key])) next[key] = rung[key];
+    if (EFFECTS.some((key) => next[key] !== gfx[key])) return { kind: 'effects', gfx: named(next) };
+  }
+  if (gfx.scale > 1) return { kind: 'scale', gfx: named({ ...gfx, scale: 1 }) };
+  const short = Math.min(output.width, output.height), smaller = ['1440', '1080'].find((r) => Number(r) < short * 0.95);
+  return smaller ? { kind: 'resolution', gfx: named({ ...gfx, resolution: smaller }) } : null;
+}
+// Peringatan sebelum perangkat kewalahan: 'gpu' bila kartunya terlalu lemah untuk pilihan ini, 'memory' bila perkiraan memorinya terlalu besar, atau ''.
+export function risk(gfx, { gpu, bytes, inner, memory = 8 }) {
+  const heavy = inner.width * inner.height > (gpu === 'weak' ? 2.6e6 : 9e6), rich = gfx.ao === 'high' || gfx.post === 'ultra' || gfx.shadow === 'ultra';
+  if (gpu === 'none' ? gfx.shadow !== 'off' || gfx.post !== 'off' : heavy || (gpu === 'weak' && rich)) return 'gpu';
+  return bytes > (gpu === 'strong' ? (memory <= 4 ? 1.2 : 2.2) : 0.7) * 2 ** 30 ? 'memory' : '';
+}
+// 4K asli hanya bila gambar di dalam dan kanvasnya sama-sama memuat 3840 x 2160.
+export const native4K = (inner, output) => [inner, output].every(({ width, height }) => Math.max(width, height) >= 3840 && Math.min(width, height) >= 2160);
 
 const UHD = 3840 * 2160, even = (v) => Math.max(2, Math.round(v / 2) * 2);
 // Ukuran kanvas. Pilihan tetap mengisi kotak 16:9 setinggi pilihannya, jadi 4K berarti tepat 3840 x 2160 pada layar 16:9.
-export function outputSize({ width, height, ratio = 1 }, resolution, { strong = true, limit = 8192 } = {}) {
+export function outputSize({ width, height, ratio = 1 }, resolution, { strong = true, limit = 8192, full = false } = {}) {
   const long = Math.max(width, height, 1), short = Math.max(1, Math.min(width, height));
   let k;
-  if (resolution === 'auto') { k = Math.min(ratio, strong ? 2 : 1.5); k *= Math.min(1, Math.sqrt((strong ? UHD : UHD / 4) / (long * short * k * k))); }
+  if (resolution === 'auto') { k = full ? ratio : Math.min(ratio, strong ? 2 : 1.5); k *= Math.min(1, Math.sqrt((strong || full ? UHD : UHD / 4) / (long * short * k * k))); }
   else k = Math.min((Number(resolution) * 16) / 9 / long, Number(resolution) / short);
   k = Math.min(k, limit / long);
   return { width: even(width * k), height: even(height * k) };
@@ -54,7 +81,7 @@ export function sceneSize(output, scale, factor, limit = 8192) {
 }
 export const fourK = ({ coarse, limit }) => !coarse && limit >= 3840;
 
-// Resolusi dinamis: turun saat frame terlalu lama, naik lagi saat longgar. Setiap kali kenaikan ternyata gagal, jeda sebelum
+// Resolusi dinamis, hanya bila dinyalakan pemain: turun saat frame terlalu lama, naik lagi saat longgar. Setiap kali kenaikan ternyata gagal, jeda sebelum
 // mencoba lagi digandakan supaya gambar tidak naik turun. Bila penurunan tidak menolong, penyebabnya prosesor, dan ketajaman dikembalikan.
 export function makeGovernor({ target = 1000 / 60, floor = 0.5 } = {}) {
   const WINDOW = 1000, STEP = 0.1;

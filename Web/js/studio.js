@@ -5,6 +5,7 @@ import { core, WearKinds } from './core.js';
 import { buildFigures } from './figures.js';
 import { roofMaterial } from './house.js';
 import { assetObject } from './kit.js';
+import { compileLater } from './graphics.js';
 
 const WIDTH = 160, HEIGHT = 120, SPOT = { x: 4.2, side: -4.7, yaw: -1.85 }; // sisi rumah yang kena matahari
 // Letak kamera dan titik yang dilihat untuk tiap jenis gambar.
@@ -35,7 +36,7 @@ export function buildStudio(renderer, world, textures, materials, baker) {
     return picture;
   }
   return {
-    spot, scene,
+    spot, scene, compile: () => compileLater(renderer, scene, camera),
     // Elemen kanvas untuk satu pilihan. kind: 'face' untuk tokoh, atau nama jenis di WearKinds.
     picture(kind, look, item = 0) {
       const canvas = document.createElement('canvas'), key = `${kind}/${kind === 'Roof' ? 0 : look}/${item}`; canvas.width = WIDTH; canvas.height = HEIGHT; canvas.className = 'picture'; canvas.setAttribute('aria-hidden', 'true');

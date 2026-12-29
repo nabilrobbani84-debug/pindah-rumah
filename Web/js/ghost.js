@@ -4,7 +4,7 @@ import { K } from './core.js';
 const RATE = 4, MOST = 2400; // sepuluh menit
 const key = (name) => `pindah-rumah-bayangan-${name}`;
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
-const yawOf = (S) => { const [w, x, y, z] = [S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]]; return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); };
+const yawOf = (S) => { const w = S[K.Rot], x = S[K.Rot + 1], y = S[K.Rot + 2], z = S[K.Rot + 3]; return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); };
 
 export function makeRecorder() {
   const path = [];

@@ -4,7 +4,8 @@ import packed from './assets.js';
 import { share } from './air.js';
 
 // Simulasi memakai X depan, Y kanan, Z atas (kidal). three.js memakai X, Y atas, Z. Dua sumbu ditukar.
-export const at = (x, y, z) => new T.Vector3(x, z, y);
+// out: wadah yang dipakai ulang, untuk hitungan yang terjadi setiap frame.
+export const at = (x, y, z, out = new T.Vector3()) => out.set(x, z, y);
 export const setTurn = (q, w, x, y, z) => q.set(-x, -z, -y, w);
 export const yawTurn = (yaw) => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -yaw);
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -51,6 +52,27 @@ export function surface(baker, { color, roughness = 0.9, metalness = 0, set = nu
   const material = new T.MeshStandardMaterial({ color, roughness, metalness, map, ...rest }); material.userData = { set, rough: roughness, metric, moss }; weathered(material); baker.wear(material);
   return material;
 }
+// three.js menyimpan satu program per bahan. Bila satu bahan dipakai bergantian oleh benda biasa, benda berulang, dan benda berulang
+// yang berwarna, kunci programnya disusun ulang di setiap pergantian, di setiap frame. Karena itu tiap jenis memakai bayangan bahannya
+// sendiri: isinya tetap dibaca dari bahan asal, jadi mengubah bahan asal mengubah semuanya.
+const shades = new WeakMap(), depths = {};
+function shade(trunk, kind) {
+  let mine = shades.get(trunk);
+  if (!mine) { shades.set(trunk, (mine = {})); trunk.addEventListener('dispose', () => { for (const s of Object.values(mine)) s.dispatchEvent({ type: 'dispose' }); }); }
+  return (mine[kind] ??= Object.create(trunk, { id: { value: new T.Material().id }, uuid: { value: T.MathUtils.generateUUID() }, trunk: { value: trunk }, _listeners: { value: undefined, writable: true }, needsUpdate: { set(on) { trunk.needsUpdate = on; } } }));
+}
+// Panggil sekali setelah benda-benda di bawah root selesai dibuat.
+export function settle(root) {
+  root.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    const kind = o.instanceColor ? 'tinted' : 'many', trunk = o.material.trunk ?? o.material; o.material = shade(trunk, kind);
+    if (!(trunk.alphaTest > 0)) o.customDepthMaterial ??= depths[kind] ??= new T.MeshDepthMaterial();
+  });
+  return root;
+}
+// Benda yang tidak pernah pindah: letaknya cukup dihitung sekali.
+export function freeze(root) { root.traverse((o) => { if (!o.userData.moves) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); root.updateMatrixWorld(true); return root; }
+
 // Salinan bahan yang tetap bereaksi terhadap cuaca; clone() bawaan tidak membawa sisipan shadernya.
 export function twin(material) { const copy = material.clone(); copy.userData = { ...material.userData }; copy.face = material.face; return weathered(copy); }
 
@@ -58,7 +80,7 @@ export function makeMaterials(textures, baker) {
   const out = {};
   for (const [name, [color, roughness, metalness, set]] of Object.entries(LOOKS)) out[name] = surface(baker, { color, roughness, metalness, vertexColors: true, ...(set === 'leaf' ? { map: textures.leaf, side: T.DoubleSide } : { set }), moss: name === 'M_Batu' ? 0.85 : 0 });
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64; const g = canvas.getContext('2d'), warm = g.createRadialGradient(32, 40, 2, 32, 34, 46); warm.addColorStop(0, '#fff'); warm.addColorStop(0.45, '#b9b9b9'); warm.addColorStop(1, '#4a4a4a'); g.fillStyle = warm; g.fillRect(0, 0, 64, 64);
-  out.glow = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+  out.glow = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, fog: false });
   return out;
 }
 

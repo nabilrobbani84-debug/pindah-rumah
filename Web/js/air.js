@@ -15,5 +15,8 @@ export function installAir() {
     float airThin = airLow.x * airBase * (abs(airRise) < 1e-3 ? 1. : (1. - exp(-airRise)) / airRise) * airFar;
     fogFactor = 1. - (1. - fogFactor) * exp(-min(airThin, 3.)); float airward = max(dot(vFogWay / max(airFar, 1e-3), airSun), 0.);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + airGlow * (pow(airward, 5.) * .55 + pow(airward, 40.) * .35), fogFactor);`);
+  // Lampu yang padam atau di luar jangkauan, dan sisi yang membelakangi cahaya, tidak menyumbang apa pun: bayangan dan pantulannya tidak perlu dihitung.
+  chunk.lights_fragment_begin = chunk.lights_fragment_begin.replaceAll('directLight.visible && receiveShadow', 'directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0')
+    .replaceAll('\tRE_Direct( directLight,', '\tif ( directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0 ) RE_Direct( directLight,');
   T.Material.prototype.onBeforeCompile = function (shader) { share(shader); };
 }
