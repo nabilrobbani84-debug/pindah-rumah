@@ -1,6 +1,7 @@
 // Alat bersama untuk membangun gambar: konversi sumbu, material, dan aset hasil Tools/Blender.
 import * as T from 'three';
 import packed from './assets.js';
+import { share } from './air.js';
 
 // Simulasi memakai X depan, Y kanan, Z atas (kidal). three.js memakai X, Y atas, Z. Dua sumbu ditukar.
 export const at = (x, y, z) => new T.Vector3(x, z, y);
@@ -11,24 +12,60 @@ export const mix = (a, b, t) => a + (b - a) * t;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const linear = (r, g, b) => new T.Color().setRGB(r, g, b, T.LinearSRGBColorSpace);
 
-export const LOOKS = {
-  M_KayuTua: [0x63452f, 0.8, 0, 'woodOld'], M_KayuPapan: [0xa98560, 0.78, 0, 'wood'], M_Bambu: [0xcdbd78, 0.5, 0, 'bamboo'], M_Rumbia: [0x9c8867, 0.96, 0, 'thatch'],
-  M_TanahLiat: [0xb0623c, 0.82, 0, 'ground'], M_Logam: [0xb4b6b8, 0.42, 0.55, null], M_Kain: [0xa81a2c, 0.9, 0, null], M_Daun: [0x5f9a37, 0.62, 0, 'leaf'],
-  M_BatangKelapa: [0x7d6a55, 0.92, 0, 'stone'], M_Batu: [0x7b7c77, 0.88, 0, 'stone'], M_Bulu: [0xb8662a, 0.85, 0, null], M_BuluBebek: [0xe0d4b8, 0.85, 0, null],
-  M_Paruh: [0xdb8d1f, 0.55, 0, null], M_KulitKerbau: [0x3a3435, 0.68, 0, 'leaf'],
-};
-const REPEAT = { woodOld: [1.6, 0.6], wood: [1.6, 0.6], bamboo: [2, 0.7], thatch: [0.9, 0.9], stone: [1.2, 1.2], leaf: [2, 2], ground: [0.8, 0.8] };
+// Cuaca yang dibaca semua permukaan: kebasahan, derasnya hujan, dan jam untuk riak tetesnya.
+export const weather = { soak: { value: 0 }, rain: { value: 0 }, time: { value: 0 } };
 
-export function makeMaterials(textures) {
+// Warna, kekasaran, kelogaman, dan kumpulan tekstur di bake.js (atau 'daun' dari textures.js).
+export const LOOKS = {
+  M_KayuTua: [0x6e4f37, 0.8, 0, 'woodOld'], M_KayuPapan: [0xb48e66, 0.78, 0, 'wood'], M_Bambu: [0xd2be78, 0.5, 0, 'bamboo'], M_Rumbia: [0xa08a66, 0.96, 0, 'thatch'],
+  M_TanahLiat: [0xb96a42, 0.82, 0, 'clay'], M_Logam: [0xb4b6b8, 0.42, 0.55, null], M_Kain: [0xa81a2c, 0.9, 0, 'cloth'], M_Daun: [0x5f9a37, 0.62, 0, 'leaf'],
+  M_BatangKelapa: [0x8d7a66, 0.92, 0, 'palmBark'], M_Batu: [0x84857f, 0.88, 0, 'stone'], M_Bulu: [0xb8662a, 0.85, 0, null], M_BuluBebek: [0xe0d4b8, 0.85, 0, null],
+  M_Paruh: [0xdb8d1f, 0.55, 0, null], M_KulitKerbau: [0x3a3435, 0.68, 0, 'hide'],
+};
+
+// Bahan yang bisa basah: yang menghadap langit menggelap dan mengilap saat hujan. metric: UV tiang dan batang dihitung dari ukuran
+// aslinya, jadi serat pada bentuk yang direntangkan tidak ikut melar. moss: lumut di sisi atas.
+const PLACED = `#ifdef USE_INSTANCING
+  vec2 grow = GROW, slide = fract(instanceMatrix[3].xz * 3.71 + instanceMatrix[3].y);
+  #else
+  vec2 grow = vec2(1.), slide = vec2(0.);
+  #endif
+`;
+function weathered(material) {
+  const { metric = false, moss = 0 } = material.userData;
+  material.onBeforeCompile = (shader) => {
+    share(shader); shader.uniforms.soak = weather.soak;
+    if (metric) shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', PLACED.replace('GROW', metric === 'plank' ? 'vec2(1.)' : 'vec2(6.2832 * length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz))') + T.ShaderChunk.uv_vertex.replace(/vec3\( (\w+)_UV, 1 \)/g, 'vec3( $1_UV * grow + slide, 1 )'));
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float soak;')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float skyward = inverseTransformDirection(normalize(vNormal), viewMatrix).y * (gl_FrontFacing ? 1. : -1.), damp = soak * (.35 + .65 * smoothstep(-.2, .6, skyward));
+        ${moss ? `float mossy = smoothstep(.25, .8, skyward + .5 * (dot(diffuseColor.rgb, vec3(1.6)) - .5)) * ${moss.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .125, .025) * (.5 + 2.2 * diffuseColor.g), mossy); roughnessFactor = mix(roughnessFactor, .95, mossy);` : ''}
+        diffuseColor.rgb *= 1. - .42 * damp; roughnessFactor *= 1. - .55 * damp;`);
+  };
+  material.customProgramCacheKey = () => `cuaca ${metric} ${moss}`;
+  return material;
+}
+export function surface(baker, { color, roughness = 0.9, metalness = 0, set = null, map = null, metric = false, moss = 0, ...rest }) {
+  const material = new T.MeshStandardMaterial({ color, roughness, metalness, map, ...rest }); material.userData = { set, rough: roughness, metric, moss }; weathered(material); baker.wear(material);
+  return material;
+}
+// Salinan bahan yang tetap bereaksi terhadap cuaca; clone() bawaan tidak membawa sisipan shadernya.
+export function twin(material) { const copy = material.clone(); copy.userData = { ...material.userData }; copy.face = material.face; return weathered(copy); }
+
+export function makeMaterials(textures, baker) {
   const out = {};
-  for (const [name, [color, roughness, metalness, map]] of Object.entries(LOOKS)) {
-    const material = new T.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true });
-    if (map) { material.map = textures[map].clone(); material.map.repeat.set(...REPEAT[map]); }
-    if (name === 'M_Daun') material.side = T.DoubleSide;
-    out[name] = material;
-  }
+  for (const [name, [color, roughness, metalness, set]] of Object.entries(LOOKS)) out[name] = surface(baker, { color, roughness, metalness, vertexColors: true, ...(set === 'leaf' ? { map: textures.leaf, side: T.DoubleSide } : { set }), moss: name === 'M_Batu' ? 0.85 : 0 });
   return out;
 }
+
+// UV dalam meter untuk bentuk kotak: tiap sisi diproyeksikan lurus dan serat (V) mengikuti rusuk terpanjang.
+export function metreUV(geometry) {
+  geometry.computeBoundingBox(); const size = geometry.boundingBox.getSize(new T.Vector3()).toArray(), { position, normal, uv } = geometry.attributes, long = size.indexOf(Math.max(...size)), at_ = (i, axis) => position.array[i * 3 + axis];
+  for (let i = 0; i < position.count; i++) { const n = [normal.getX(i), normal.getY(i), normal.getZ(i)].map(Math.abs), face = n.indexOf(Math.max(...n)), rest = [0, 1, 2].filter((axis) => axis !== face), v = rest.includes(long) ? long : rest[1], u = rest.find((axis) => axis !== v); uv.setXY(i, at_(i, u) + face * 0.37, at_(i, v)); }
+  return geometry;
+}
+// UV bentuk bulat (tabung, pipa) diubah ke meter.
+export function scaleUV(geometry, around, along) { const { uv } = geometry.attributes; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * along); return geometry; }
 
 function unpack(text, Type) { const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)); return new Type(bytes.buffer); }
 

@@ -1,96 +1,33 @@
 // Langit, cahaya, cuaca, percikan, dan hewan lewat. Daratannya dibangun land.js, satu level pada satu waktu.
 import * as T from 'three';
-import { core, K, Event, Weathers } from './core.js';
+import { core, K, Event, Weathers, BODIES, BODY_SIZE } from './core.js';
 import { randomFrom } from './textures.js';
-import { at, yawTurn, mix, clamp, linear, assetInstances, matrix } from './kit.js';
+import { SunLight } from 'three/addons/lights/SunLight.js';
+import { at, yawTurn, mix, clamp, smooth, linear, assetInstances, matrix, weather, metreUV } from './kit.js';
+import { air } from './air.js';
+import { buildSky, buildAmbience, buildMountains } from './sky.js';
+import { buildWater } from './water.js';
+import { buildPlants } from './plants.js';
 import { buildLand, makeStock } from './land.js';
 import { buildStorm } from './storm.js';
 
-function buildSky() {
-  const uniforms = { cloud: { value: 0 }, gloom: { value: 0 }, mist: { value: 0 }, heat: { value: 0 }, flash: { value: 0 }, time: { value: 0 }, sun: { value: new T.Vector3(-0.45, 0.62, -0.5).normalize() }, horizon: { value: new T.Color() } };
-  const material = new T.ShaderMaterial({
-    uniforms, side: T.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 dir; void main(){ dir = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 dir; uniform float cloud, gloom, mist, heat, flash, time; uniform vec3 sun, horizon;
-      float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-      float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 11.7; a *= .5; } return s; }
-      void main(){ vec3 d = normalize(dir); float h = max(d.y, 0.);
-        vec3 zenith = mix(mix(vec3(.09,.30,.72), vec3(.34,.50,.70), heat), mix(vec3(.30,.35,.40), vec3(.075,.095,.125), gloom), cloud);
-        vec3 c = mix(horizon, zenith, pow(smoothstep(0., .75, h), .62));
-        float s = max(dot(d, sun), 0.); c += vec3(1.,.72,.38) * (pow(s, 8.) * (.22 + .5 * heat) + pow(s, mix(700., 260., heat)) * 9.) * (1. - cloud * .92) * (1. - mist);
-        vec2 q = d.xz / (h + .16) * 1.15 + time * .006;
-        float n = fbm(q) * .72 + fbm(q * 2.7 + 4.) * .28, cover = smoothstep(mix(.52, .22, cloud), mix(.76, .58, cloud), n) * smoothstep(.015, .16, h);
-        vec3 puff = mix(vec3(1.02,.98,.92), mix(vec3(.44,.47,.50), vec3(.17,.19,.225), gloom), cloud) * (.86 + .3 * fbm(q * 2.2 - .15));
-        c = mix(c, puff, cover * .9 * (1. - .75 * heat * (1. - cloud))); c = mix(c, horizon, mist * (1. - .35 * h));
-        c += flash * vec3(.62,.70,1.) * (.35 + .9 * n); gl_FragColor = vec4(c, 1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new T.Mesh(new T.SphereGeometry(500, 32, 20), material);
-  mesh.frustumCulled = false; mesh.renderOrder = -10;
-  return { mesh, uniforms };
-}
-
-// Pegunungan jauh sebagai siluet berlapis; warnanya menyatu ke kabut.
-function buildMountains() {
-  const group = new T.Group(), materials = [];
-  [[330, 62, 0.45, 3], [420, 96, 0.68, 8]].forEach(([radius, height, haze, seed]) => {
-    const steps = 220, position = [], index = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2, ridge = 0.5 + 0.26 * Math.sin(a * 5 + seed) + 0.15 * Math.sin(a * 11 + seed * 2) + 0.07 * Math.sin(a * 27 + seed) + 0.03 * Math.sin(a * 61);
-      position.push(Math.cos(a) * radius, -10, Math.sin(a) * radius, Math.cos(a) * radius, height * ridge, Math.sin(a) * radius);
-      if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    }
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
-    geometry.setIndex(index);
-    const material = new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false });
-    materials.push({ material, haze });
-    const mesh = new T.Mesh(geometry, material);
-    mesh.frustumCulled = false; mesh.renderOrder = -9 + (radius < 400 ? 1 : 0);
-    group.add(mesh);
-  });
-  return { group, materials };
-}
-
-export function buildWorld(scene, renderer, textures, materials) {
+export function buildWorld(scene, renderer, textures, materials, baker, behind) {
   const wind = { value: 0 }, gust = { value: 0.35 }, random = randomFrom(2024);
-  const swaying = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide });
-  swaying.onBeforeCompile = (shader) => {
-    shader.uniforms.wind = wind; shader.uniforms.gust = gust;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind, gust;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-        vec2 root = instanceMatrix[3].xz; float bend = transformed.y * transformed.y * gust;
-        transformed.x += bend * (sin(wind * 1.7 + root.x * .45 + root.y * .3) + .5 * sin(wind * 3.9 + root.x * 1.7));
-        transformed.z += bend * .7 * sin(wind * 1.3 + root.y * .6);
-        #endif`);
-  };
-
-  const stock = makeStock(textures, materials, swaying), sky = buildSky(), mountains = buildMountains();
-  scene.add(sky.mesh, mountains.group);
-  scene.fog = new T.FogExp2(0xffffff, 0.0075);
-  const sun = new T.DirectionalLight(0xffffff, 3), hemisphere = new T.HemisphereLight(0xcfe2ff, 0x6b5b38, 0.9);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 5, far: 95 });
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
-  scene.add(sun, sun.target, hemisphere);
-
-  // Pantulan langit untuk air dan logam.
-  const pmrem = new T.PMREMGenerator(renderer), mirror = new T.Scene();
-  sky.uniforms.horizon.value.set(0xdfeaf0);
-  mirror.add(sky.mesh.clone());
-  scene.environment = pmrem.fromScene(mirror, 0, 1, 1000).texture;
-  pmrem.dispose();
+  const water = buildWater(textures, baker, behind, weather), stock = makeStock(textures, materials, buildPlants(materials, wind, gust), baker, water), sky = buildSky(renderer), mountains = buildMountains(baker), ambience = buildAmbience(renderer, scene, sky);
+  scene.add(sky.mesh, mountains.mesh); scene.fog = new T.FogExp2(0xffffff, 0.0075);
+  // Dua cara membuat bayangan: satu peta di sekitar rumah untuk perangkat ringan, atau peta bertingkat yang mengikuti pandangan.
+  const lone = new T.DirectionalLight(0xffffff, 3), cascade = new SunLight(0xffffff, 3), suns = [lone, cascade], hemisphere = new T.HemisphereLight(0xcfe2ff, 0x6b5b38, 0.9);
+  Object.assign(lone.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 5, far: 95 }); lone.shadow.bias = -0.0006; lone.shadow.normalBias = 0.035; lone.shadow.radius = 1.6;
+  cascade.shadow.camera.near = 0.5; cascade.shadow.camera.far = 80; cascade.shadow.bias = -0.0004; cascade.shadow.normalBias = 0.05; cascade.shadow.radius = 2.2; cascade.visible = false;
+  // Cahaya lampu jalan: beberapa titik cahaya dipindah-pindah ke lampu terdekat dari rumah.
+  const lamps = Array.from({ length: 3 }, () => new T.PointLight(0xff9a45, 0, 11, 1.5)); scene.add(...suns, lone.target, hemisphere, ...lamps);
 
   // Gerobak penghalang jalan.
   const cart = new T.Group(), box = new T.BoxGeometry(1, 1, 1);
   const cartPart = (geometry, material, x, y, z, sx, sy, sz, tilt = 0) => { const m = new T.Mesh(geometry, material); m.position.copy(at(x, y, z)); m.scale.set(sx, sz, sy); m.rotation.x = tilt; m.castShadow = m.receiveShadow = true; cart.add(m); };
-  cartPart(box, stock.wood, 0, 0, 0.66, 1.6, 0.94, 0.08);
+  metreUV(box); cartPart(box, stock.wood, 0, 0, 0.66, 1.6, 0.94, 0.08);
   for (const s of [-1, 1]) { cartPart(box, stock.wood, 0, s * 0.45, 0.88, 1.6, 0.05, 0.36); cartPart(box, stock.wood, 1.4, s * 0.32, 0.6, 1.5, 0.06, 0.06); const wheel = new T.Mesh(new T.TorusGeometry(0.42, 0.045, 8, 22), stock.wood); wheel.position.copy(at(0, s * 0.55, 0.45)); wheel.castShadow = true; cart.add(wheel); for (let k = 0; k < 3; k++) { const spoke = new T.Mesh(box, stock.wood); spoke.scale.set(0.82, 0.05, 0.04); spoke.rotation.z = (k * Math.PI) / 3; spoke.position.copy(wheel.position); cart.add(spoke); } }
-  const hay = new T.Mesh(stock.crown, stock.plain(0xd0ab4a, 0.98, textures.thatch)); hay.position.y = 1.02; hay.scale.set(0.78, 0.62, 0.5); hay.castShadow = true; cart.add(hay);
+  const hay = new T.Mesh(new T.SphereGeometry(1, 20, 14), stock.plain(0xd0ab4a, 0.98, 'thatch')); hay.position.y = 1.02; hay.scale.set(0.78, 0.62, 0.5); hay.castShadow = true; cart.add(hay);
   cart.visible = false; scene.add(cart);
 
   // Hujan sebagai garis tipis di sekitar kamera, miring mengikuti angin.
@@ -113,13 +50,28 @@ export function buildWorld(scene, renderer, textures, materials) {
   let animals = [], animalsOut = false;
 
   const state = { cloud: 0, rain: 0, wet: 0, fog: 0, gloom: 0, heat: 0, gale: 0, stormy: false }, looks = Weathers.map((_, i) => { const w = core.weather(i); return { cloud: w.cloud, rain: w.rain, fog: w.fog, gloom: w.lightning ? 1 : w.rain > 0.9 ? 0.45 : 0, heat: w.drain > 1.2 ? 1 : 0, lightning: w.lightning }; });
-  const clear = new T.Color(0xc4e2ee), dull = new T.Color(0x98a3a8), black = new T.Color(0x46525b), milky = new T.Color(0xc6d1d1), dusty = new T.Color(0xf1dcae), glare = linear(1, 0.8, 0.52), noon = linear(1, 0.93, 0.8), horizon = new T.Color(), shadowSpot = new T.Vector3(), m4 = new T.Matrix4(), v4 = new T.Vector3(), one = new T.Vector3(1, 1, 1), still = new T.Quaternion(), warm = linear(1, 0.86, 0.66), cool = linear(0.8, 0.88, 0.96);
+  const shadowSpot = new T.Vector3(), m4 = new T.Matrix4(), v4 = new T.Vector3(), one = new T.Vector3(1, 1, 1), still = new T.Quaternion(), cool = linear(0.8, 0.88, 0.96), glare = linear(1, 0.8, 0.52), dusty = linear(0.86, 0.68, 0.4), horizon = new T.Color(), over = new T.Color(), color = new T.Color(), turn = new T.Quaternion();
+  const light = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, grey = (out, c, amount, strength) => { const l = light(c); return out.setRGB(mix(c.r, l * 0.95, amount) * strength, mix(c.g, l, amount) * strength, mix(c.b, l * 1.05, amount) * strength, T.LinearSRGBColorSpace); };
 
   const storm = buildStorm(scene, textures, (...args) => api.burst(...args));
-  let land = null, shownLevel = -1, density = 1, fresh = true, bright = 0;
+  let land = null, shownLevel = -1, density = 1, fresh = true, bright = 0, hour = 'auto', dark = 0, rich = true;
+
+  // Tiga lampu terdekat dari rumah yang benar-benar menerangi sekitarnya; terangnya pudar sebelum berpindah.
+  function lightUp(camera, focus, time) {
+    const near = land.lamps.map((p) => [p, Math.hypot(p.x - focus.x, p.z - focus.z)]).sort((a, b) => a[1] - b[1]);
+    lamps.forEach((lamp, i) => { const found = near[i]; lamp.intensity = found ? 26 * smooth(0.2, 0.9, dark) * smooth(30, 17, found[1]) * (0.94 + 0.06 * Math.sin(time * 9 + i * 2)) : 0; if (found) lamp.position.copy(found[0]); });
+  }
+  // Lingkar riak di sekitar tiang rumah dan kaki yang terendam.
+  const rings = []; function ripples(S) {
+    rings.length = 0; const q = turn.set(-S[K.Rot + 1], -S[K.Rot + 3], -S[K.Rot + 2], S[K.Rot]);
+    for (let i = 0; i < 6; i++) { v4.copy(at(...core.post(i))).setY(-1.75).applyQuaternion(q); const x = v4.x + S[K.Pos], y = v4.z + S[K.Pos + 1], z = v4.y + S[K.Pos + 2], here = core.sample(x, y); if (here.water > 0.03 && z < here.height + here.water + 0.02) rings.push([x, y, 0.85, 0.12]); }
+    for (let i = 0; i < 9 && rings.length < 12; i++) { const o = BODIES + i * BODY_SIZE; if (!S[o]) continue; const x = S[o + 8], y = S[o + 9], here = core.sample(x, y); if (here.water > 0.05 && S[o + 10] < here.height + here.water + 1.1) rings.push([x, y, 0.8, 0.2]); }
+    water.setPoles(rings);
+  }
 
   const api = {
-    state, sun,
+    state,
+    get dark() { return dark; }, bytes: () => baker.bytes + sky.bytes() + suns.reduce((sum, l) => sum + (l.visible && l.castShadow ? l.shadow.mapSize.x * l.shadow.mapSize.y * (l === cascade ? 8 : 4) : 0), 0),
     flashes: true, colorSafe: false, calm: false, // pilihan pemain
     onThunder: () => {},
     // Petir menyambar tempat yang sudah ditandai.
@@ -127,7 +79,7 @@ export function buildWorld(scene, renderer, textures, materials) {
     // Bangun daratan level yang sedang dipakai simulasi (core.start atau core.showLevel harus sudah dipanggil).
     show(level) {
       if (level === shownLevel) return false;
-      land?.dispose(); land = buildLand(level, stock); shownLevel = level; scene.add(land.root); land.setDensity(density); api.reset();
+      land?.dispose(); land = buildLand(level, stock, weather); shownLevel = level; scene.add(land.root); land.setDensity(density); land.soil.setRich(rich); mountains.shape(!!land.theme.ships, land.theme.pines ? 1.5 : 1); sky.pick(hour, level); api.reset();
       return true;
     },
     onAnimalCall: () => {},
@@ -138,35 +90,49 @@ export function buildWorld(scene, renderer, textures, materials) {
     // Terapkan pilihan mutu dari graphics.js.
     setQuality(gfx) {
       density = { low: 0.3, medium: 0.65, high: 1 }[gfx.plants]; land?.setDensity(density);
-      const size = { off: 0, low: 1024, medium: 2048, high: 2048, ultra: 4096 }[gfx.shadow]; sun.castShadow = size > 0;
-      if (size && sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+      baker.setLevel(gfx.texture); rich = baker.rich; baker.dress(scene); land?.soil.setRich(rich);
+      const cascaded = gfx.shadow === 'high' || gfx.shadow === 'ultra', size = Math.min({ off: 0, low: 1024, medium: 2048, high: 2048, ultra: 4096 }[gfx.shadow], renderer.capabilities.maxTextureSize / 2);
+      cascade.visible = cascaded; lone.visible = !cascaded; lone.castShadow = !cascaded && size > 0; cascade.castShadow = cascaded; cascade.shadow.camera.far = gfx.shadow === 'ultra' ? 120 : 80;
+      const { shadow } = cascaded ? cascade : lone; if (size && shadow.mapSize.x !== size) { shadow.mapSize.set(size, size); shadow.map?.dispose(); shadow.map = null; }
+      const idle = (cascaded ? lone : cascade).shadow; idle.map?.dispose(); idle.map = null;
+      const fine = gfx.post === 'ultra' ? 2 : gfx.post === 'medium' ? 1 : 0; sky.setDetail(...[[512, 128, 14, 12], [1024, 256, 22, 24], [2048, 512, 32, 40]][fine]); ambience.size = fine ? 256 : 128; ambience.reset();
+      lamps.forEach((lamp, i) => { lamp.visible = i < [1, 3, 3][fine]; });
     },
-    setHour() {},
-    restore() {},
-    grade(mood) { mood.sun.copy(sky.uniforms.sun.value); mood.haze = scene.fog.density; mood.exposure = 1; mood.shafts.setRGB(0.2, 0.18, 0.14).multiplyScalar(1 - state.cloud); },
+    // Jam yang dipilih pemain: auto (khas tiap level), day, dusk, atau night. Hanya mengubah gambar.
+    setHour(choice) { if (choice === hour) return; hour = choice; if (shownLevel >= 0) sky.pick(hour, shownLevel); fresh = true; ambience.reset(); },
+    // Setelah kartu grafis mengosongkan memorinya, semua hasil bakaran dibuat ulang.
+    restore() { baker.rebake(); sky.restore(); ambience.reset(); },
+    grade(mood) {
+      const h = sky.hour, { cloud, fog } = state, open = (1 - cloud * 0.92) * (1 - fog * 0.6); mood.sun.copy(h.sun); mood.haze = scene.fog.density; mood.exposure = h.exposure * mix(1, 1.08, cloud); mood.saturation = mix(h.saturation, 1.02, cloud); mood.contrast = h.contrast;
+      mood.dark.copy(h.shade); mood.light.copy(h.light).multiplyScalar(1 - 0.7 * cloud); mood.shafts.copy(h.color).multiplyScalar(h.shafts * open);
+    },
     reset() { animals = []; animalsOut = false; fresh = true; for (const f of flocks) f.visible = false; storm.reset(); },
     // S = larik keadaan simulasi.
     update(S, time, dt, camera, focus) {
       const aim = looks[S[K.Sky]], ease = (a, b, k) => (fresh ? b : a + (b - a) * Math.min(1, dt * k));
       for (const name of ['cloud', 'fog', 'gloom', 'heat']) state[name] = ease(state[name], aim[name], 0.6);
-      state.rain = ease(state.rain, aim.rain, 0.8); state.wet = S[K.Wetness]; state.stormy = aim.lightning; state.gale = ease(state.gale, clamp(Math.abs(S[K.Wind]) / 460, 0, 1), 3); fresh = false;
+      state.rain = ease(state.rain, aim.rain, 0.8); state.wet = S[K.Wetness]; weather.soak.value = Math.max(state.wet, state.rain * 0.5); weather.rain.value = state.rain; weather.time.value = time % 600; state.stormy = aim.lightning; state.gale = ease(state.gale, clamp(Math.abs(S[K.Wind]) / 460, 0, 1), 3); const jump = fresh; fresh = false;
       const { cloud: c, fog, gloom, heat } = state; bright = api.flashes ? storm.flash * (api.calm ? 0.35 : 1) : 0;
-      sun.intensity = mix(3.5, 0.8, c) * (1 - 0.5 * gloom) + 0.9 * heat + 2.4 * bright; sun.color.copy(warm).lerp(glare, heat * 0.7).lerp(cool, c);
-      hemisphere.intensity = mix(0.55, 0.85, c) * (1 - 0.3 * gloom) + 0.15 * heat + 3.2 * bright; hemisphere.color.set(0xcfe2ff).lerp(noon, heat); scene.environmentIntensity = mix(0.5, 0.45, c) * (1 - 0.35 * gloom);
-      horizon.copy(clear).lerp(dull, c).lerp(black, gloom * 0.72).lerp(milky, fog * (1 - gloom) * 0.85).lerp(dusty, heat * 0.6); scene.fog.color.copy(horizon); scene.fog.density = mix(0.0042, 0.0115, c) + 0.026 * fog + 0.002 * gloom;
-      sky.uniforms.horizon.value.copy(horizon); sky.uniforms.cloud.value = c; sky.uniforms.gloom.value = gloom; sky.uniforms.mist.value = clamp(fog * 1.1 - 0.12, 0, 0.96); sky.uniforms.heat.value = heat; sky.uniforms.flash.value = bright; sky.uniforms.time.value = time;
-      sky.mesh.position.copy(camera.position); mountains.group.position.set(camera.position.x, 0, camera.position.z);
-      for (const { material, haze } of mountains.materials) material.color.setRGB(0.12, 0.24, 0.3).lerp(horizon, clamp(haze + c * 0.25 + fog * 0.7, 0, 1));
-      land.groundMaterial.color.setScalar(mix(1, 0.62, state.wet)); land.groundMaterial.roughness = mix(0.96, 0.42, state.wet);
+      const h = sky.hour, night = h.moon, u = sky.uniforms;
+      for (const sun of suns) { sun.intensity = h.power * mix(1, night ? 0.5 : 0.2, c) * (1 - 0.45 * gloom) * (1 - 0.35 * fog) * (1 + 0.2 * heat) + 2.4 * bright; sun.color.copy(h.color).lerp(glare, heat * 0.5).lerp(cool, c * (night ? 0.3 : 0.85)); }
+      hemisphere.color.copy(h.above).lerp(cool, c * 0.6); hemisphere.groundColor.copy(h.below); hemisphere.intensity = h.fill * mix(1, 1.15, c) * (1 - 0.3 * gloom) + 3.2 * bright; scene.environmentIntensity = 0.62;
+      // Mendung memucatkan warna langit, badai menggelapkannya, kabut memutihkannya, terik mendebukannya.
+      grey(over, h.horizon, 0.75, mix(0.78, 0.4, gloom)); horizon.copy(h.horizon).lerp(over, c); grey(over, h.horizon, 0.55, 1.05); horizon.lerp(over, fog * (1 - gloom) * 0.85); horizon.lerp(color.copy(dusty).multiplyScalar(light(h.horizon) / light(dusty)), heat * 0.6);
+      u.horizon.value.copy(horizon); u.zenith.value.copy(h.zenith).lerp(grey(over, horizon, 0.4, 0.55), c * 0.9); u.sunColor.value.copy(h.color).multiplyScalar(mix(night ? 0.5 : 2.6, night ? 0.22 : 0.9, c) * (1 - 0.6 * gloom)); u.ambient.value.copy(h.above).multiplyScalar(light(h.horizon) * mix(1.15, 0.8, c) * (1 - 0.45 * gloom)); u.ground.value.copy(h.below).multiplyScalar(light(h.horizon) * 1.2);
+      air.sun.value.copy(h.sun); air.beam.value.copy(cascade.color).multiplyScalar(cascade.intensity * (1 - 0.8 * c)); air.glow.value.copy(h.glow).multiplyScalar((1 - c * 0.9) * (1 - fog * 0.5)); u.glow.value.copy(h.glow); air.low.value.x = (0.0035 * (h.haze - 0.6) + 0.004 * state.rain) * (1 - 0.5 * heat) + 0.012 * fog;
+      scene.fog.color.copy(horizon); scene.fog.density = mix(0.0036 * h.haze, 0.0098, c) + 0.024 * fog + 0.002 * gloom;
+      u.overcast.value = c; u.mist.value = clamp(fog * 1.1 - 0.12, 0, 0.96); u.flash.value = bright; u.time.value = time; u.stars.value = h.stars; u.moon.value = h.moon;
+      sky.mesh.position.copy(camera.position); mountains.mesh.position.set(camera.position.x, 0, camera.position.z);
+      dark = Math.max(h.dark, clamp(fog * 0.95 + gloom * 0.8 + (c - 0.6) * 0.6, 0, 1)); sky.step(dt, mix(0.42, 0.94, c), state.gale); ambience.update(dt, [c, gloom, heat, fog, light(h.horizon) * 3, h.sun.x], jump);
       const gusty = S[K.Event] === Event.Gust && S[K.Started] > 0;
       const gale = Math.max(state.gale, gusty ? 0.75 : 0), force = Math.max(gale, 0) * (gusty && Math.abs(S[K.Wind]) < 100 ? -S[K.Side] : Math.sign(S[K.Wind]) || 1);
       wind.value += dt * (1 + 2.1 * gale); gust.value = ease(gust.value, 0.1 + 0.12 * c + 0.36 * gale, 2);
-      land.update(S, time, dt, camera, focus, gale, clamp(fog * 0.95 + gloom * 0.8 + (c - 0.6) * 0.6, 0, 1));
+      land.update(S, time, dt, camera, focus, gale, dark); lightUp(camera, focus, time); ripples(S); water.update(camera);
       storm.update(S, time, dt, camera, focus, { rain: state.rain, force, stormy: state.stormy, colorSafe: api.colorSafe, calm: api.calm, onFar: (far, x, y) => api.onThunder(far, x, y) });
 
       // Bayangan mengikuti rumah, dibulatkan ke kisi supaya tepinya tidak berkedip.
       shadowSpot.set(Math.round(focus.x * 2) / 2, 0, Math.round(focus.z * 2) / 2);
-      sun.target.position.copy(shadowSpot); sun.position.copy(shadowSpot).addScaledVector(sky.uniforms.sun.value, 48);
+      lone.target.position.copy(shadowSpot); lone.position.copy(shadowSpot).addScaledVector(h.sun, 48); cascade.position.copy(h.sun);
 
       cart.visible = S[K.CartX] > 0 && S[K.Event] !== Event.Boulder;
       if (cart.visible) { const x = S[K.CartX], y = core.path(x) + S[K.CartSide] * 2.6; cart.position.copy(at(x, y, core.height(x, y))); cart.quaternion.copy(yawTurn(1.2)); }

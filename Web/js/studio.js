@@ -35,7 +35,7 @@ export function buildStudio(renderer, world, textures, materials) {
     return picture;
   }
   return {
-    spot,
+    spot, scene,
     // Elemen kanvas untuk satu pilihan. kind: 'face' untuk tokoh, atau nama jenis di WearKinds.
     picture(kind, look, item = 0) {
       const canvas = document.createElement('canvas'), key = `${kind}/${kind === 'Roof' ? 0 : look}/${item}`; canvas.width = WIDTH; canvas.height = HEIGHT; canvas.className = 'picture'; canvas.setAttribute('aria-hidden', 'true');

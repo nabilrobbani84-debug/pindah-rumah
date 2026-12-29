@@ -45,19 +45,19 @@ await loaded(50);
 const canvas = $('view');
 try {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  const [textures, kitModule, world, house, figures, markers, studio, graphicsModule] = await Promise.all(['./textures.js', './kit.js', './world.js', './house.js', './figures.js', './markers.js', './studio.js', './graphics.js'].map((file) => import(file)));
-  kit = kitModule;
+  const [textures, kitModule, world, house, figures, markers, studio, graphicsModule, bakery, airModule] = await Promise.all(['./textures.js', './kit.js', './world.js', './house.js', './figures.js', './markers.js', './studio.js', './graphics.js', './bake.js', './air.js'].map((file) => import(file)));
+  kit = kitModule; airModule.installAir(); const baker = bakery.makeBaker(renderer);
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.localClippingEnabled = true;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.2, 900), maps = textures.makeTextures(), materials = kit.makeMaterials(maps);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.2, 900), maps = textures.makeTextures(), materials = kit.makeMaterials(maps, baker);
   const graphics = await graphicsModule.buildGraphics(renderer, scene, camera, { coarse });
   // Pemain yang belum pernah memilih mendapat mutu yang cocok untuk kartu grafisnya.
   if (!saved?.gfx && saved?.quality !== 0 && saved?.quality !== 1) prefs.gfx = base.gfx = recommend(graphics.gpu);
   await loaded(70);
-  const built = world.buildWorld(scene, renderer, maps, materials);
+  const built = world.buildWorld(scene, renderer, maps, materials, baker, graphics.behind); graphics.extraBytes = built.bytes;
   core.showLevel(prefs.level); built.show(prefs.level);
   await loaded(90);
-  view = { renderer, scene, camera, graphics, world: built, house: house.buildHouse(scene, materials, maps), figures: figures.buildFigures(scene, maps), swatch: figures.swatch };
+  view = { baker, renderer, scene, camera, graphics, world: built, house: house.buildHouse(scene, materials, maps, baker), figures: figures.buildFigures(scene, maps), swatch: figures.swatch };
   view.markers = markers.buildMarkers(scene, view.figures, view.house.root); view.ghost = house.buildGhost(scene); view.studio = studio.buildStudio(renderer, scene, maps, materials);
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
@@ -405,7 +405,7 @@ function moveCamera(dt, now) {
 const can4K = fourK({ coarse, limit: view.graphics.limit });
 function applyGraphics() {
   const wanted = !can4K && prefs.gfx.resolution === '2160' ? { ...prefs.gfx, resolution: 'auto' } : prefs.gfx;
-  view.world.setQuality(view.graphics.apply(wanted)); showSizes();
+  view.world.setQuality(view.graphics.apply(wanted)); view.baker.dress(view.studio.scene); showSizes();
 }
 addEventListener('resize', () => { view.graphics.resize(); showSizes(); });
 const pixels = ({ width, height }) => `${width} × ${height}`;

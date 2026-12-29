@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, Medals, Badges, Goals, Weathers, Struck, Cue, WearNames, WearKinds, WEAR_PER_KIND, CHARACTERS, progress } from '../out/web/js/core.js';
 import texts from '../out/web/js/strings.js';
-import { CHOICES, PRESETS, preset, named, lightest, recommend, readGraphics, gpuClass, outputSize, sceneSize, fourK, makeGovernor } from '../out/web/js/quality.js';
+import { CHOICES, PRESETS, preset, named, lightest, recommend, gpuClass, outputSize, sceneSize, fourK, makeGovernor } from '../out/web/js/quality.js';
 import { defaults, readPrefs, keepRecord, levelOpen, emptyRecord, canPlay, today } from '../out/web/js/prefs.js';
 import { makeRecorder, readGhost } from '../out/web/js/ghost.js';
 import { makePad } from '../out/web/js/gamepad.js';

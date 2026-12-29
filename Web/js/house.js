@@ -1,23 +1,23 @@
 // Rumah yang dipindahkan: badan, atap, perabot, penanda pegangan, api, dan tampilan potongan untuk penjaga.
 import * as T from 'three';
 import { core, K, ITEMS, ITEM_SIZE, GRIPS, GRIP_SIZE, GRIP_COUNT, Mode } from './core.js';
-import { at, setTurn, yawTurn, assetObject, assetParts, linear, between, clamp } from './kit.js';
+import { at, setTurn, yawTurn, assetObject, assetParts, linear, between, clamp, twin, surface, metreUV, scaleUV } from './kit.js';
 
 const FLOOR = -0.6, ITEM_ASSETS = ['SM_Lemari', 'SM_Kompor', 'SM_Meja', 'SM_Kursi', 'SM_Kursi', 'SM_AlatDapur', 'SM_Tempayan', 'SM_FotoKeluarga'];
 
 // Warna atap menurut urutan di PRProgress.cpp. Urutan terakhir memakai corak sarung.
-const ROOFS = [0x9c8867, 0xa8462a, 0x3b3634, 0x6b8f3a, 0xe0a92f, 0xe04f7c], PLAID_ROOF = 5;
+const ROOFS = [0xa08a66, 0xa8462a, 0x3b3634, 0x6b8f3a, 0xe0a92f, 0xe04f7c], PLAID_ROOF = 5;
 export function roofMaterial(materials, textures) {
-  const material = materials.M_Rumbia.clone(), thatch = material.map, plaid = textures.plaid.clone(); plaid.repeat.set(0.45, 0.45);
-  return { material, paint(index) { material.color.set(ROOFS[index] ?? ROOFS[0]); material.map = index === PLAID_ROOF ? plaid : thatch; } };
+  const material = twin(materials.M_Rumbia), thatch = material.map, plaid = textures.plaid.clone(); plaid.repeat.set(0.45, 0.45);
+  return { material, paint(index) { material.color.set(ROOFS[index] ?? ROOFS[0]); material.face = index === PLAID_ROOF ? plaid : null; material.map = material.face ?? thatch; } };
 }
 
-export function buildHouse(scene, materials, textures) {
+export function buildHouse(scene, materials, textures, baker) {
   const root = new T.Group(), roof = new T.Group();
   scene.add(root);
   // Material tersendiri: warnanya menggelap saat rumah rusak, dan bagian atasnya bisa dipotong.
   const cut = new T.Plane(), wall = { ...materials };
-  for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) wall[name] = materials[name].clone();
+  for (const name of ['M_KayuPapan', 'M_KayuTua', 'M_Bambu']) wall[name] = twin(materials[name]);
   const cover = roofMaterial(materials, textures), wallClean = wall.M_KayuPapan.color.clone(), wallBroken = linear(0.1, 0.075, 0.06);
   // Badan dan atap berada dalam satu cangkang yang bisa miring saat rumah roboh.
   const shell = new T.Group(), frame = assetObject('SM_Rumah_Tiang', wall); shell.matrixAutoUpdate = false; shell.add(assetObject('SM_Rumah_Badan', wall), roof); root.add(frame, shell);
@@ -32,7 +32,7 @@ export function buildHouse(scene, materials, textures) {
   // Tangga dilepas dan diikat mendatar di bawah lantai selama rumah berpindah.
   const stairs = add(root, 'SM_Tangga', -0.9, 0, 0);
   stairs.position.y = -1.42; stairs.rotation.set(0, 0, -Math.atan(0.78)); stairs.position.x = -0.9 - 0.45;
-  const mat = new T.Mesh(new T.BoxGeometry(1.15, 0.025, 1.15), new T.MeshStandardMaterial({ color: 0x9c2f4a, roughness: 0.95, map: materials.M_Rumbia.map }));
+  const mat = new T.Mesh(metreUV(new T.BoxGeometry(1.15, 0.025, 1.15)), surface(baker, { color: 0xb03a56, roughness: 0.95, set: 'cloth' }));
   mat.position.copy(at(-1.6, -0.9, FLOOR + 0.005)); mat.receiveShadow = true; root.add(mat);
 
   const items = ITEM_ASSETS.map((name) => { const o = assetObject(name, materials); root.add(o); return o; });
@@ -48,7 +48,7 @@ export function buildHouse(scene, materials, textures) {
   const target = new T.Mesh(new T.TorusGeometry(0.5, 0.035, 8, 36).rotateX(Math.PI / 2), glow(0xffc22e)); target.renderOrder = 20; target.visible = false; root.add(target);
 
   // Akar yang menjerat tiang.
-  const snag = new T.Group(), rootMaterial = new T.MeshStandardMaterial({ color: 0x4d3a22, roughness: 0.95 }), limb = new T.CylinderGeometry(1, 1.3, 1, 7);
+  const snag = new T.Group(), rootMaterial = surface(baker, { color: 0x6b5236, roughness: 0.95, set: 'bark' }), limb = scaleUV(new T.CylinderGeometry(1, 1.3, 1, 7), 0.4, 0.8);
   for (let i = 0; i < 9; i++) {
     const a = i * 0.7, b = a + 1.5, p = new T.Vector3(Math.cos(a) * 0.55, -0.05, Math.sin(a) * 0.55), q = new T.Vector3(Math.cos(b) * 0.16, 0.18 + 0.05 * i, Math.sin(b) * 0.16), m = new T.Mesh(limb, rootMaterial);
     m.matrixAutoUpdate = false; between(m.matrix, p, q, 0.04); m.castShadow = true; snag.add(m);
@@ -98,8 +98,8 @@ export function buildHouse(scene, materials, textures) {
 
 // Puing rumah roboh: enam tiang yang patah menyamping, dan papan, bambu, serta rumbia yang terlempar lalu kembali ke tempatnya.
 function buildWreck(scene, wall, thatch) {
-  const POSTS = 6, PIECES = 34, posts = new T.InstancedMesh(new T.CylinderGeometry(1, 1.08, 1, 9), wall.M_KayuTua, POSTS), m4 = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0);
-  const shapes = [[new T.BoxGeometry(1.15, 0.035, 0.17), wall.M_KayuPapan, 16], [new T.CylinderGeometry(0.035, 0.035, 1.3, 7).rotateZ(Math.PI / 2), wall.M_Bambu, 10], [new T.BoxGeometry(0.7, 0.09, 0.42), thatch, 8]];
+  const POSTS = 6, PIECES = 34, posts = new T.InstancedMesh(scaleUV(new T.CylinderGeometry(1, 1.08, 1, 9), 0.7, 1), wall.M_KayuTua, POSTS), m4 = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0);
+  const shapes = [[metreUV(new T.BoxGeometry(1.15, 0.035, 0.17)), wall.M_KayuPapan, 16], [scaleUV(new T.CylinderGeometry(0.035, 0.035, 1.3, 7), 0.25, 1.3).rotateZ(Math.PI / 2), wall.M_Bambu, 10], [metreUV(new T.BoxGeometry(0.7, 0.09, 0.42)), thatch, 8]];
   const heaps = shapes.map(([geometry, material, count]) => { if (!geometry.attributes.color) geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(0.8), 3)); return new T.InstancedMesh(geometry, material, count); });
   posts.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(posts.geometry.attributes.position.count * 3).fill(0.75), 3));
   for (const mesh of [posts, ...heaps]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); }
