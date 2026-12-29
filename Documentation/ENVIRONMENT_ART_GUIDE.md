@@ -42,6 +42,31 @@ Lumen dan Virtual Shadow Maps aktif, tanpa cahaya panggang. Matahari, langit, ka
 
 Rendah, Sedang, dan Tinggi memakai tingkat skalabilitas Unreal 0, 1, dan 2. Kerapatan padi dan rumput ikut turun menjadi 30%, 60%, dan 100% saat level dibangun.
 
+## Versi web
+
+Lingkungan versi web sudah bertekstur PBR, berair, dan bertumbuhan rinci. Semuanya dibuat dari rumus di `Web/js`, tanpa berkas gambar dari luar.
+
+| Sebelum | Sesudah |
+|---|---|
+| ![Sawah sebelum tonggak 5](Images/Web_Sebelum.jpg) | ![Sawah sesudah tonggak 5](Images/Web_Sesudah.jpg) |
+
+![Penyeberangan Sungai](Images/Web_Sungai.jpg)
+
+*Tangkapan layar versi web pada preset Ultra.*
+
+| Bagian | Berkas |
+|---|---|
+| Rantai gambar dan efek kamera | `graphics.js` |
+| Preset, ukuran kanvas, resolusi dinamis | `quality.js` |
+| Tekstur PBR | `bake.js` |
+| Lapisan tanah | `ground.js` |
+| Kabut, cahaya tembus, dan basah | `air.js` |
+| Langit, awan, bayangan bertingkat | `sky.js` |
+| Air | `water.js` |
+| Tumbuhan | `plants.js` |
+
+Ukiran dan bentuk *timpalaja* masih perlu ditinjau ahli budaya Bugis.
+
 ## Mengganti placeholder
 
 1. Impor aset dari [BLENDER_PIPELINE.md](BLENDER_PIPELINE.md).

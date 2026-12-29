@@ -51,7 +51,7 @@ function sheaf() {
 const V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
 
 // Gumpal daun berjari-jari 1: kartu ranting di permukaan bola, normalnya menghadap keluar supaya tajuk tampak membulat.
-function blob(cards, flat, seed) {
+function blob(cards, flat, seed, core = false) {
   const random = randomFrom(seed), out = sheaf();
   for (let i = 0; i < cards; i++) {
     const y = 1 - (2 * (i + 0.5)) / cards, a = i * 2.39996 + random() * 0.6, r = Math.sqrt(1 - y * y), way = V(Math.cos(a) * r, y, Math.sin(a) * r), at = way.clone().multiplyScalar(0.55 + 0.42 * random()).multiply(V(1, flat, 1));
@@ -59,6 +59,8 @@ function blob(cards, flat, seed) {
     const shade = 0.5 + 0.55 * smooth(-0.9, 0.9, at.y / flat) * (0.8 + 0.3 * random()), warm = random(), color = [shade * mix(0.9, 1.15, warm), shade, shade * mix(1, 0.75, warm)], row = (t) => { const mid = at.clone().addScaledVector(up, (t * 2 - 1) * size).addScaledVector(normal, -0.16 * (t * 2 - 1) ** 2 * size); return { left: mid.clone().addScaledVector(side, -size), right: mid.clone().addScaledVector(side, size), normal: way, t, shade: color, sway: 0.55 + 0.45 * at.length() }; };
     out.strip([row(0), row(1)]);
   }
+  // Inti gelap di tengah supaya langit tidak tembus; memakai bagian tekstur yang penuh daun, jadi tetap sekali gambar.
+  if (core) for (let a = 0; a < 8; a++) out.strip(Array.from({ length: 6 }, (_, k) => { const rise = (k / 5 - 0.5) * Math.PI, spot = (turn) => V(Math.cos(rise) * Math.cos(turn), Math.sin(rise) * 0.9, Math.cos(rise) * Math.sin(turn)).multiplyScalar(0.66), l = spot((a * Math.PI) / 4), r = spot(((a + 1) * Math.PI) / 4); return { left: l, right: r, normal: l.clone().add(r).normalize(), t: 0.5, shade: [0.16, 0.17, 0.14], sway: 0 }; }), [0.5, 0.5]);
   return out.build();
 }
 // Rangkaian pelepah yang melengkung dari satu pucuk. droop: seberapa menjuntai; fold: lipatan anak daun ke bawah.
@@ -113,7 +115,6 @@ export function buildPlants(materials, wind, gust) {
     material.customProgramCacheKey = () => `daun ${reach} ${plain}`; return material;
   }
   const leaf = foliage(maps.leaf), shoot = foliage(maps.bamboo, { reach: 0.2 }), palm = foliage(maps.palm, { reach: 0.42 }), fern = foliage(maps.fern, { reach: 0.1 }), needle = foliage(maps.needle, { reach: 0.1 }), broad = foliage(maps.banana, { reach: 0.2 }), blades = foliage(null, { reach: 0.42, plain: true });
-  const core_ = new T.IcosahedronGeometry(0.66, 1); core_.userData.shared = true; const shadeMaterial = new T.MeshStandardMaterial({ color: 0x1a2a10, roughness: 1 });
 
   // Batang memakai aset Blender; daunnya diganti kartu yang ditanam di tempat yang sama.
   const parts = (name, wanted) => assetParts(name).filter(({ material }) => (material === 'M_Daun') === wanted);
@@ -121,7 +122,7 @@ export function buildPlants(materials, wind, gust) {
   const trunk = parts('SM_Kelapa', false), peak = topOf(trunk.find(({ material }) => material === 'M_BatangKelapa').geometry), crowns = [crownOf({ count: 19, long: 3.5, wide: 0.36, droop: 1.75, lift: 0.75, fold: 0.42, rows: 8, seed: 31, dry: 2 }), crownOf({ count: 15, long: 3.1, wide: 0.38, droop: 2.05, lift: 0.95, fold: 0.5, rows: 7, seed: 47, dry: 1 })].map((g) => g.translate(peak.x, peak.y - 0.05, peak.z));
   const culms = parts('SM_RumpunBambu', false), sprays = (() => { // tiap daun aset menjadi letak satu ranting
     const random = randomFrom(15), out = sheaf(); for (const { geometry } of parts('SM_RumpunBambu', true)) { const p = geometry.attributes.position, step = Math.max(1, Math.floor(p.count / 150)); for (let i = 0; i < p.count; i += step) { const at = V(p.getX(i), p.getY(i), p.getZ(i)), a = random() * 6.28, side = V(Math.cos(a), 0.3 * (random() - 0.5), Math.sin(a)).normalize(), up = V(-Math.sin(a) * 0.5, 0.8, Math.cos(a) * 0.5).normalize(), size = 0.42 + 0.3 * random(), k = 0.7 + 0.45 * random(), row = (t) => { const mid = at.clone().addScaledVector(up, (t * 2 - 1.3) * size); return { left: mid.clone().addScaledVector(side, -size), right: mid.clone().addScaledVector(side, size), normal: V(at.x, 1.2, at.z).normalize(), t, shade: [k, k, k * 0.8], sway: 0.4 + at.y * 0.12 }; }; out.strip([row(0), row(1)]); } } return out.build(); })();
-  const clump = blob(64, 0.78, 4), clumpFar = blob(30, 0.78, 6), bush = blob(26, 0.72, 11), fernTop = crownOf({ count: 11, long: 0.95, wide: 0.42, droop: 1.35, lift: 1.0, fold: 0.2, rows: 5, seed: 21 }), bananaTop = crownOf({ count: 9, long: 2.1, wide: 0.42, droop: 1.55, lift: 1.05, fold: 0.22, rows: 7, seed: 61, dry: 1, twist: 0.5 }).translate(0, 1.9, 0);
+  const clump = blob(64, 0.78, 4, true), bush = blob(26, 0.72, 11), fernTop = crownOf({ count: 11, long: 0.95, wide: 0.42, droop: 1.35, lift: 1.0, fold: 0.2, rows: 5, seed: 21 }), bananaTop = crownOf({ count: 9, long: 2.1, wide: 0.42, droop: 1.55, lift: 1.05, fold: 0.22, rows: 7, seed: 61, dry: 1, twist: 0.5 }).translate(0, 1.9, 0);
   const stem = merged([[new T.CylinderGeometry(0.1, 0.15, 2, 10, 3).translate(0, 1, 0), linear(0.24, 0.27, 0.09)], [new T.CylinderGeometry(0.07, 0.1, 1.1, 8).translate(0.3, 0.55, 0.16), linear(0.27, 0.3, 0.1)]]); stem.userData.shared = true;
   const pineTop = (() => { const random = randomFrom(33), pieces = []; for (let w = 0; w < 10; w++) { const t = w / 9, g = crownOf({ count: 7 - Math.floor(t * 3), long: mix(2.1, 0.55, t ** 0.9), wide: 0.62, droop: 0.75, lift: mix(0.05, 0.7, t), fold: 0.3, rows: 4, seed: 100 + w, twist: 0.4 }); g.rotateY(random() * 6); g.translate(0, mix(1.7, 7.4, t), 0); pieces.push(g); } const all = new T.BufferGeometry(); for (const name of ['position', 'normal', 'uv', 'color', 'sway']) { const size = pieces[0].attributes[name].itemSize; all.setAttribute(name, new T.Float32BufferAttribute(pieces.flatMap((g) => [...g.attributes[name].array]), size)); } let base = 0; const index = []; for (const g of pieces) { for (const i of g.index.array) index.push(base + i); base += g.attributes.position.count; g.dispose(); } all.setIndex(index); all.userData.shared = true; return all; })();
   const pineTrunk = new T.CylinderGeometry(0.05, 0.2, 7.6, 9, 4).translate(0, 3.8, 0); { const { uv } = pineTrunk.attributes; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.2, uv.getY(i) * 7.6); } pineTrunk.userData.shared = true;
@@ -136,8 +137,7 @@ export function buildPlants(materials, wind, gust) {
     grove, blades,
     palms(list) { const even = list.filter((_, i) => i % 2 === 0), odd = list.filter((_, i) => i % 2), g = group(...trunk.map(({ material, geometry }) => grove(geometry, materials[material], list, { vary: 0.08 }))); if (even.length) g.add(grove(crowns[0], palm, even)); if (odd.length) g.add(grove(crowns[1], palm, odd)); return g; },
     bamboos: (list) => group(...culms.map(({ material, geometry }) => grove(geometry, materials[material], list, { vary: 0.1 })), grove(sprays, shoot, list)),
-    // Satu tajuk: gumpal daun ditambah inti gelap supaya langit tidak tembus.
-    canopy: (list, far = false) => group(grove(far ? clumpFar : clump, leaf, list), grove(core_, shadeMaterial, list, { vary: 0, receive: false })),
+    canopy: (list) => grove(clump, leaf, list),
     bushes: (list) => grove(bush, leaf, list, { cast: false, vary: 0.25 }), ferns: (list) => grove(fernTop, fern, list, { cast: false, vary: 0.2 }),
     bananas: (list) => group(grove(stem, stemMaterial, list, { vary: 0.08 }), grove(bananaTop, broad, list)),
     pines: (list, bark) => group(grove(pineTrunk, bark, list, { vary: 0 }), grove(pineTop, needle, list)),

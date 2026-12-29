@@ -42,6 +42,7 @@ Di Unreal, aktifkan Python Editor Script Plugin, lalu buka Tools > Execute Pytho
 | SM_Rumah_Tiang | 1.144 | 744 | 440 |
 | SM_Rumah_Badan | 7.788 | 2.124 | 204 |
 | SM_Rumah_Atap | 292 | 180 | 116 |
+| SM_Rumah_Ukiran | 16.872 | 7.856 | 464 |
 | SM_Tangga | 352 | 96 | |
 | SM_Pintu | 308 | 84 | 36 |
 | SM_Jendela | 992 | 336 | 48 |
@@ -59,6 +60,8 @@ Di Unreal, aktifkan Python Editor Script Plugin, lalu buka Tools > Execute Pytho
 | SM_Ayam | 816 | 528 | 304 |
 | SM_Bebek | 824 | 504 | 280 |
 | SM_Kerbau | 776 | 512 | 280 |
+
+`SM_Rumah_Ukiran` ditambahkan 29 Desember 2026 dan belum ada di gambar di atas. Pembungkus Unreal belum memasangnya di rumah.
 
 Angka dalam segitiga. Versi detail tinggi tersimpan di berkas `.blend` untuk dipahat lebih lanjut.
 

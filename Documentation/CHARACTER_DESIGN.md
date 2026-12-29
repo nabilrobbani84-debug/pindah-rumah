@@ -4,6 +4,8 @@
 
 Gerak prosedural **teruji** di simulasi inti. Mesh karakter masih **placeholder** dari bentuk dasar. Karakter manusia realistis dengan rangka **BELUM ADA**.
 
+Di versi web, tokoh digambar `Web/js/figures.js`: wajah dengan mata, kelopak, bibir, dan alis; tangan yang menggenggam; kaki berjari yang menapak bergulir; baju berkerah dan sarung berlipit. Mereka berkedip, melirik, dan bernapas. Gayanya tetap disederhanakan, bukan realistis.
+
 ## Tokoh
 
 Delapan tokoh dengan proporsi dewasa sekitar 1,7 m. Pembedanya warna baju, sarung, warna kulit, dan penutup kepala (songkok atau caping). Nama dan busana perlu ditinjau oleh orang yang memahami budaya Bugis sebelum rilis.

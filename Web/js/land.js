@@ -91,7 +91,7 @@ export function makeStock(textures, materials, plants, baker, water) {
   const pole = new T.CylinderGeometry(1, 1, 1, 12);
   pole.userData.shared = true;
   // Rumpun dipakai semua level: padi, rumput, dan gelagah.
-  const tufts = { rice: grassTuft({ blades: 11, height: 0.95, width: 0.03, spread: 0.34, bottom: linear(0.07, 0.13, 0.02), top: linear(0.42, 0.46, 0.09), seed: 9, segments: 2 }), tuft: grassTuft({ blades: 7, height: 0.34, width: 0.02, spread: 0.2, bottom: linear(0.055, 0.1, 0.018), top: linear(0.24, 0.34, 0.06), segments: 2 }), reed: grassTuft({ blades: 12, height: 1.15, width: 0.03, spread: 0.5, bottom: linear(0.06, 0.1, 0.02), top: linear(0.3, 0.34, 0.09), seed: 4 }) };
+  const tufts = { rice: grassTuft({ blades: 11, height: 0.95, width: 0.03, spread: 0.34, bottom: linear(0.07, 0.13, 0.02), top: linear(0.42, 0.46, 0.09), seed: 9, segments: 2 }), tuft: grassTuft({ blades: 7, height: 0.36, width: 0.023, spread: 0.24, bottom: linear(0.055, 0.1, 0.018), top: linear(0.24, 0.34, 0.06), segments: 2 }), reed: grassTuft({ blades: 12, height: 1.15, width: 0.03, spread: 0.5, bottom: linear(0.06, 0.1, 0.02), top: linear(0.3, 0.34, 0.09), seed: 4 }) };
   return { textures, materials, plants, baker, water, pole, tufts, plain, bark: plain(0x7d6550, 0.95, 'bark'), wood: plain(0x7a553a, 0.85, 'woodOld'), stone: plain(0x92928b, 0.9, 'stone'), bamboo: plain(0xc9b464, 0.5, 'bamboo'), rope: plain(0xc4a972, 0.95, 'thatch') };
 }
 
@@ -140,7 +140,7 @@ export function buildLand(level, stock, weather) {
   const wild = (x, y, off, s) => (theme.tufts ? theme.tufts(s.type, x, off, y) : s.type === 0) && s.water <= 0 && !(x > theme.yard && off < 7.2);
   for (let from = -28; from < shape.goal + 34; from += 16.75) {
     const list = [];
-    for (let i = 0; i < 3400; i++) {
+    for (let i = 0; i < 5200; i++) {
       const x = from + random() * 16.75, off = 3.4 + random() ** 1.7 * 25, y = core.path(x) + off * (random() < 0.5 ? -1 : 1), s = core.sample(x, y, true);
       if (wild(x, y, off, s) && 0.35 + 0.65 * Math.sin(x * 0.7 + Math.sin(y * 0.6) * 2) * Math.sin(y * 0.5 + x * 0.21) + random() * 0.8 > 0.3) list.push(place(x, y, 0.55, 1.35));
     }

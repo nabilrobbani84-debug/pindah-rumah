@@ -2,6 +2,31 @@
 
 ## Belum dirilis
 
+### 29 Desember 2026, tonggak 5: gambar versi web
+
+Diuji di browser tanpa kartu grafis. Laju frame dan VRAM di kartu grafis sungguhan **BELUM DIUKUR**. Unreal belum memakai perubahan ini.
+
+**Ditambahkan**
+- Tiga preset (Performa, Ultra, Sinematik 4K) dan pilihan satu per satu: resolusi, tekstur, bayangan, antialias, oklusi ambien, efek kamera, air, tumbuhan, skala gambar 50% sampai 200%, dan resolusi dinamis. Semuanya tersimpan. Sinematik 4K terkunci di ponsel dan di perangkat yang tidak sanggup.
+- Gambar 3840 × 2160 sungguhan, dan panel angka berisi ukuran gambar, laju frame, panggilan gambar, segitiga, serta perkiraan memori grafis.
+- Rantai gambar HDR dengan EffectComposer: GTAO, bloom, ACES, koreksi warna, SMAA atau FXAA, vinyet, butir film halus, kedalaman bidang, dan buram gerak terbatas.
+- Tekstur PBR yang dibakar di kartu grafis saat memuat (kayu, bambu, tanah, lumpur, pasir, batu, rumbia, kain), lengkap dengan normal, kekasaran, dan oklusi.
+- Bayangan bertingkat, langit dengan awan volumetrik, dan cahaya lingkungan HDR yang mengikuti waktu serta cuaca.
+- Air dengan pantulan, pembiasan, ombak, buih di tepian, dan riak dari orang serta tiang rumah.
+- Daun, pakis, pisang, semak, dan rumput baru yang bergoyang mengikuti angin.
+- Ukiran rumah Bugis (`SM_Rumah_Ukiran`), jendela dan pelita yang menyala saat gelap.
+- Tokoh dengan wajah, tangan, kaki, dan kain yang lebih rinci, serta kedipan, arah pandang, dan napas.
+
+**Diubah**
+- Setelan mutu Rendah, Sedang, Tinggi diganti preset baru. Simpanan lama dipetakan otomatis.
+
+**Diperbaiki**
+- Bentuk rumput bocor di memori setiap kali berganti level.
+
+**Tidak dibuat**
+- Tombol V-Sync: halaman web tidak bisa mengaturnya, jadi layar Setelan menjelaskannya.
+- KTX2: tidak ada berkas gambar yang diunduh, karena semua tekstur dibuat di perangkat.
+
 ### 28 Desember 2026, tonggak 4
 
 Diuji di simulasi inti dan browser. Unreal belum menggambar dunia, cuaca, dan rumah roboh, dan penyesuaiannya belum dikompilasi.

@@ -71,22 +71,32 @@ Penyetelan `CarryTuning`:
 
 ## Beban gambar versi web
 
-Jendela 480 x 270, pilot otomatis dari awal sampai tujuan. Ini jumlah kerja untuk kartu grafis, **bukan laju frame**; laju frame di kartu grafis asli belum diukur.
+Diukur 29 Desember 2026, jendela 480 x 270, pilot otomatis dari awal sampai tujuan, termasuk bayangan. Ini jumlah kerja untuk kartu grafis, **bukan laju frame**. Lingkungan ujinya tidak punya kartu grafis, jadi laju frame, waktu GPU, dan VRAM sungguhan **BELUM DIUKUR**. Pemain bisa membacanya sendiri di Setelan > panel angka.
 
-| Level | Mutu | Segitiga | Panggilan gambar |
+| Level | Preset | Segitiga | Panggilan gambar |
 |---|---|---|---|
-| Kampung Halaman | Tinggi | 617 sampai 884 ribu | 215 sampai 253 |
-| Jalan Berlumpur | Tinggi | 534 sampai 788 ribu | 199 sampai 293 |
-| Penyeberangan Sungai | Tinggi | 472 sampai 649 ribu | 180 sampai 217 |
-| Kampung Gunung | Tinggi | 574 sampai 768 ribu | 173 sampai 218 |
-| Kampung Pesisir | Tinggi | 497 sampai 590 ribu | 175 sampai 182 |
-| Jalan Berlumpur | Sedang | 510 sampai 724 ribu | 193 sampai 288 |
-| Jalan Berlumpur, badai petir | Tinggi | 535 sampai 790 ribu | 201 sampai 296 |
-| Jalan Berlumpur, badai petir | Rendah | 311 sampai 481 ribu | 105 sampai 201 |
+| Kampung Halaman | Performa | 977 sampai 1.106 ribu | 270 sampai 299 |
+| Jalan Berlumpur | Performa | 816 sampai 1.140 ribu | 244 sampai 359 |
+| Penyeberangan Sungai | Performa | 775 sampai 1.055 ribu | 222 sampai 269 |
+| Kampung Gunung | Performa | 952 sampai 1.104 ribu | 217 sampai 257 |
+| Kampung Pesisir | Performa | 788 sampai 981 ribu | 215 sampai 247 |
+| Kampung Halaman | Ultra | 1.558 sampai 1.874 ribu | 427 sampai 461 |
+| Jalan Berlumpur | Ultra | 1.258 sampai 1.912 ribu | 380 sampai 564 |
+| Penyeberangan Sungai | Ultra | 1.201 sampai 1.784 ribu | 333 sampai 414 |
+| Kampung Gunung | Ultra | 1.450 sampai 1.911 ribu | 329 sampai 394 |
+| Kampung Pesisir | Ultra | 1.154 sampai 1.566 ribu | 322 sampai 369 |
+| Kampung Halaman | Paling ringan | 688 sampai 775 ribu | 154 sampai 210 |
 
-Tajuk pohon kini digambar sekali per pohon; sebelumnya Jalan Berlumpur mencapai 543 panggilan. Berganti level lima belas kali melewati kelima dunia tidak menambah geometri atau tekstur di memori.
+Sebelum tonggak 5, mutu Tinggi memakai 472 sampai 884 ribu segitiga dan 173 sampai 293 panggilan. Jadi preset Performa pun lebih berat daripada mutu Tinggi yang lama.
 
-Tabel ini diukur ulang setelah tonggak 4, kecuali baris mutu Sedang. Badai petir menambah paling banyak enam panggilan gambar. Tokoh baru dan pakaian menambah sekitar sepuluh ribu segitiga. Mengganti pakaian 108 kali di Lemari juga tidak menambah geometri atau tekstur. Gambar kecil di menu dibuat satu per frame.
+| Preset | Gambar dan kanvas | Perkiraan memori gambar |
+|---|---|---|
+| Paling ringan | mengikuti layar, sampai 1080p di perangkat lemah | sekitar 15 MB pada 480 x 270 |
+| Performa | mengikuti layar | sekitar 108 MB pada 480 x 270 |
+| Ultra | mengikuti layar | sekitar 393 MB pada 480 x 270 |
+| Sinematik 4K | 3840 x 2160, dibaca dari kanvasnya | sekitar 1,45 GB |
+
+Memori dihitung dari ukuran tekstur dan target gambar, bukan dibaca dari kartu grafis. Sebelas kali berganti level tidak menambah geometri atau tekstur setelah putaran pertama. Konteks WebGL yang hilang pulih sendiri.
 
 ## Perlu diukur di Windows
 

@@ -89,7 +89,7 @@ export function buildWorld(scene, renderer, textures, materials, baker, behind) 
     },
     // Terapkan pilihan mutu dari graphics.js.
     setQuality(gfx) {
-      density = { low: 0.3, medium: 0.5, high: 1 }[gfx.plants]; land?.setDensity(density);
+      density = { low: 0.22, medium: 0.35, high: 1 }[gfx.plants]; land?.setDensity(density);
       baker.setLevel(gfx.texture); rich = baker.rich; baker.dress(scene); land?.soil.setRich(rich);
       const cascaded = gfx.shadow === 'high' || gfx.shadow === 'ultra', size = Math.min({ off: 0, low: 1024, medium: 2048, high: 2048, ultra: 4096 }[gfx.shadow], renderer.capabilities.maxTextureSize / 2);
       cascade.visible = cascaded; lone.visible = !cascaded; lone.castShadow = !cascaded && size > 0; cascade.castShadow = cascaded; cascade.shadow.camera.far = gfx.shadow === 'ultra' ? 120 : 80;

@@ -20,12 +20,13 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 | 2 | **Level dan mode pertama.** Level menjadi data, pilih mode dan level, Cerita dan Balap Waktu, dunia 2 Jalan Berlumpur, rekor pribadi, gamepad | Dua level selesai oleh bot dan pemimpin tiruan; rekor tersimpan | Selesai di browser (28 Desember 2026); Unreal belum memuat level dan mode baru |
 | 3 | **Kemajuan.** XP, koin, tokoh dan kosmetik yang terbuka, pencapaian, tantangan harian | Aturan hadiah teruji; tidak ada yang bisa dibeli dengan uang | Selesai di browser (28 Desember 2026); Unreal belum menampilkan kemajuan |
 | 4 | **Dunia 3 sampai 5, cuaca, dan rumah roboh.** Penyeberangan Sungai, Kampung Gunung, Kampung Pesisir; delapan cuaca; rumah roboh bila keseimbangan gagal | Tiap dunia punya mekanik dan uji penyelesaian sendiri; cuaca dan roboh selalu didahului peringatan | Selesai di browser (28 Desember 2026); Unreal belum menggambar dunia, cuaca, dan roboh |
-| 5 | **Mode Tantangan dan Tanpa Akhir** | Seed yang sama menghasilkan rintangan yang sama | Belum mulai |
-| 6 | **Polesan gambar, suara, dan layar.** Material kayu, oklusi ambien, ekspresi, musik bernuansa Nusantara, menu utama baru | Perbandingan gambar sebelum dan sesudah; laju frame tidak turun | Belum mulai |
-| 7 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
-| 8 | **Kinerja perangkat nyata.** Detail bertingkat, pemuatan per level, pelepasan sumber daya | 60 FPS di PC sasaran, 30 FPS atau lebih di ponsel menengah, diukur di perangkatnya | Belum mulai |
+| 5 | **Gambar versi web.** Preset sampai 4K, tekstur PBR, cahaya dan bayangan, air, tumbuhan, rumah, dan tokoh | Perbandingan gambar sebelum dan sesudah; setelan tersimpan; aturan permainan tidak berubah | Selesai di browser (29 Desember 2026); laju frame di kartu grafis dan ponsel sungguhan belum diukur |
+| 6 | **Mode Tantangan dan Tanpa Akhir** | Seed yang sama menghasilkan rintangan yang sama | Belum mulai |
+| 7 | **Polesan suara dan layar.** Ekspresi, musik bernuansa Nusantara, menu utama baru | Dinilai orang sungguhan; laju frame tidak turun | Belum mulai |
+| 8 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
+| 9 | **Kinerja perangkat nyata.** Detail bertingkat, pemuatan per level, pelepasan sumber daya | 60 FPS di PC sasaran, 30 FPS atau lebih di ponsel menengah, diukur di perangkatnya | Belum mulai |
 
-Kinerja dijaga di setiap tonggak; tonggak 8 adalah pembuktiannya. Lint (`Tools/lint.sh`) ada sejak tonggak 2.
+Kinerja dijaga di setiap tonggak; tonggak 9 adalah pembuktiannya. Lint (`Tools/lint.sh`) ada sejak tonggak 2.
 
 ### Rincian tonggak 1
 
@@ -88,16 +89,29 @@ Pemain papan ketik otomatis di browser menyelesaikan ketiga dunia baru dari awal
 
 **Belum diuji:** orang sungguhan, terutama apakah dunia baru terasa menantang tetapi adil. Kampung Gunung dengan empat orang perlu diperiksa lebih dulu.
 
+### Rincian tonggak 5
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| Preset, pilihan, ukuran kanvas, resolusi dinamis | `quality.js`, `prefs.js` | `Web/test.mjs`; ukuran kanvas dibaca di browser |
+| Rantai gambar HDR | `graphics.js` | Dilihat di semua preset; konteks WebGL hilang lalu pulih |
+| Tekstur, tanah, langit, air, tumbuhan | `bake.js`, `ground.js`, `sky.js`, `water.js`, `plants.js`, `air.js` | Dilihat di lima level, siang sampai malam, hujan, badai, dan kabut |
+| Ukiran rumah | `Tools/Blender/assets.py` | Uji geometri dan pemeriksaan FBX |
+| Tokoh | `figures.js` | Dilihat dari dekat; Lemari dan gambar kecilnya |
+
+Simulasi inti tidak berubah di tonggak ini.
+
 ## Kinerja
 
-| Hal | Sekarang (mutu tinggi) | Anggaran |
+| Hal | Sekarang | Anggaran |
 |---|---|---|
-| Segitiga | sampai 884 ribu | 500 ribu |
-| Panggilan gambar | sampai 296 | 200 |
-| Unduhan pertama, terkompresi | sekitar 540 KB ditambah three.js | 1,5 MB |
+| Segitiga, Performa | sampai 1,14 juta | 1 juta |
+| Segitiga, Ultra | sampai 1,91 juta | 2 juta |
+| Panggilan gambar, Performa dan Ultra | sampai 359 dan 564 | 300 dan 500 |
+| Unduhan pertama, terkompresi | sekitar 1020 KB ditambah three.js | 1,5 MB |
 | Langkah simulasi | 0,01 ms | 0,2 ms |
 
-Kompresi tekstur belum dibutuhkan: semua tekstur dibuat dari rumus saat memuat. Bila nanti memakai berkas gambar, formatnya KTX2.
+Anggaran segitiga dan panggilan gambar dinaikkan di tonggak 5, dan baru sah setelah diukur di perangkat nyata. Kompresi tekstur belum dibutuhkan: semua tekstur dibuat dari rumus saat memuat. Bila nanti memakai berkas gambar, formatnya KTX2.
 
 ## Pilihan teknologi main bersama
 
@@ -120,7 +134,7 @@ Papan peringkat mingguan juga butuh server ini. Skor yang dikirim browser bisa d
 |---|---|
 | Pembungkus Unreal belum memuat level dan mode baru, jadi versi browser makin jauh di depan | Dikejar setelah kompilasi pertama di Windows berhasil |
 | Skor Balap Waktu mudah meraih emas bagi tim besar | Batas medali ditinjau setelah uji dengan orang sungguhan |
-| Kelancaran di ponsel belum diketahui | Pemilik mencoba di ponselnya; angka dicatat sebelum menambah efek |
+| Kelancaran di ponsel belum diketahui, dan preset Performa kini lebih berat daripada mutu Tinggi yang lama | Resolusi turun otomatis; tumbuhan dan bayangan bisa dikurangi di Setelan; pemilik mencoba di ponselnya |
 | Bot yang terlalu pintar membuat gim terasa main sendiri | Bot mengikuti dan menyeimbangkan, tidak menentukan arah |
 | Unsur budaya keliru | Ditinjau penutur atau ahli Bugis sebelum rilis |
 

@@ -149,7 +149,7 @@ Nama tokoh baru (Indo Rannu, La Tinro, I Rennu, Ambo Tuwo) dan istilah pakaianny
 
 ## Gambar
 
-Tiga dimensi bergaya, bukan realistis: bentuk bersih, warna hangat, bayangan lembut. Rumah adalah bintangnya, dengan papan kayu, atap rumbia, *timpalaja* bersusun, dan ukiran. Setiap efek harus lolos ukuran kinerja lebih dulu.
+Tiga dimensi bergaya, bukan realistis: bentuk bersih, warna hangat, bayangan lembut. Rumah adalah bintangnya, dengan papan kayu, atap rumbia, *timpalaja* bersusun, dan ukiran. Setiap efek harus lolos ukuran kinerja lebih dulu. Sejak tonggak 5 materialnya PBR dan ada preset sampai 4K; cirinya tetap hangat dan mudah dibaca.
 
 ## Suara
 

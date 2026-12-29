@@ -1,6 +1,6 @@
 # Rencana dan Hasil Pengujian
 
-Terakhir dijalankan 28 Desember 2026. Baris Blender dan Unreal berasal dari 25 dan 27 Desember.
+Terakhir dijalankan 29 Desember 2026. Playtest bot berasal dari 28 Desember dan baris Unreal dari 25 dan 27 Desember.
 
 ## Ringkasan
 
@@ -10,12 +10,15 @@ Terakhir dijalankan 28 Desember 2026. Baris Blender dan Unreal berasal dari 25 d
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
 | Main bersama versi web | `Web/test_party.mjs` | Delapan perjalanan penuh (4, 5, dan 8 orang, lima level, tiga mode, cuaca pilihan) pada jaringan tiruan, termasuk pakaian dan hadiah tiap tamu; claude.ai sungguhan **BELUM DIUJI** |
-| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 23 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, bayangan, dan pemetaan gamepad |
+| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 23 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, bayangan, pemetaan gamepad, pilihan grafis, ukuran kanvas, dan pengatur resolusi |
+| Gambar versi web | Playwright, dilihat satu per satu | Lima level; cerah, hujan deras, badai, kabut; siang, sore, senja, malam; tiga preset dan setelan paling ringan; ponsel tiruan. Tanpa galat di konsol |
+| Setelan grafis | Playwright | Pilihan utama dan preset diterapkan dan tersimpan; 4K menghasilkan kanvas 3840 x 2160 |
+| Laju frame dan VRAM versi web | Kartu grafis sungguhan | **BELUM DIUJI** |
 | Lint | `Tools/lint.sh` | Lolos: ESLint, sintaks Python dan bash |
 | Playtest bot | `pr_playtest` | 2.550 dari 2.550 perjalanan selesai di lima level dan dua mode |
-| Teks | `Tools/check_strings.py` | 417 kunci lengkap dalam 2 bahasa |
-| Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 20 aset |
-| Berkas FBX | `Tools/Blender/check_fbx.py` | 20 dari 20 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
+| Teks | `Tools/check_strings.py` | 448 kunci lengkap dalam 2 bahasa |
+| Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 21 aset |
+| Berkas FBX | `Tools/Blender/check_fbx.py` | 21 dari 21 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
 | Pemeriksaan sintaks modul Unreal | Tiruan API buatan sendiri | 23 berkas lolos di g++ dan clang |
 | Kompilasi Unreal | `Tools\Build.ps1` | **BELUM DIJALANKAN** |
 | Uji otomasi Unreal | `Tools\RunTests.ps1` | **BELUM DIJALANKAN** |

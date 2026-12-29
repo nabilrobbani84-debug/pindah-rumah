@@ -16,6 +16,19 @@ Semua halaman ditulis dengan Slate. Tampilannya **belum pernah dilihat di Unreal
 | Setelan | Mutu gambar, suara, musik, kamera, ukuran HUD, aksesibilitas, bahasa |
 | Hasil | Bintang, lima nilai, jumlah, dan status tantangan berikutnya |
 
+Setelan grafis versi web:
+
+| Pilihan | Isi |
+|---|---|
+| Preset | Performa, Ultra, Sinematik 4K; mengubah satu pilihan membuatnya "Atur sendiri" |
+| Resolusi | Otomatis, 1080p, 1440p, 4K |
+| Tekstur dan bayangan | Rendah, Sedang, Tinggi, Ultra; bayangan juga bisa dimatikan |
+| Antialias | Mati, FXAA, SMAA |
+| Oklusi ambien | Mati, Sedang, Tinggi |
+| Efek kamera | Mati, Sedang, Ultra |
+| Skala gambar | 50% sampai 200%, ditambah resolusi dinamis |
+| V-Sync | Tidak ada tombolnya, karena halaman web tidak bisa mengaturnya; layar menjelaskannya |
+
 ## HUD
 
 | Bagian | Letak | Isi |
