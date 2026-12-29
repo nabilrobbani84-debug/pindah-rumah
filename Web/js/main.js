@@ -417,7 +417,7 @@ function moveCamera(dt, now) {
 const can4K = fourK({ coarse, limit: view.graphics.limit });
 function applyGraphics() {
   const wanted = !can4K && prefs.gfx.resolution === '2160' ? { ...prefs.gfx, resolution: 'auto' } : prefs.gfx;
-  view.world.setQuality(view.graphics.apply(wanted)); view.baker.dress(view.studio.scene); view.world.relief = false; showSizes(); if (monitor) { monitor.settle(); advise(null); }
+  view.world.setQuality(view.graphics.apply(wanted)); view.baker.dress(view.studio.scene); kit.follow(true); view.world.relief = false; showSizes(); if (monitor) { monitor.settle(); advise(null); }
   if ($('loading').hidden) { // program bahan yang baru disusun di latar; gambar terakhir bertahan sampai siap, paling lama tiga detik
     const job = Promise.race([view.graphics.compile(), new Promise((done) => setTimeout(done, 3000))]).catch(() => {}).then(() => { if (compiling === job) { compiling = null; wake(); } }); compiling = job;
   }
@@ -679,8 +679,10 @@ $('friends-open').addEventListener('click', () => { sound.start(); sound.click()
 $('host-open').addEventListener('click', () => { keepName(); const error = party.open(profile(), setupOf()); if (error) { $('friends-note').textContent = t(error); return; } sound.click(true); $('friends').close(); refreshParty(true); });
 
 // ---- Gamepad
+const DIALOGS = [...document.querySelectorAll('dialog')];
 function readPad(dt) {
-  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1), inMenu = !!dialog || stage !== 'match', input = pad.poll(inMenu, dt);
+  let dialog = null; for (const d of DIALOGS) if (d.open) dialog = d; // yang terakhir di halaman ada di atas
+  const inMenu = !!dialog || stage !== 'match', input = pad.poll(inMenu, dt);
   if (input.lost && usingPad) { usePad(false); if (!together()) openPause(); return; } // baterai habis atau kabel lepas
   if (!pad.connected) return;
   if (pad.active) usePad(true);
@@ -748,7 +750,7 @@ function frame(stamp) {
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); }
   view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.waving); view.studio.work();
-  if (draw) { setMood(real); view.graphics.render(now); }
+  if (draw) { setMood(real); kit.follow(); view.graphics.render(now); }
   if (finishAt && core.clock > finishAt) {
     finishAt = 0;
     if (!live) travel(() => begin('menu'));

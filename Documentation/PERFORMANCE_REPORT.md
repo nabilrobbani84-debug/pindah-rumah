@@ -71,32 +71,66 @@ Penyetelan `CarryTuning`:
 
 ## Beban gambar versi web
 
-Diukur 29 Desember 2026, jendela 480 x 270, pilot otomatis dari awal sampai tujuan, termasuk bayangan. Ini jumlah kerja untuk kartu grafis, **bukan laju frame**. Lingkungan ujinya tidak punya kartu grafis, jadi laju frame, waktu GPU, dan VRAM sungguhan **BELUM DIUKUR**. Pemain bisa membacanya sendiri di Setelan > panel angka.
+Diukur 29 Desember 2026, jendela 320 x 180, pilot otomatis dari awal sampai tujuan, termasuk bayangan. Ini jumlah kerja untuk kartu grafis, **bukan laju frame**.
 
-| Level | Preset | Segitiga | Panggilan gambar |
-|---|---|---|---|
-| Kampung Halaman | Performa | 977 sampai 1.106 ribu | 270 sampai 299 |
-| Jalan Berlumpur | Performa | 816 sampai 1.140 ribu | 244 sampai 359 |
-| Penyeberangan Sungai | Performa | 775 sampai 1.055 ribu | 222 sampai 269 |
-| Kampung Gunung | Performa | 952 sampai 1.104 ribu | 217 sampai 257 |
-| Kampung Pesisir | Performa | 788 sampai 981 ribu | 215 sampai 247 |
-| Kampung Halaman | Ultra | 1.558 sampai 1.874 ribu | 427 sampai 461 |
-| Jalan Berlumpur | Ultra | 1.258 sampai 1.912 ribu | 380 sampai 564 |
-| Penyeberangan Sungai | Ultra | 1.201 sampai 1.784 ribu | 333 sampai 414 |
-| Kampung Gunung | Ultra | 1.450 sampai 1.911 ribu | 329 sampai 394 |
-| Kampung Pesisir | Ultra | 1.154 sampai 1.566 ribu | 322 sampai 369 |
-| Kampung Halaman | Paling ringan | 688 sampai 775 ribu | 154 sampai 210 |
+| Level | Preset | Segitiga | Panggilan gambar | Sebelum tonggak 6 |
+|---|---|---|---|---|
+| Kampung Halaman | Performa Optimal | 975 sampai 1.106 ribu | 220 sampai 261 | 270 sampai 299 |
+| Jalan Berlumpur | Performa Optimal | 815 sampai 1.140 ribu | 204 sampai 325 | 244 sampai 359 |
+| Penyeberangan Sungai | Performa Optimal | 775 sampai 1.056 ribu | 182 sampai 236 | 222 sampai 269 |
+| Kampung Gunung | Performa Optimal | 952 sampai 1.102 ribu | 181 sampai 223 | 217 sampai 257 |
+| Kampung Pesisir | Performa Optimal | 773 sampai 984 ribu | 174 sampai 214 | 215 sampai 247 |
+| Kampung Halaman | Kualitas Ultra | 1.557 sampai 1.874 ribu | 358 sampai 400 | 427 sampai 461 |
+| Jalan Berlumpur | Kualitas Ultra | 1.259 sampai 1.911 ribu | 323 sampai 513 | 380 sampai 564 |
+| Penyeberangan Sungai | Kualitas Ultra | 1.201 sampai 1.786 ribu | 276 sampai 362 | 333 sampai 414 |
+| Kampung Gunung | Kualitas Ultra | 1.458 sampai 1.809 ribu | 272 sampai 340 | 329 sampai 394 |
+| Kampung Pesisir | Kualitas Ultra | 941 sampai 1.567 ribu | 194 sampai 317 | 322 sampai 369 |
+| Kampung Halaman | Paling ringan | 692 sampai 775 ribu | 126 sampai 185 | 154 sampai 210 |
 
-Sebelum tonggak 5, mutu Tinggi memakai 472 sampai 884 ribu segitiga dan 173 sampai 293 panggilan. Jadi preset Performa pun lebih berat daripada mutu Tinggi yang lama.
+Jumlah segitiga hampir sama karena tidak ada detail yang dikurangi. Angka terendah di Kualitas Ultra terjadi di frame yang memakai ulang bayangan jauh.
 
 | Preset | Gambar dan kanvas | Perkiraan memori gambar |
 |---|---|---|
-| Paling ringan | mengikuti layar, sampai 1080p di perangkat lemah | sekitar 15 MB pada 480 x 270 |
-| Performa | mengikuti layar | sekitar 108 MB pada 480 x 270 |
-| Ultra | mengikuti layar | sekitar 393 MB pada 480 x 270 |
-| Sinematik 4K | 3840 x 2160, dibaca dari kanvasnya | sekitar 1,45 GB |
+| Paling ringan | mengikuti layar, sampai 1080p di perangkat lemah | sekitar 15 MB pada 320 x 180 |
+| Performa Optimal | mengikuti layar | sekitar 108 MB pada 320 x 180 |
+| Seimbang, Kualitas Ultra | mengikuti layar | sekitar 393 MB pada 320 x 180 |
+| 4K Sinematik | 3840 x 2160, dibaca dari kanvasnya | sekitar 1,45 GB |
 
-Memori dihitung dari ukuran tekstur dan target gambar, bukan dibaca dari kartu grafis. Sebelas kali berganti level tidak menambah geometri atau tekstur setelah putaran pertama. Konteks WebGL yang hilang pulih sendiri.
+Memori dihitung dari ukuran tekstur dan target gambar, bukan dibaca dari kartu grafis.
+
+## Kinerja versi web, sebelum dan sesudah tonggak 6
+
+Diukur 29 Desember 2026 di Chromium pada Linux 4 inti **tanpa kartu grafis**: gambar dihitung prosesor (SwiftShader) pada 640 x 360. Versi lama dan baru dijalankan berselang-seling, satu peramban setiap kali. FPS di sini hanya berguna sebagai perbandingan. FPS, waktu GPU, dan VRAM di kartu grafis atau ponsel sungguhan **BELUM DIUKUR**.
+
+| Ukuran | Kualitas Ultra, sebelum | sesudah | Performa Optimal, sebelum | sesudah |
+|---|---|---|---|---|
+| Waktu gambar satu frame, tiga putaran | 1.090 ms | 1.026 ms (-6%) | 877 ms | 846 ms (-3,5%) |
+| FPS di alat uji ini | 0,92 | 0,97 | 1,14 | 1,18 |
+| Kerja prosesor per frame, rata-rata | 4,66 ms | 3,89 ms (-17%) | 3,77 ms | 3,35 ms (-11%) |
+| Kerja prosesor per frame, 1% terlama | 8,0 ms | 7,0 ms | 7,3 ms | 6,4 ms |
+| Memori sementara per frame | 303 KB | 147 KB (-52%) | 255 KB | 127 KB (-50%) |
+| Panggilan gambar di Kampung Halaman | 436 sampai 461 | 390 sampai 399 | 278 sampai 299 | 233 sampai 261 |
+| Waktu muat pertama | 17,5 dtk | 21 dtk | 6,5 dtk | 8,6 dtk |
+
+| Jeda | Sebelum | Sesudah |
+|---|---|---|
+| Halaman macet saat berganti level, Ultra | 266 sampai 485 ms | tidak terukur (di bawah 50 ms), kecuali yang pertama: 57 ms |
+| Shader baru yang disusun di tengah badai, Ultra | 10 | 0 |
+| Panggilan gambar selama menu Jeda terbuka | terus berjalan | berhenti setelah 1,5 detik |
+
+Pemuatan pertama lebih lama karena semua program gambar dan bentuk kini disiapkan di balik layar pemuatan, bukan di tengah permainan.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Gambar lama dan baru dibandingkan piksel demi piksel, Ultra, lima level, siang sampai malam | Selisih rata-rata paling besar 0,029 dari 255 |
+| 4K Sinematik, Kampung Gunung saat senja | Selisih rata-rata 0,048 dari 255 |
+| Hujan | Hanya letak tetes yang berbeda, karena acak |
+| Ukuran gambar 1080p, 1440p, dan 4K, dibaca dari kanvas | 1920 x 1080, 2560 x 1440, 3840 x 2160 |
+| 4K di perangkat yang lambat selama 12 detik | Tetap 3840 x 2160 di kedua kebijakan |
+| Sebelas kali ganti level, 108 kali ganti pakaian | Geometri dan tekstur tidak bertambah |
+| Sepuluh perjalanan penuh berturut-turut di lima level | Memori JavaScript tetap 13,5 sampai 15,1 MB; geometri, tekstur, dan simpul halaman tidak menumpuk |
+
+**Percobaan yang dibatalkan atau diperbaiki.** Salinan bahan versi pertama membuat tanah digambar sebelum benda yang menutupinya, dan waktu gambar naik 4 sampai 25%. Bentuk keduanya, objek turunan, membuat kerja prosesor di Performa Optimal naik sekitar 10%. Yang dipakai sekarang salinan sungguhan dengan urutan gambar yang sama seperti semula.
 
 ## Perlu diukur di Windows
 

@@ -20,13 +20,18 @@ Setelan grafis versi web:
 
 | Pilihan | Isi |
 |---|---|
-| Preset | Performa, Ultra, Sinematik 4K; mengubah satu pilihan membuatnya "Atur sendiri" |
+| Preset | Resolusi Penuh, Performa Optimal, Seimbang, Kualitas Ultra, 4K Sinematik, masing-masing dengan satu kalimat penjelasan; mengubah satu pilihan membuatnya "Atur sendiri" |
+| Kebijakan gambar | Resolusi Penuh: ukuran gambar tidak pernah turun, dan resolusi dinamis terkunci. Adaptif: ukuran tetap, dan pemain diberi saran bila perangkat kewalahan |
 | Resolusi | Otomatis, 1080p, 1440p, 4K |
 | Tekstur dan bayangan | Rendah, Sedang, Tinggi, Ultra; bayangan juga bisa dimatikan |
 | Antialias | Mati, FXAA, SMAA |
 | Oklusi ambien | Mati, Sedang, Tinggi |
 | Efek kamera | Mati, Sedang, Ultra |
-| Skala gambar | 50% sampai 200%, ditambah resolusi dinamis |
+| Skala gambar | 50% sampai 200%. Resolusi dinamis ada, tetapi mati sampai pemain menyalakannya |
+| Ukuran sebenarnya | Ukuran gambar dan layar selalu tertulis; kata "4K asli" hanya muncul bila gambar benar-benar 3840 × 2160 |
+| Peringatan | Muncul bila pilihan terlalu berat untuk kartu grafis atau memorinya |
+| Saran | Kotak di layar Jeda dan Setelan dengan tombol Terapkan dan Biarkan. Yang disarankan hanya efek; resolusi pilihan pemain tidak disentuh |
+| Pemantau kinerja | Bisa dinyalakan dan dimatikan: FPS, waktu frame, 5% dan 1% terlama, puncak, waktu kartu grafis, panggilan, segitiga, memori, penyebab tersendat, dan penghambat |
 | V-Sync | Tidak ada tombolnya, karena halaman web tidak bisa mengaturnya; layar menjelaskannya |
 
 ## HUD

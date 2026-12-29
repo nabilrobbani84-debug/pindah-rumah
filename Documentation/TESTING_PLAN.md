@@ -10,13 +10,16 @@ Terakhir dijalankan 29 Desember 2026. Playtest bot berasal dari 28 Desember dan 
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
 | Main bersama versi web | `Web/test_party.mjs` | Delapan perjalanan penuh (4, 5, dan 8 orang, lima level, tiga mode, cuaca pilihan) pada jaringan tiruan, termasuk pakaian dan hadiah tiap tamu; claude.ai sungguhan **BELUM DIUJI** |
-| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 23 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, bayangan, pemetaan gamepad, pilihan grafis, ukuran kanvas, dan pengatur resolusi |
+| Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 23 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, bayangan, pemetaan gamepad, pilihan grafis, kebijakan resolusi, ukuran kanvas, saran, peringatan, dan pemantau kinerja |
 | Gambar versi web | Playwright, dilihat satu per satu | Lima level; cerah, hujan deras, badai, kabut; siang, sore, senja, malam; tiga preset dan setelan paling ringan; ponsel tiruan. Tanpa galat di konsol |
-| Setelan grafis | Playwright | Pilihan utama dan preset diterapkan dan tersimpan; 4K menghasilkan kanvas 3840 x 2160 |
+| Setelan grafis | Playwright | Pilihan utama dan preset diterapkan dan tersimpan; 4K menghasilkan kanvas 3840 x 2160 dan tidak turun walau perangkat lambat; saran muncul dan bisa diterapkan |
+| Kinerja versi web | Playwright, versi lama dan baru berselang-seling | Prosesor, waktu gambar, memori, pergantian level, shader baru, dan sesi panjang; lihat [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
+| Gambar tidak berubah | Perbandingan piksel lama dan baru | Lima level, siang, senja, malam, hujan, kabut, dan badai |
+| Dua belas tokoh | Playwright | Semuanya bisa dipilih dan masuk permainan tanpa galat |
 | Laju frame dan VRAM versi web | Kartu grafis sungguhan | **BELUM DIUJI** |
 | Lint | `Tools/lint.sh` | Lolos: ESLint, sintaks Python dan bash |
 | Playtest bot | `pr_playtest` | 2.550 dari 2.550 perjalanan selesai di lima level dan dua mode |
-| Teks | `Tools/check_strings.py` | 448 kunci lengkap dalam 2 bahasa |
+| Teks | `Tools/check_strings.py` | 485 kunci lengkap dalam 2 bahasa |
 | Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 21 aset |
 | Berkas FBX | `Tools/Blender/check_fbx.py` | 21 dari 21 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
 | Pemeriksaan sintaks modul Unreal | Tiruan API buatan sendiri | 23 berkas lolos di g++ dan clang |

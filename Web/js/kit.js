@@ -53,20 +53,33 @@ export function surface(baker, { color, roughness = 0.9, metalness = 0, set = nu
   return material;
 }
 // three.js menyimpan satu program per bahan. Bila satu bahan dipakai bergantian oleh benda biasa, benda berulang, dan benda berulang
-// yang berwarna, kunci programnya disusun ulang di setiap pergantian, di setiap frame. Karena itu tiap jenis memakai bayangan bahannya
-// sendiri: isinya tetap dibaca dari bahan asal, jadi mengubah bahan asal mengubah semuanya. Nomornya pecahan dari nomor bahan asal, karena
-// three.js mengurutkan gambar menurut nomor bahan: tanah yang mahal harus tetap digambar sesudah benda yang menutupinya.
-const shades = new WeakMap(), depths = {};
+// yang berwarna, kunci programnya disusun ulang di setiap pergantian, di setiap frame. Karena itu tiap jenis memakai salinannya sendiri.
+// Warna, tekstur, dan sisipan shadernya tetap milik bahan asal; angka yang berubah saat bermain disalin follow().
+const copies = [], pairs = new WeakMap(), trunks = new WeakMap(), depths = {};
+export const trunkOf = (material) => trunks.get(material) ?? material;
+function pour({ from, to }) { for (const key of Object.keys(from)) if (key !== 'uuid' && key !== 'version' && key !== '_listeners') to[key] = from[key]; }
 function shade(trunk, kind) {
-  let mine = shades.get(trunk);
-  if (!mine) { shades.set(trunk, (mine = {})); trunk.addEventListener('dispose', () => { for (const s of Object.values(mine)) s.dispatchEvent({ type: 'dispose' }); }); }
-  return (mine[kind] ??= Object.create(trunk, { id: { value: trunk.id + (kind === 'many' ? 0.25 : 0.5) }, uuid: { value: T.MathUtils.generateUUID() }, trunk: { value: trunk }, _listeners: { value: undefined, writable: true }, needsUpdate: { set(on) { trunk.needsUpdate = on; } } }));
+  let mine = pairs.get(trunk); if (!mine) pairs.set(trunk, (mine = {}));
+  if (mine[kind]) return mine[kind];
+  const copy = { from: trunk, to: new trunk.constructor(), seen: trunk.version }; pour(copy); copies.push(copy); trunks.set(copy.to, trunk);
+  trunk.addEventListener('dispose', () => { copy.to.dispose(); const i = copies.indexOf(copy); if (i >= 0) copies.splice(i, 1); pairs.delete(trunk); });
+  return (mine[kind] = copy.to);
 }
-// Panggil sekali setelah benda-benda di bawah root selesai dibuat.
+// Dipanggil sebelum menggambar. Isi selengkapnya hanya disalin bila bahan asal ditandai berubah, atau diminta setelah mutu berganti.
+export function follow(all = false) {
+  for (const copy of copies) {
+    const { from, to } = copy;
+    if (all || from.version !== copy.seen) { pour(copy); if (from.version !== copy.seen) { copy.seen = from.version; to.needsUpdate = true; } } else { to.opacity = from.opacity; to.map = from.map; }
+  }
+}
+// Panggil sekali setelah benda-benda di bawah root selesai dibuat. Benda padat digambar menurut nomor bahan asalnya, seperti urutan bawaan
+// three.js: tanah yang mahal harus tetap digambar sesudah benda yang menutupinya.
 export function settle(root) {
   root.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const trunk = trunkOf(o.material); if (!trunk.transparent && o.renderOrder === 0) o.renderOrder = trunk.id * 1e-6;
     if (!o.isInstancedMesh) return;
-    const kind = o.instanceColor ? 'tinted' : 'many', trunk = o.material.trunk ?? o.material; o.material = shade(trunk, kind);
+    const kind = o.instanceColor ? 'tinted' : 'many'; o.material = shade(trunk, kind);
     if (!(trunk.alphaTest > 0)) o.customDepthMaterial ??= depths[kind] ??= new T.MeshDepthMaterial();
   });
   return root;

@@ -1,6 +1,7 @@
 // Tekstur permukaan yang dibakar di kartu grafis dari rumus: warna, normal, serta kekasaran dan celah (ORM). Tidak ada berkas gambar,
 // jadi ukurannya bisa mengikuti pilihan mutu, dari 256 sampai 4096 piksel, tanpa menambah unduhan.
 import * as T from 'three';
+import { trunkOf } from './kit.js';
 
 const NOISE = `
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -117,6 +118,6 @@ export function makeBaker(renderer) {
     setLevel(next) { if (next === level) return false; level = next; bake(); return true; },
     rebake: bake,
     // Semua bahan yang terpasang di bawah satu simpul.
-    dress(root) { const seen = new Set(); root.traverse((o) => { const m = o.material?.trunk ?? o.material; if (m && !seen.has(m)) { seen.add(m); wear(m); } }); },
+    dress(root) { const seen = new Set(); root.traverse((o) => { const m = trunkOf(o.material); if (m && !seen.has(m)) { seen.add(m); wear(m); } }); },
   };
 }

@@ -57,7 +57,9 @@ Lingkungan versi web sudah bertekstur PBR, berair, dan bertumbuhan rinci. Semuan
 | Bagian | Berkas |
 |---|---|
 | Rantai gambar dan efek kamera | `graphics.js` |
-| Preset, ukuran kanvas, resolusi dinamis | `quality.js` |
+| Preset, kebijakan resolusi, ukuran kanvas, saran | `quality.js` |
+| Pemantau kinerja | `monitor.js` |
+| Penggabungan dan pembekuan benda diam | `kit.js` |
 | Tekstur PBR | `bake.js` |
 | Lapisan tanah | `ground.js` |
 | Kabut, cahaya tembus, dan basah | `air.js` |

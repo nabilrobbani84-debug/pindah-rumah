@@ -2,6 +2,28 @@
 
 ## Belum dirilis
 
+### 29 Desember 2026, tonggak 6: kinerja versi web
+
+Gambar, resolusi, dan aturan permainan tidak berubah. Diukur di browser tanpa kartu grafis; FPS di kartu grafis dan ponsel sungguhan **BELUM DIUKUR**. Angka lengkapnya di [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+
+**Ditambahkan**
+- Kebijakan gambar: Resolusi Penuh (tidak pernah turun) dan Adaptif (tetap, dengan saran bila perangkat kewalahan).
+- Lima preset: Resolusi Penuh, Performa Optimal, Seimbang, Kualitas Ultra, dan 4K Sinematik.
+- Pemantau kinerja yang bisa dinyalakan dan dimatikan: laju dan waktu frame, frame terlama, waktu kartu grafis, panggilan gambar, segitiga, memori, penyebab tersendat, dan penghambat.
+- Saran di layar Jeda dan Setelan, serta peringatan bila pilihan terlalu berat untuk kartu grafis atau memori.
+
+**Diubah**
+- Level dibangun bertahap dan level berikutnya disiapkan di layar hasil, jadi berganti level tidak lagi membekukan halaman.
+- Semua program gambar disiapkan saat memuat. Pemuatan pertama sedikit lebih lama, dan tidak ada shader baru di tengah permainan.
+- Benda diam digabung dan dibekukan, bahan bersama tidak lagi berganti program, dan bayangan jauh digambar bergantian saat kamera hampir diam.
+- Hujan dan bendera digerakkan di kartu grafis; debu dan riak memakai kolam objek; HUD hanya ditulis bila isinya berubah.
+- Selama dijeda dan di layar hasil, gambar tidak digambar ulang.
+- Resolusi dinamis mati sampai pemain menyalakannya, dan terkunci di Resolusi Penuh.
+
+**Diperbaiki**
+- Resolusi turun sendiri tanpa pemberitahuan ketika frame melambat.
+- Panel angka menutupi meter rumah, nenek, dan tenaga.
+
 ### 29 Desember 2026, tonggak 5: gambar versi web
 
 Diuji di browser tanpa kartu grafis. Laju frame dan VRAM di kartu grafis sungguhan **BELUM DIUKUR**. Unreal belum memakai perubahan ini.

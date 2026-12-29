@@ -69,6 +69,8 @@ Kamera tidak pernah menoleh sendiri, jadi pemain papan ketik tanpa tetikus akan 
 
 ## 7. Kinerja
 
+*Keadaan saat audit awal. Angka terbaru ada di [PERFORMANCE_REPORT.md](../Documentation/PERFORMANCE_REPORT.md).*
+
 Diukur di Chromium dengan pengolah grafis perangkat lunak. **Kartu grafis dan ponsel sungguhan belum pernah diukur**, jadi 60 FPS belum terbukti.
 
 | Hal | Rendah | Sedang | Tinggi |
