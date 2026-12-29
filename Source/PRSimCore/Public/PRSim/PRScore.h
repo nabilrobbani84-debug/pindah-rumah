@@ -17,10 +17,13 @@ struct MatchStats
     int CheckpointResets = 0;
     int HerdMoved = 0; // kerbau yang bangun dan memberi jalan
     double StormTime = 0.0; // s membawa rumah di tengah badai petir
+    int Legs = 0;           // etape Tanpa Akhir yang selesai
+    double Meters = 0.0;    // jarak yang sudah ditempuh di Tanpa Akhir
     std::array<int, kMaxPlayers> Slips{}, Swept{}; // per slot pemain
 };
 
-enum class MatchMode : unsigned char { Story, TimeAttack, Count }; // Balap Waktu: tanpa kejadian acak, yang dinilai waktu
+// Balap Waktu: tanpa kejadian acak, yang dinilai waktu. Tantangan: satu aturan khusus dari PRRules.h. Tanpa Akhir: etape demi etape sampai rumah roboh.
+enum class MatchMode : unsigned char { Story, TimeAttack, Challenge, Endless, Count };
 enum class Medal : unsigned char { None, Bronze, Silver, Gold };
 
 // Hasil Balap Waktu. Barang jatuh, nenek jatuh, dan rumah rusak menambah detik, jadi menerobos tidak selalu lebih cepat.
@@ -35,7 +38,7 @@ struct ScoreCard
 {
     int Time = 0, House = 0, Furniture = 0, Grandma = 0, Teamwork = 0;
     int Total = 0;
-    int Stars = 0; // 1..5, selalu minimal 1 bila tujuan tercapai
+    int Stars = 0; // 1..5, selalu minimal 1 bila tujuan tercapai; 0 berarti gagal atau tidak dinilai
     bool bNextUnlocked = false;
 };
 

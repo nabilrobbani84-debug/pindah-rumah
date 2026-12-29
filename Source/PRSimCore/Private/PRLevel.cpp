@@ -1,5 +1,7 @@
 #include "PRSim/PRLevel.h"
 
+#include "PRSim/PRRoute.h"
+
 namespace PRSim
 {
 namespace
@@ -145,7 +147,10 @@ const LevelDef& GetLevelDef(LevelId Id)
     return Levels[Id < LevelId::Count ? static_cast<int>(Id) : 0];
 }
 
-LevelMap::LevelMap(LevelId InId) : Data(&GetLevelDef(InId)), LevelKey(InId < LevelId::Count ? InId : LevelId::Kampung)
+LevelMap::LevelMap(LevelId InId) : Data(FindDef(InId, -1, 0)), LevelKey(InId < LevelId::Count ? InId : LevelId::Kampung) { Build(); }
+LevelMap::LevelMap(int InRoute, int InLeg) : Data(FindDef(LevelId::Kampung, std::max(0, InRoute), InLeg)), LevelKey(LegTheme(InRoute, InLeg)), RouteCode(std::max(0, std::min(kRoutes - 1, InRoute))), LegIndex(std::max(0, std::min(kMaxLeg, InLeg))) { Build(); }
+
+void LevelMap::Build()
 {
     for (const Prop& P : Data->Props)
     {

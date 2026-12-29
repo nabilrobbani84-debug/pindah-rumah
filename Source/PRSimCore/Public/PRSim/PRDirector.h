@@ -27,6 +27,7 @@ struct DirectorContext
     bool bMoving = false;
     bool bRecovering = false; // rumah rusak, istirahat, atau baru kembali ke checkpoint
     double Difficulty = 0.5;  // 0..1
+    double Pace = 1.0;        // pengali laju datangnya kejadian
 };
 
 class PRSIMCORE_API EventDirector

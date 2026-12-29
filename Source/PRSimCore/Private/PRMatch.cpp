@@ -5,24 +5,60 @@ namespace PRSim
 namespace
 {
 constexpr double kFallSpeed = 9.0; // m/s, supaya yang terperosok ke jurang terlihat jatuh
+constexpr double kResetDamage = 10.0; // poin; di Tanpa Akhir, dijemput ke checkpoint tidak gratis
 constexpr double kBoulderRadius = 0.65, kBoulderSpeed = 5.0, kLane = 2.7;
 
 CarryTuning TuneFor(const MatchConfig& C)
 {
     CarryTuning T = C.Carry;
     T.ToppleRate *= Lerp(0.6, 1.4, Clamp(C.Difficulty, 0.0, 1.0));
+    if (C.Mode == MatchMode::Endless)
+    {
+        const LegStrain S = GetStrain(C.Leg);
+        T.ToppleRate *= S.Topple;
+        T.ToppleDamage = 25.0 * S.Damage;
+        T.ImpactDamage *= S.Damage;
+        T.StressDamage *= S.Damage;
+    }
+    const TwistDef& Rule = GetTwistDef(C.Rule);
+    // Tiga pengangkat sudah bekerja mendekati batasnya, jadi tambahan beratnya terutama ditanggung tim yang lebih besar.
+    const double Extra = T.MassPerCarrier * (Rule.Mass - 1.0);
+    T.MassPerCarrier += Extra;
+    T.BaseMass -= 2.5 * Extra;
+    T.ImpactDamage *= Rule.Damage;
+    T.StressDamage *= Rule.Damage;
+    T.ToppleDamage *= Rule.Damage;
     return T;
+}
+
+// Aturan khusus hanya ada di Mode Tantangan, dan aturan hujan menggantikan cuaca pilihan pemain.
+MatchConfig Sanitize(MatchConfig C)
+{
+    if (C.Mode != MatchMode::Challenge || C.Rule >= Twist::Count) { C.Rule = Twist::None; }
+    if (C.Mode == MatchMode::TimeAttack) { C.Sky = -1; }
+    if (C.Rule == Twist::Rain) { C.Sky = static_cast<int>(Weather::HeavyRain); }
+    if (C.Mode == MatchMode::Endless)
+    {
+        C.Route = std::max(0, std::min(kRoutes - 1, C.Route));
+        C.Leg = std::max(0, std::min(kMaxLeg, C.Leg));
+        C.Seed = LegSeed(C.Route, C.Leg);
+        C.Level = LegTheme(C.Route, C.Leg);
+        C.Difficulty = GetStrain(C.Leg).Difficulty;
+        C.Sky = -1;
+    }
+    return C;
 }
 }
 
 // Balap Waktu selalu memakai cuaca khas levelnya, supaya semua rekor dibandingkan dengan adil.
 MatchSim::MatchSim(const MatchConfig& InConfig)
-    : Config(InConfig), Level(InConfig.Level), House(TuneFor(InConfig)), Director(InConfig.Seed),
-      Skies(InConfig.Seed, Level.Def().Sky, InConfig.Difficulty, InConfig.Mode == MatchMode::TimeAttack ? -1 : InConfig.Sky,
-            InConfig.bEvents && InConfig.Mode != MatchMode::TimeAttack),
-      Luck(InConfig.Seed * 53 + 11)
+    : Config(Sanitize(InConfig)), Level(Config.Mode == MatchMode::Endless ? LevelMap(Config.Route, Config.Leg) : LevelMap(Config.Level)), House(TuneFor(Config)), Director(Config.Seed),
+      Skies(Config.Seed, Level.Def().Sky, Config.Difficulty, Config.Sky, Config.bEvents && Config.Mode != MatchMode::TimeAttack),
+      Luck(Config.Seed * 53 + 11)
 {
-    Level.SetWetness(Level.Def().BaseWetness);
+    Level.SetWetness(Config.Rule == Twist::Rain ? 1.0 : Level.Def().BaseWetness);
+    Interior.SetFloorGrip(GetTwistDef(Config.Rule).Grip);
+    if (Config.Mode == MatchMode::Endless) { Drain = GetStrain(Config.Leg).Drain; }
     House.Reset(Config.StartX, Level.PathY(Config.StartX), Level.PathYaw(Config.StartX), Level);
     CurrentStage = Checkpoint = Level.StageAt(Config.StartX);
 }
@@ -86,6 +122,7 @@ void MatchSim::SetInput(int Id, const PlayerInput& Input)
     I.Move = ClampLength(I.Move, 1.0);
     I.Lift = Clamp(I.Lift, -1.0, 1.0);
     I.Turn = Clamp(I.Turn, -1.0, 1.0);
+    I.bBrace &= Config.Rule != Twist::NoBrace;
 }
 
 void MatchSim::SetFreePosition(int Id, const Vec3& Pos)
@@ -135,7 +172,7 @@ void MatchSim::SetPhase(MatchPhase P)
 {
     if (P == Phase) { return; }
     Phase = P;
-    Push(CueType::PhaseChanged, static_cast<int>(P));
+    Push(CueType::PhaseChanged, static_cast<int>(P), bFailed ? 1 : 0);
 }
 
 void MatchSim::KnockDown(MatchPlayer& P, double Seconds, CueType Why, StruckBy By)
@@ -231,6 +268,7 @@ void MatchSim::StepEvents(double Dt)
     C.bMoving = House.GetState().Vel.Length2D() > 0.3;
     C.bRecovering = Phase != MatchPhase::Carrying || Grace > 0.0;
     C.Difficulty = Config.Difficulty;
+    C.Pace = GetTwistDef(Config.Rule).EventPace;
     const bool bStart = Config.bEvents && Config.Mode != MatchMode::TimeAttack && Director.Step(Dt, C);
     const ActiveEvent& E = Director.Current();
     const int Type = static_cast<int>(E.Type);
@@ -275,7 +313,8 @@ void MatchSim::StepWeather(double Dt)
     const double Base = Level.Def().BaseWetness * (W.Drying > 2.0 ? 0.7 : 1.0), Wet = Level.GetWetness();
     const bool bSoaking = Skies.Rain() > 0.1 && Wet < std::max(W.MaxWetness, Base);
     Level.SetWetness(std::max(Base, Wet + (bSoaking ? 0.14 * Skies.Rain() : -0.015 * W.Drying) * Dt));
-    House.SetEffort(W.Drain, W.Regen);
+    const TwistDef& Rule = GetTwistDef(Config.Rule);
+    House.SetEffort(W.Drain * Rule.Drain * Drain, W.Regen * Rule.Regen);
     if (W.bLightning && Phase == MatchPhase::Carrying) { Stats.StormTime += Dt; }
 }
 
@@ -389,10 +428,11 @@ void MatchSim::StepWorld(double Dt)
         if (!P.IsActive() || P.Mode != PlayerMode::Carrying) { continue; }
         CarrierInput In;
         In.Move = P.Input.Move;
-        In.Lift = Phase == MatchPhase::Broken ? -1.0 : P.Input.Lift;
+        const bool bHalt = Phase == MatchPhase::Broken || Phase == MatchPhase::Rest;
+        In.Lift = bHalt ? -1.0 : P.Input.Lift;
         In.Turn = P.Input.Turn;
         In.bBrace = P.Input.bBrace;
-        if (Phase == MatchPhase::Broken) { In.Move = Vec3(); In.Turn = 0.0; }
+        if (bHalt) { In.Move = Vec3(); In.Turn = 0.0; }
         // Hewan di kaki: melangkah pelan (pasang kuda-kuda) aman, menerobos membuat langkah tersendat.
         if (Critters && !In.bBrace) { In.Move *= 0.55 + 0.35 * std::sin(SwayPhase * 3.0 + P.Id); }
         House.SetInput(P.Id, In);
@@ -453,6 +493,14 @@ void MatchSim::ResetToCheckpoint()
 {
     const double X = Level.StageFrom(Checkpoint) + (Checkpoint == 0 ? Config.StartX : 1.0);
     ++Stats.CheckpointResets;
+    if (Config.Mode == MatchMode::Endless) { House.Repair(-kResetDamage); }
+    Gather(X);
+    Grace = 6.0;
+    Push(CueType::CheckpointReset, static_cast<int>(Level.StageKind(Checkpoint)));
+}
+
+void MatchSim::Gather(double X)
+{
     House.Reset(X, Level.PathY(X), Level.PathYaw(X), Level);
     for (MatchPlayer& P : Players)
     {
@@ -465,8 +513,46 @@ void MatchSim::ResetToCheckpoint()
     }
     RootsPassed.fill(0u);
     StuckTime = NoProgressTime = 0.0;
-    Grace = 6.0;
-    Push(CueType::CheckpointReset, static_cast<int>(Level.StageKind(Checkpoint)));
+}
+
+// Garis tujuan satu etape. Tetangga membantu memperbaiki rumah, lebih banyak bila isinya rapi dan nenek tenang.
+void MatchSim::FinishLeg()
+{
+    ++Stats.Legs;
+    const double Tidy = 0.4 + 0.4 * (kItemCount - Interior.NumFallen()) / kItemCount + 0.2 * Interior.GetGrandma().Composure / 100.0;
+    const double Before = House.GetState().Integrity;
+    House.Repair(GetStrain(Config.Leg).Repair * Tidy);
+    MetersBefore += Level.GoalX() - kFinishLine - Config.StartX;
+    Stats.Meters = MetersBefore;
+    Falling.Left = 0.0;
+    if (RoadBlockIndex >= 0) { Level.GetObstaclesMutable()[static_cast<size_t>(RoadBlockIndex)].Height = -100.0; }
+    RestLeft = kRest;
+    Push(CueType::LegDone, Stats.Legs, 0, House.GetState().Integrity - Before, House.GetState().Pos);
+    SetPhase(MatchPhase::Rest);
+}
+
+void MatchSim::BeginLeg(int Leg)
+{
+    Config.Leg = Leg;
+    Config = Sanitize(Config);
+    Level = LevelMap(Config.Route, Config.Leg);
+    Level.SetWetness(Level.Def().BaseWetness);
+    Director = EventDirector(Config.Seed);
+    Skies = WeatherSystem(Config.Seed, Level.Def().Sky, Config.Difficulty, Config.Sky, Config.bEvents);
+    Luck = Random(Config.Seed * 53 + 11);
+    House.SetTuning(TuneFor(Config));
+    RefreshMass();
+    Drain = GetStrain(Config.Leg).Drain;
+    NextHazard = 7.0;
+    RoadBlockIndex = LastSnag = -1;
+    RootTime = SwayAmp = PlacedTime = CalloutWindow = CalloutCooldown = BoostTime = 0.0;
+    HerdNudge.fill(0.0);
+    HerdUp.fill(false);
+    CurrentStage = Checkpoint = 0;
+    Gather(Config.StartX);
+    ProgressAnchor = House.GetState().Pos;
+    Push(CueType::LegBegan, Config.Leg, static_cast<int>(Level.Id()));
+    SetPhase(MatchPhase::Preparing);
 }
 
 // Rumah roboh. Semua yang sedang mengangkat terpental sebentar, lalu tim membangunnya kembali bersama.
@@ -483,11 +569,20 @@ void MatchSim::Topple()
         P.DownTime = 1.6;
     }
     Push(CueType::HouseCollapsed, 0, 0, 1.0, House.GetState().Pos);
+    // Di Tanpa Akhir keutuhan rumah adalah nyawanya: selama masih tersisa, rumah boleh dibangun lagi.
+    bFailed = Config.Rule == Twist::OneChance || (Config.Mode == MatchMode::Endless && House.GetState().Integrity <= 0.0);
+    LastStand = bFailed ? kLastStand : 0.0;
     SetPhase(MatchPhase::Broken);
 }
 
 void MatchSim::StepObjective(double Dt)
 {
+    if (Phase == MatchPhase::Rest)
+    {
+        RestLeft = std::max(0.0, RestLeft - Dt);
+        if (RestLeft <= 0.0) { BeginLeg(Config.Leg + 1); }
+        return;
+    }
     const HouseState& H = House.GetState();
     const int Now = Level.StageAt(H.Pos.X);
     if (Now > CurrentStage)
@@ -500,6 +595,12 @@ void MatchSim::StepObjective(double Dt)
     const bool bMovedAway = std::fabs(H.Pos.X - Config.StartX) > 1.0;
     if (Phase == MatchPhase::Preparing && (H.PostsOnGround == 0 || bMovedAway)) { SetPhase(MatchPhase::Carrying); }
     if (Phase == MatchPhase::Carrying && (H.Integrity <= 0.0 || (H.Topple >= 1.0 && Grace <= 0.0))) { Topple(); }
+    if (Phase == MatchPhase::Broken && bFailed)
+    {
+        LastStand -= Dt;
+        if (LastStand <= 0.0) { SetPhase(MatchPhase::Finished); }
+        return;
+    }
     if (Phase == MatchPhase::Broken)
     {
         int Hands = 0;
@@ -513,7 +614,7 @@ void MatchSim::StepObjective(double Dt)
         if (RepairProgress >= 1.0)
         {
             House.SetRuin(0.0);
-            House.Repair(std::max(0.0, 45.0 - H.Integrity));
+            if (Config.Mode != MatchMode::Endless) { House.Repair(std::max(0.0, 45.0 - H.Integrity)); }
             Grace = 5.0;
             SetPhase(MatchPhase::Carrying);
         }
@@ -535,6 +636,13 @@ void MatchSim::StepObjective(double Dt)
     if (LastSnag >= 0 && House.SnaggedPost() < 0) { Push(CueType::SnagReleased, LastSnag); }
     LastSnag = House.SnaggedPost();
 
+    if (Config.Mode == MatchMode::Endless)
+    {
+        if (Phase == MatchPhase::Carrying) { House.Repair(-GetStrain(Config.Leg).Wear * Dt); }
+        Stats.Meters = std::max(Stats.Meters, MetersBefore + Clamp(H.Pos.X - Config.StartX, 0.0, Level.GoalX() - kFinishLine - Config.StartX));
+        if (Phase == MatchPhase::Carrying && H.Pos.X >= Level.GoalX() - kFinishLine) { FinishLeg(); }
+        return;
+    }
     const bool bPlaced = DistanceToGoal() < kGoalRadius && std::fabs(WrapAngle(H.Rot.Yaw())) < DegToRad(12)
         && H.Balance == BalanceState::Resting && H.Vel.Length() < 0.1;
     PlacedTime = bPlaced ? PlacedTime + Dt : 0.0;
@@ -570,7 +678,7 @@ void MatchSim::Step(double Dt)
     if (Interior.IsOnFire()) { House.Repair(-0.9 * Interior.FireLevel() * Dt); }
 
     // Waktu berjalan sejak rumah pertama kali terangkat, supaya persiapan dan tutorial tidak menghukum.
-    if (Phase != MatchPhase::Preparing)
+    if (Phase != MatchPhase::Preparing && Phase != MatchPhase::Rest)
     {
         Stats.Time += Dt;
         Stats.ComposureSum += Interior.GetGrandma().Composure * Dt;

@@ -13,6 +13,10 @@ struct Playthrough
     {
         for (int I = 0; I < Players; ++I) { Sim.AddPlayer(I, I == Players - 1 ? PlayerRole::Guard : PlayerRole::Carrier); Bots.emplace_back(I, Skill, Seed); }
     }
+    Playthrough(int Players, const MatchConfig& Config, double Skill = 0.8, std::uint64_t BotSeed = 7) : Sim(Config)
+    {
+        for (int I = 0; I < Players; ++I) { Sim.AddPlayer(I, I == Players - 1 ? PlayerRole::Guard : PlayerRole::Carrier); Bots.emplace_back(I, Skill, BotSeed); }
+    }
     static MatchConfig Make(std::uint64_t Seed, double StartX, bool bEvents, LevelId Level = LevelId::Kampung) { MatchConfig C; C.Seed = Seed; C.Level = Level; C.StartX = StartX; C.bEvents = bEvents; return C; }
     void Tick()
     {

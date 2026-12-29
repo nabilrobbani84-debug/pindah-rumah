@@ -1,5 +1,7 @@
 #include "PRSim/PRNet.h"
 
+#include <cstring>
+
 namespace PRSim
 {
 namespace
@@ -111,6 +113,12 @@ Snapshot CaptureSnapshot(const MatchSim& M)
     S.Phase = M.GetPhase();
     S.Level = M.GetLevel().Id();
     S.Mode = M.GetMode();
+    S.Rule = M.GetRule();
+    S.Route = M.GetLevel().Route();
+    S.Leg = M.GetLevel().Leg();
+    S.Meters = M.GetStats().Meters;
+    S.Rest = M.GetRest();
+    S.bFailed = M.HasFailed();
     S.Stage = M.GetStage();
     S.Where = M.GetSection();
     for (int I = 0; I < M.GetLevel().NumHerd(); ++I) { S.Herd[I] = M.GetLevel().GetHerdAway(I); }
@@ -175,11 +183,20 @@ std::vector<std::uint8_t> EncodeSnapshot(const Snapshot& S)
     W.Ranged(S.Repair, 0, 1, 6);
     W.Ranged(S.Fire, 0, 1, 5);
     W.Bits(static_cast<std::uint32_t>(S.Balance), 2);
-    W.Bits(static_cast<std::uint32_t>(S.Phase), 2);
+    W.Bits(static_cast<std::uint32_t>(S.Phase), 3);
+    W.Bits(S.bFailed ? 1 : 0, 1);
     W.Bits(static_cast<std::uint32_t>(S.Level), 3);
     W.Bits(static_cast<std::uint32_t>(S.Mode), 2);
     W.Bits(static_cast<std::uint32_t>(S.Stage), 3);
-    for (size_t I = 0; I < GetLevelDef(S.Level).Herd.size(); ++I) { W.Ranged(S.Herd[I], 0, 1, 6); }
+    if (S.Mode == MatchMode::Challenge) { W.Bits(static_cast<std::uint32_t>(S.Rule), 4); }
+    if (S.Mode == MatchMode::Endless)
+    {
+        W.Bits(static_cast<std::uint32_t>(S.Route), 14);
+        W.Bits(static_cast<std::uint32_t>(S.Leg), 7);
+        W.Bits(static_cast<std::uint32_t>(std::min(65535.0, S.Meters)), 16);
+        W.Ranged(S.Rest, 0, 8, 6);
+    }
+    for (size_t I = 0; I < FindDef(S.Level, S.Route, S.Leg)->Herd.size(); ++I) { W.Ranged(S.Herd[I], 0, 1, 6); }
     W.Bits(static_cast<std::uint32_t>(S.Event), 4);
     W.Bits((S.bEventStarted ? 1u : 0u) | (S.EventSide > 0.0 ? 2u : 0u) | (S.bCallout ? 4u : 0u) | (S.bBoost ? 8u : 0u), 4);
     W.Bits(static_cast<std::uint32_t>(S.Sky), 3);
@@ -247,13 +264,25 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     S.Repair = R.Ranged(0, 1, 6);
     S.Fire = R.Ranged(0, 1, 5);
     S.Balance = R.Enum<BalanceState>(2, 4);
-    S.Phase = R.Enum<MatchPhase>(2, 4);
+    S.Phase = R.Enum<MatchPhase>(3, 5);
+    S.bFailed = R.Bits(1) != 0;
     S.Level = R.Enum<LevelId>(3, kLevelCount);
     S.Mode = R.Enum<MatchMode>(2, static_cast<int>(MatchMode::Count));
     S.Stage = static_cast<int>(R.Bits(3));
-    if (!R.bOk || S.Stage >= static_cast<int>(GetLevelDef(S.Level).Stages.size())) { return false; }
-    S.Where = GetLevelDef(S.Level).Stages[static_cast<size_t>(S.Stage)].Kind;
-    for (size_t I = 0; I < GetLevelDef(S.Level).Herd.size(); ++I) { S.Herd[I] = R.Ranged(0, 1, 6); }
+    if (S.Mode == MatchMode::Challenge) { S.Rule = R.Enum<Twist>(4, kTwistCount); }
+    if (S.Mode == MatchMode::Endless)
+    {
+        S.Route = static_cast<int>(R.Bits(14));
+        S.Leg = static_cast<int>(R.Bits(7));
+        S.Meters = R.Bits(16);
+        S.Rest = R.Ranged(0, 8, 6);
+        if (!R.bOk || S.Route >= kRoutes || S.Level != LegTheme(S.Route, S.Leg)) { return false; }
+    }
+    if (!R.bOk) { return false; }
+    const std::shared_ptr<const LevelDef> Def = FindDef(S.Level, S.Route, S.Leg);
+    if (S.Stage >= static_cast<int>(Def->Stages.size())) { return false; }
+    S.Where = Def->Stages[static_cast<size_t>(S.Stage)].Kind;
+    for (size_t I = 0; I < Def->Herd.size(); ++I) { S.Herd[I] = R.Ranged(0, 1, 6); }
     S.Event = R.Enum<EventType>(4, kEventCount);
     const std::uint32_t Flags = R.Bits(4);
     S.bEventStarted = (Flags & 1u) != 0;
@@ -317,9 +346,10 @@ bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapshot& Out)
     return true;
 }
 
-const char* TutorialKey(const Snapshot& S, int Slot)
+static const char* PickHint(const Snapshot& S, int Slot)
 {
-    if (Slot < 0 || Slot >= kMaxPlayers || !S.Players[Slot].bActive || S.Phase == MatchPhase::Finished) { return nullptr; }
+    if (Slot < 0 || Slot >= kMaxPlayers || !S.Players[Slot].bActive || S.Phase == MatchPhase::Finished || S.Phase == MatchPhase::Rest || S.bFailed) { return nullptr; }
+    const std::shared_ptr<const LevelDef> Def = FindDef(S.Level, S.Route, S.Leg);
     const NetPlayer& P = S.Players[Slot];
     if (P.Mode == PlayerMode::Down) { return "Tutorial.Down"; }
     if (P.Mode == PlayerMode::Inside)
@@ -335,7 +365,7 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     if (S.Phase == MatchPhase::Broken) { return "Tutorial.Repair"; }
     if (P.Mode == PlayerMode::Free) { return "Tutorial.Grab"; }
     if (S.SnaggedPost >= 0) { return "Tutorial.Snag"; }
-    if (std::fabs(S.Pos.X - GetLevelDef(S.Level).GoalX) < 2.5) { return std::fabs(WrapAngle(S.Rot.Yaw())) < DegToRad(10) ? "Tutorial.Lower" : "Tutorial.Turn"; }
+    if (S.Mode != MatchMode::Endless && std::fabs(S.Pos.X - Def->GoalX) < 2.5) { return std::fabs(WrapAngle(S.Rot.Yaw())) < DegToRad(10) ? "Tutorial.Lower" : "Tutorial.Turn"; }
     int Carriers = 0, Holding = 0;
     double Weakest = 1.0;
     for (const NetPlayer& O : S.Players) { Carriers += O.bActive && O.Role == PlayerRole::Carrier ? 1 : 0; }
@@ -367,13 +397,25 @@ const char* TutorialKey(const Snapshot& S, int Slot)
     if (S.Where == Section::Beach || S.Where == Section::Dunes) { return "Tutorial.Sand"; }
     if (S.Where == Section::Tide) { return "Tutorial.Tide"; }
     // Terseret ke tepi, rumah menyangkut di batu dan berjalan lurus tidak melepaskannya.
-    if (S.Where == Section::River) { return std::fabs(S.Pos.Y - PathCenter(GetLevelDef(S.Level), S.Pos.X)) > 1.6 ? "Tutorial.Current" : "Tutorial.Callout"; }
+    if (S.Where == Section::River) { return std::fabs(S.Pos.Y - PathCenter(*Def, S.Pos.X)) > 1.6 ? "Tutorial.Current" : "Tutorial.Callout"; }
     if (S.Where == Section::Wallow) { return "Tutorial.Wallow"; }
     if (S.Where == Section::Slope) { return "Tutorial.Slope"; }
-    const LevelDef& Def = GetLevelDef(S.Level);
-    for (const double Root : Def.Roots) { if (Root > S.Pos.X - 3.6 && Root < S.Pos.X + 7.0) { return "Tutorial.Roots"; } }
-    for (size_t I = 0; I < Def.Herd.size(); ++I) { if (S.Herd[I] <= 0.0 && std::fabs(Def.Herd[I].X - S.Pos.X) < MatchSim::kShooRange) { return "Tutorial.Buffalo"; } }
+    for (const double Root : Def->Roots) { if (Root > S.Pos.X - 3.6 && Root < S.Pos.X + 7.0) { return "Tutorial.Roots"; } }
+    for (size_t I = 0; I < Def->Herd.size(); ++I) { if (S.Herd[I] <= 0.0 && std::fabs(Def->Herd[I].X - S.Pos.X) < MatchSim::kShooRange) { return "Tutorial.Buffalo"; } }
     return S.Where == Section::Start ? "Tutorial.Walk" : nullptr;
+}
+
+const char* TutorialKey(const Snapshot& S, int Slot)
+{
+    const char* Key = PickHint(S, Slot);
+    if (!Key || S.Rule != Twist::NoBrace) { return Key; }
+    // Petunjuk yang menyarankan kuda-kuda diganti, karena di aturan ini kuda-kuda tidak berlaku.
+    if (std::strcmp(Key, "Tutorial.Lightning") == 0) { return "Tutorial.LightningMove"; }
+    for (const char* Leaning : {"Tutorial.Slip", "Tutorial.Slope", "Tutorial.Topple", "Tutorial.Sway", "Tutorial.Climb", "Tutorial.Descent", "Tutorial.Wind", "Tutorial.Tide"})
+    {
+        if (std::strcmp(Key, Leaning) == 0) { return "Tutorial.NoBrace"; }
+    }
+    return Key;
 }
 
 void InterpolationBuffer::Push(const Snapshot& S, double LocalTime)
@@ -410,7 +452,7 @@ bool InterpolationBuffer::Sample(double LocalTime, Snapshot& Out) const
     const double T = (Want - A.Tick) / static_cast<double>(B.Tick - A.Tick);
     Out = T < 0.5 ? A : B; // keadaan diskret
     Out.Tick = B.Tick;
-    if ((B.Pos - A.Pos).Length() > 3.0) { Out = B; return true; } // teleport checkpoint: jangan digeser perlahan
+    if (A.Leg != B.Leg || (B.Pos - A.Pos).Length() > 3.0) { Out = B; return true; } // teleport checkpoint atau etape baru: jangan digeser perlahan
     Out.Pos = LerpVec(A.Pos, B.Pos, T);
     Out.Vel = LerpVec(A.Vel, B.Vel, T);
     Out.Rot = Nlerp(A.Rot, B.Rot, T);

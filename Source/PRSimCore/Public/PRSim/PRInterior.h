@@ -109,6 +109,7 @@ public:
     void EnterGuard();
     void LeaveGuard();
     void SetGuardInput(const GuardInput& Input);
+    void SetFloorGrip(double Scale) { FloorGrip = Clamp(Scale, 0.2, 2.0); } // di bawah 1: lantai lebih licin
     void Startle(double Amount) { Nenek.Composure = std::max(0.0, Nenek.Composure - Amount); } // petir di dekat rumah
 
     void Step(double Dt, const HouseState& House, const std::vector<ImpactEvent>& Impacts);
@@ -150,5 +151,6 @@ private:
     double Fire = 0.0;
     double StoveDownTime = 0.0;
     double CalmTime = 0.0;
+    double FloorGrip = 1.0;
 };
 } // namespace PRSim

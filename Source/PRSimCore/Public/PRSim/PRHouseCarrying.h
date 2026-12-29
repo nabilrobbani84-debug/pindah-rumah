@@ -149,6 +149,7 @@ public:
 
     void Reset(double X, double Y, double Yaw, const ITerrain& Terrain);
     void SetMassForCarriers(int NumCarriers);
+    void SetTuning(const CarryTuning& T) { Tuning = T; } // sesudahnya panggil SetMassForCarriers lagi
 
     bool Attach(int PlayerId, int Grip);
     void Detach(int PlayerId);

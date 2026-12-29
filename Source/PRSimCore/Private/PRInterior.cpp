@@ -247,7 +247,7 @@ void HouseInteriorSystem::StepItem(int Index, double Dt, double Shake)
     }
 
     const double Speed = I.Vel.Length2D();
-    const double Mu = D.Friction * (I.State == ItemState::Fallen ? 1.3 : 1.0) * (1.0 - 0.35 * Shake) * (I.bHeld ? 2.2 : 1.0);
+    const double Mu = D.Friction * FloorGrip * (I.State == ItemState::Fallen ? 1.3 : 1.0) * (1.0 - 0.35 * Shake) * (I.bHeld ? 2.2 : 1.0);
     if (Speed < 0.02 && LeanLen < Mu * 1.15) { I.Vel = Vec3(); }
     else if (I.Tip < 0.06 || I.State == ItemState::Fallen)
     {

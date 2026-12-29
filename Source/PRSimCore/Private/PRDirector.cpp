@@ -49,7 +49,7 @@ bool EventDirector::Step(double Dt, const DirectorContext& C)
 
     if (C.bRecovering || !C.bMoving) { return false; }
     // Tim yang sedang kewalahan mendapat ruang bernapas.
-    Cooldown -= Dt * (TensionValue > 0.5 ? 0.25 : 1.0);
+    Cooldown -= Dt * C.Pace * (TensionValue > 0.5 ? 0.25 : 1.0);
     if (Cooldown > 0.0 || TensionValue > 0.6 || C.PlayersDown > 0) { return false; }
 
     double Total = 0.0;

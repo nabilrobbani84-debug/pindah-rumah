@@ -22,6 +22,10 @@ struct Snapshot
     MatchPhase Phase = MatchPhase::Preparing;
     LevelId Level = LevelId::Kampung;
     MatchMode Mode = MatchMode::Story;
+    Twist Rule = Twist::None;       // Mode Tantangan
+    int Route = -1, Leg = 0;        // Tanpa Akhir: kode jalur dan etapenya, atau -1
+    double Meters = 0.0, Rest = 0.0; // Tanpa Akhir: jarak sejauh ini dan jeda antaretape yang tersisa
+    bool bFailed = false;           // rumah roboh dan perjalanan berakhir
     int Stage = 0;                  // urutan bagian di level itu
     double Herd[kMaxHerd] = {};     // kerbau: 0 rebah di jalan, 1 sudah menyingkir
     Section Where = Section::Start; // jenis bagiannya; tidak dikirim, dihitung dari Level dan Stage

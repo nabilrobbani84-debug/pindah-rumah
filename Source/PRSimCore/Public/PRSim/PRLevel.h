@@ -1,6 +1,7 @@
 // Level sebagai data: jalur, urutan bagian, dan rintangannya. Satu sumber kebenaran untuk fisika server, bot, dan gambar.
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "PRSim/PRTerrain.h"
@@ -58,10 +59,13 @@ public:
     static constexpr double kStepHeight = 0.24, kPontoon = 6.0, kWavePeriod = 11.0;
 
     explicit LevelMap(LevelId InId = LevelId::Kampung);
+    LevelMap(int InRoute, int InLeg); // satu etape Tanpa Akhir, dirakit di PRRoute
 
     virtual TerrainSample Sample(double X, double Y) const override;
 
-    LevelId Id() const { return LevelKey; }
+    LevelId Id() const { return LevelKey; } // untuk etape: level yang alamnya dipakai
+    int Route() const { return RouteCode; } // kode jalur, atau -1 untuk level tetap
+    int Leg() const { return LegIndex; }
     const LevelDef& Def() const { return *Data; }
     double PathY(double X) const;
     double PathYaw(double X) const { return std::atan2(PathY(X + 0.5) - PathY(X - 0.5), 1.0); }
@@ -103,8 +107,12 @@ public:
     std::vector<Obstacle>& GetObstaclesMutable() { return Obstacles; }
 
 private:
-    const LevelDef* Data;
+    void Build();
+
+    std::shared_ptr<const LevelDef> Data;
     LevelId LevelKey;
+    int RouteCode = -1;
+    int LegIndex = 0;
     std::vector<Obstacle> Obstacles;
     double Wetness = 0.0;
     double BridgeRoll = 0.0;
