@@ -1,7 +1,7 @@
 // Peraga pemain di depan rumah saat lemari dibuka, dan gambar kecil untuk setiap tokoh, sarung, tutup kepala, dan atap.
 // Gambar kecil dibuat dari model yang sama dengan permainan, satu per frame supaya layar tidak tersendat.
 import * as T from 'three';
-import { core, WearKinds } from './core.js';
+import { core, Act, WearKinds } from './core.js';
 import { buildFigures } from './figures.js';
 import { roofMaterial } from './house.js';
 import { assetObject } from './kit.js';
@@ -52,10 +52,10 @@ export function buildStudio(renderer, world, textures, materials, baker) {
       }
     },
     dress(look, wear) { mannequin.setLooks([look], [wear]); },
-    stand(on, dt = 0, wave = false) {
+    stand(on, dt = 0, cheering = false) {
       doll.visible = on; if (!on) return;
       const y = core.path(SPOT.x) + SPOT.side, z = core.height(SPOT.x, y); spot.set(SPOT.x, z, y);
-      mannequin.update(core.doll(1, { x: SPOT.x, y, z, yaw: SPOT.yaw, wave }, dt));
+      mannequin.update(core.doll(1, { x: SPOT.x, y, z, yaw: SPOT.yaw, act: cheering ? Act.Cheer : Act.None }, dt));
     },
     yaw: SPOT.yaw, kinds: WearKinds,
   };

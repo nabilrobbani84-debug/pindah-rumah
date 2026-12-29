@@ -37,7 +37,7 @@ enable_testing()
 foreach(Shard Quat_ Rumah_ Angkat_ Posisi_ Gerak_ Keseimbangan_ Batas_ Pemulihan_ Turunkan_ Benturan_ Licin_ Stamina_ Tersangkut_ Input_ Determinisme_
               Interior_ Nenek_ Level_ Director_ Skor_ Match_Bot Match_Tim Match_Pemain Match_Pemimpin Match_Peg Match_Per Match_Aba Match_Rumah Match_Tiga Match_Menyeret
               Net_ NetEmpat NetDelapan NetBuruk NetPutus Sesi_
-              Tubuh_ Suara_ Musik_ Tutorial_
+              Tubuh_ Raut_ Suara_ Musik_ Tutorial_
               Roboh_Ber Roboh_Me Roboh_Mi Roboh_D Roboh_T Cuaca_Sel Cuaca_P Cuaca_H Cuaca_T Cuaca_A Cuaca_Sem Cuaca_Sam Dunia_S Dunia_G Dunia_P Dunia_Ti Dunia_R Dunia_Ta Dunia_Y Dunia_O Dunia_B Dunia_M Lumpur_Bot Lumpur_Lereng Lumpur_Akar Lumpur_K Lumpur_S Balap_ Kemajuan_ Harian_
               Aturan_Tiap Aturan_S Aturan_K Aturan_H Aturan_L Rute_Kode Rute_Bentuk Rute_Bot Rute_Jeda Rute_Rumah Rute_Snap Rute_Makin Rute_Hadiah)
   add_test(NAME ${Shard} COMMAND pr_tests ${Shard})

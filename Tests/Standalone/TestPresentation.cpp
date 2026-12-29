@@ -3,6 +3,7 @@
 
 #include "PRSim/PRBody.h"
 #include "PRSim/PRBots.h"
+#include "PRSim/PRFace.h"
 #include "PRSim/PRNet.h"
 #include "PRSim/PRSynth.h"
 #include "TestFramework.h"
@@ -47,6 +48,45 @@ PR_TEST(Tubuh_BerjalanDiMedanTanpaSentakan)
     }
     std::printf("      langkah %d, lompatan maks %.3f m/frame, kaki menembus %.3f m\n", Steps, MaxJump, MaxBelow);
     EXPECT_GT(Steps, 20); EXPECT_LT(MaxJump, 0.26); EXPECT_LT(MaxBelow, 0.05); EXPECT_LT(MaxSlide, 1e-6);
+}
+PR_TEST(Tubuh_BersorakMemakuDanLesuTanpaSentakan)
+{
+    // Menggotong, lalu bersorak, memaku, tertunduk, dan kembali berdiri: sendi tidak melompat dan panjang tulang tetap.
+    BodySolver B; BodyInput In; BodyPose Prev; double MaxJump = 0, High = 0, Leap = 0, Top = -9, Bottom = 9, Bowed = 9, Straight = 0;
+    for (int I = 0; I < 60 * 16; ++I)
+    {
+        const double T = I / 60.0; In.bHands = T < 2; In.Strain = T < 2 ? 0.5 : 0; In.bCheer = T >= 2 && T < 6; In.bHammer = T >= 7 && T < 10; In.Droop = T >= 10.5 && T < 14 ? 1 : 0;
+        for (int H = 0; H < 2; ++H) { In.Hands[H] = {0.35, H ? 0.25 : -0.25, 1.1}; }
+        const BodyPose P = B.Step(1.0 / 60, In);
+        for (int S = 0; S < 2; ++S)
+        {
+            EXPECT_NEAR((P.Knee[S] - P.Hip[S]).Length(), BodySolver::kThigh, 1e-6); EXPECT_NEAR((P.Hand[S] - P.Elbow[S]).Length(), BodySolver::kForearm, 1e-6); EXPECT_GT(P.Foot[S].Z, -1e-3);
+            if (I) { MaxJump = std::max({MaxJump, (P.Hand[S] - Prev.Hand[S]).Length(), (P.Foot[S] - Prev.Foot[S]).Length()}); }
+        }
+        if (I) { MaxJump = std::max(MaxJump, (P.Head - Prev.Head).Length()); }
+        if (T > 3 && T < 6) { High = std::max(High, std::min(P.Hand[0].Z, P.Hand[1].Z) - P.Head.Z); Leap = std::max(Leap, P.Foot[0].Z); }
+        if (T > 8 && T < 10) { Top = std::max(Top, P.Hand[1].Z); Bottom = std::min(Bottom, P.Hand[1].Z); }
+        if (T > 13 && T < 14) { Bowed = std::min(Bowed, P.Head.Z); } if (T > 15.5) { Straight = P.Head.Z; }
+        Prev = P;
+    }
+    std::printf("      lompatan sendi %.3f m/frame, tangan %.2f m di atas kepala, loncat %.2f m, ayunan palu %.2f m\n", MaxJump, High, Leap, Top - Bottom);
+    EXPECT_LT(MaxJump, 0.13); EXPECT_GT(High, 0.1); EXPECT_GT(Leap, 0.08); EXPECT_LT(Leap, 0.2); EXPECT_GT(Top - Bottom, 0.3); EXPECT_GT(Straight - Bowed, 0.08);
+}
+PR_TEST(Raut_MengikutiKejadian)
+{
+    Snapshot S; S.Phase = MatchPhase::Carrying; S.Balance = BalanceState::Stable; S.Players[0].bActive = S.Players[1].bActive = true; S.Players[0].Mode = PlayerMode::Carrying; S.Grips[3].PlayerId = 0; S.Grips[3].Load = 0.4; S.Grips[3].Stamina = 1.0; S.Players[1].Mode = PlayerMode::Free;
+    const auto Me = [&] { return ReactPlayer(S, 0); }; const auto Gran = [&] { return ReactGrandma(S); }; const auto Fan = [&](double D) { return ReactVillager(S, D); };
+    EXPECT_GT(Me().Look.Effort, 0.2); EXPECT_TRUE(Me().Look.Fear == 0.0 && Me().Act == Gesture::None); EXPECT_GT(ReactPlayer(S, 1).Look.Joy, 0.2); EXPECT_GT(Gran().Look.Joy, 0.5); EXPECT_TRUE(Fan(8).Act == Gesture::Wave && Fan(30).Act == Gesture::None);
+    S.Balance = BalanceState::Critical; EXPECT_GT(Me().Look.Fear, 0.6); S.Topple = 0.4; EXPECT_GT(Fan(8).Look.Fear, 0.8); S.Topple = 0; S.Balance = BalanceState::Stable;
+    S.bCallout = true; EXPECT_TRUE(Me().Look.Talk == 1.0 && ReactPlayer(S, 1).Act == Gesture::Wave); S.bCallout = false; S.bBoost = true; EXPECT_GT(Me().Look.Joy, 0.5); S.bBoost = false;
+    // Nenek: tenang, jengkel, lalu takut.
+    S.GrandmaComposure = 62; EXPECT_GT(Gran().Look.Cross, 0.9); EXPECT_TRUE(Gran().Look.Joy == 0.0); S.GrandmaComposure = 15; EXPECT_GT(Gran().Look.Fear, 0.8); EXPECT_TRUE(Gran().Look.Cross == 0.0 && Gran().Look.Talk == 1.0); S.GrandmaPoseState = GrandmaPose::OnFloor; EXPECT_GT(Gran().Look.Pain, 0.5); S.GrandmaPoseState = GrandmaPose::Seated; S.GrandmaComposure = 100;
+    S.Players[1].Mode = PlayerMode::Down; EXPECT_TRUE(ReactPlayer(S, 1).Look.Pain == 1.0); S.Players[1].Mode = PlayerMode::Free;
+    S.Phase = MatchPhase::Broken; S.Repair = 0.3; S.Grips[3].PlayerId = -1; S.Players[0].Mode = PlayerMode::Free; EXPECT_TRUE(Me().Act == Gesture::Hammer && Fan(8).Act == Gesture::Droop); S.Players[1].Pos = {9, 0, 0}; EXPECT_TRUE(ReactPlayer(S, 1).Act == Gesture::None); EXPECT_GT(ReactPlayer(S, 1).Look.Sad, 0.7);
+    S.bFailed = true; EXPECT_TRUE(Me().Act == Gesture::Droop); EXPECT_GT(Gran().Look.Cross, 0.9);
+    S.bFailed = false; S.Phase = MatchPhase::Finished; EXPECT_TRUE(Me().Act == Gesture::Cheer && Gran().Act == Gesture::Cheer && Fan(20).Act == Gesture::Cheer && Fan(50).Act == Gesture::None); EXPECT_TRUE(ReactPlayer(S, -1).Act == Gesture::None && ReactPlayer(S, 99).Act == Gesture::None);
+    // Kaget lebih cepat daripada tenang kembali, dan nilainya tidak pernah keluar dari 0..1.
+    Face F, Shock; Shock.Fear = 1.0; Ease(F, Shock, 0.1); const double Up = F.Fear; for (int I = 0; I < 100; ++I) { Ease(F, Shock, 0.1); } EXPECT_TRUE(F.Fear > 0.99 && F.Fear <= 1.0); Ease(F, {}, 0.1); EXPECT_LT(1.0 - F.Fear, Up);
 }
 PR_TEST(Suara_SemuaTerdengarTanpaKlip)
 {

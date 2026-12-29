@@ -24,6 +24,9 @@ struct BodyInput
     bool bDown = false;
     bool bSeated = false;
     bool bWave = false;
+    bool bCheer = false;  // kedua tangan ke atas sambil melompat kecil
+    bool bHammer = false; // memaku: tangan kanan diayun ke depan
+    double Droop = 0.0;   // 0..1, badan dan kepala tertunduk
     std::function<double(double, double)> Ground; // tinggi pijakan; kosong berarti bidang datar pada Root.Z
 };
 
@@ -53,6 +56,10 @@ private:
     double SmoothYaw = 0.0;
     double DownBlend = 0.0;
     double SeatBlend = 0.0;
+    double CheerBlend = 0.0, HammerBlend = 0.0, DroopBlend = 0.0;
+    double HoldBlend = 0.0;
+    Vec3 Held[2]; // letak tangan terakhir di pegangan, terhadap Root
+    double Offbeat = 0.0; // supaya orang yang bersorak bersama tidak melompat serempak
     double Clock = 0.0;
     bool bInit = false;
     bool bLanded = false;

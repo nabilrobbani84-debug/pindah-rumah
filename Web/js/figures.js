@@ -1,6 +1,6 @@
 // Tokoh: posenya dihitung BodySolver di PRSimCore, di sini hanya dibalut bentuk, warna, dan mimik.
 import * as T from 'three';
-import { K, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
+import { K, Act, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
 import { linear, between, merged, assetParts, surface, scaleUV, smooth, clamp, matrix, LOOKS } from './kit.js';
 
 const SHIRTS = [[0.55, 0.12, 0.08], [0.1, 0.35, 0.3], [0.7, 0.48, 0.1], [0.16, 0.2, 0.45], [0.35, 0.1, 0.32], [0.65, 0.62, 0.55], [0.12, 0.12, 0.14], [0.2, 0.42, 0.12],
@@ -103,8 +103,14 @@ function strands() {
 }
 
 const WHITE = new T.Color(1, 1, 1);
-// Bagian per tokoh: lengan bawah, paha, betis, dan leher; kelopak mata; bibir, rongga mulut, dan alis; rambut, sanggul, dan janggut.
-const LIMBS = 7, LIDS = 4, BITS = 5, HAIRS = 3;
+// Bahan yang pitanya bisa dilengkungkan per tokoh lewat atribut bend.
+function bendy(material) {
+  const plain = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader) => { plain(shader); shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float bend;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += bend * position.z * position.z;'); };
+  material.customProgramCacheKey = () => `${key} lengkung`; return material;
+}
+// Bagian per tokoh: lengan bawah, paha, betis, dan leher; kelopak mata; bibir, rongga mulut, alis, dan gigi; rambut, sanggul, dan janggut.
+const LIMBS = 7, LIDS = 4, BITS = 6, HAIRS = 3, TEETH = 5;
 
 // count = banyaknya tokoh; peraga di lemari hanya memakai satu. still = tanpa kedipan, untuk gambar kecil.
 export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still = false } = {}) {
@@ -117,9 +123,13 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
   { const y = lidShape.attributes.position, tint = new Float32Array(y.count * 3); for (let i = 0; i < y.count; i++) tint.fill(y.getY(i) < 0.12 ? 0.32 : 0.92, i * 3, i * 3 + 3); lidShape.setAttribute('color', new T.BufferAttribute(tint, 3)); }
   const cloth = () => soft({ roughness: 0.88, set: 'cloth', normalScale: new T.Vector2(0.45, 0.45) }), skirtMaterial = cloth(); skirtMaterial.side = T.DoubleSide; skirtMaterial.face = skirtMaterial.map = textures.plaid; const shirtMaterial = cloth(); shirtMaterial.vertexColors = true;
   const limbs = make(limbShape, soft(), LIMBS), sleeves = make(sleeveShape, cloth(), 2), torsos = make(shirtShape(), shirtMaterial, 1), skirts = make(sarongShape(), skirtMaterial, 1);
-  const heads = make(headShape(), soft({ roughness: 0.55, vertexColors: true }), 1), eyes = make(eyeShape(), soft({ roughness: 0.08, vertexColors: true }), 2), lids = make(lidShape, soft({ vertexColors: true }), LIDS), bits = make(ribbon, soft({ roughness: 0.5 }), BITS), hairs = make(hairShape, soft({ roughness: 0.42, map: strands() }), HAIRS);
+  const heads = make(headShape(), soft({ roughness: 0.55, vertexColors: true }), 1), eyes = make(eyeShape(), soft({ roughness: 0.08, vertexColors: true }), 2), lids = make(lidShape, soft({ vertexColors: true }), LIDS), bits = make(ribbon, bendy(soft({ roughness: 0.5 })), BITS), hairs = make(hairShape, soft({ roughness: 0.42, map: strands() }), HAIRS);
+  // Lengkung tiap pita: ujungnya naik saat tersenyum dan turun saat sedih, tanpa bentuk atau panggilan gambar tambahan.
+  const bend = new T.InstancedBufferAttribute(new Float32Array(count * BITS), 1).setUsage(T.DynamicDrawUsage); ribbon.setAttribute('bend', bend);
   const hands = [true, false].map((mirror) => make(handShape(mirror), soft({ vertexColors: true }), 1)), feet = [true, false].map((mirror) => make(footShape(mirror), soft({ vertexColors: true }), 1));
   const blossom = merged([[ball(), linear(0.8, 0.5, 0.03), lump(0, 0, 0, 0.35)], ...[0, 1, 2, 3, 4].map((i) => [ball(), linear(0.95, 0.86, 0.8), matrix(new T.Vector3(-0.1, 0.62 * Math.cos(i * 1.2566), 0.62 * Math.sin(i * 1.2566)), new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), i * 1.2566), new T.Vector3(0.18, 0.55, 0.36))])]), flowers = make(blossom, soft({ vertexColors: true }), 1);
+  // Palu kayu untuk membangun rumah yang roboh; hanya digambar selama ada yang memaku.
+  const mallets = make(merged([[new T.CylinderGeometry(0.011, 0.013, 0.34, 8), linear(0.36, 0.22, 0.1), lump(0, 0.1, 0, 1)], [new T.CylinderGeometry(0.042, 0.042, 0.13, 12).rotateZ(Math.PI / 2), linear(0.2, 0.11, 0.05), lump(0.015, 0.27, 0, 1)]]), soft({ roughness: 0.8, vertexColors: true }), 1); mallets.visible = false;
   const hats = Object.fromEntries(Object.entries(hatShapes(profile)).map(([name, shape]) => { const material = soft({ roughness: 0.82, map: name === 'caping' ? textures.thatch : null }); material.vertexColors = !!shape.attributes.color; if (name === 'kerudung' || name === 'daun') material.side = T.DoubleSide; if (name === 'wajan') { material.roughness = material.userData.rough = 0.45; material.metalness = 0.4; } return [name, make(shape, material, 1)]; }));
   for (const mesh of [eyes, lids, bits, flowers, ...hands]) mesh.castShadow = false;
   const hidden = new T.Matrix4().makeScale(0, 0, 0), hatList = Object.entries(hats).map(([name, mesh]) => ({ name, mesh, size: HATS[name] }));
@@ -129,8 +139,8 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
   const dress = (body, { shirt, sarong, skin, hat = '', hair, bun = false, flower = false, beard = false, sleepy = false }) => {
     wears[body] = { hat, bun, flower, beard, sleepy }; const strand = hair.clone().multiplyScalar(1.5), lip = skin.clone().multiply(new T.Color(0.88, 0.6, 0.56)), brow = hair.clone().multiplyScalar(0.8);
     paints[body] = (paint) => {
-      paint(limbs, Array(LIMBS).fill(skin)); paint(sleeves, [shirt, shirt]); paint(torsos, [shirt]); paint(skirts, [sarong]); paint(heads, [skin]); paint(lids, Array(LIDS).fill(skin)); paint(bits, [lip, lip, linear(0.05, 0.012, 0.01), brow, brow]); paint(hairs, Array(HAIRS).fill(strand));
-      for (const mesh of [...hands, ...feet]) paint(mesh, [skin]); paint(eyes, [WHITE, WHITE]); paint(flowers, [WHITE]);
+      paint(limbs, Array(LIMBS).fill(skin)); paint(sleeves, [shirt, shirt]); paint(torsos, [shirt]); paint(skirts, [sarong]); paint(heads, [skin]); paint(lids, Array(LIDS).fill(skin)); paint(bits, [lip, lip, linear(0.05, 0.012, 0.01), brow, brow, linear(0.8, 0.76, 0.68)]); paint(hairs, Array(HAIRS).fill(strand));
+      for (const mesh of [...hands, ...feet]) paint(mesh, [skin]); paint(eyes, [WHITE, WHITE]); paint(flowers, [WHITE]); paint(mallets, [WHITE]);
       for (const [name, mesh] of Object.entries(hats)) paint(mesh, [HAT_COLORS[name] ?? WHITE]);
     }; shown = -1;
   };
@@ -164,9 +174,10 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
       // Hanya tokoh yang ada dan dekat dengan rumah yang digambar; mereka mengisi tempat dari depan supaya sisanya tidak dihitung.
       let seen = 0; slots.length = 0; for (let body = 0; body < count; body++) { const o = BODIES + body * BODY_SIZE; if (S[o] && (count === 1 || Math.hypot(S[o + 8] - S[K.Pos], S[o + 9] - S[K.Pos + 1]) < 80)) { slots.push(body); seen |= 1 << body; } }
       if (shown !== seen) { shown = seen; slots.forEach((who, slot) => paints[who]((mesh, colors) => colors.forEach((c, i) => mesh.setColorAt(slot * mesh.userData.per + i, c)))); for (const mesh of all) { mesh.count = slots.length * mesh.userData.per; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; } }
+      mallets.visible = slots.some((who) => S[BODIES + who * BODY_SIZE + 61] === Act.Hammer);
       for (let body = 0; body < slots.length; body++) {
         const who = slots[body], o = BODIES + who * BODY_SIZE;
-        const yaw = S[o + 1], fear = S[o + 2], effort = S[o + 3], wear = wears[who];
+        const yaw = S[o + 1], fear = S[o + 2], effort = S[o + 3], joy = S[o + 56], sad = S[o + 57], cross = S[o + 58], pain = S[o + 59], talk = S[o + 60], wear = wears[who];
         for (let i = 0; i < 16; i++) joints[i].set(S[o + 8 + i * 3], S[o + 10 + i * 3], S[o + 9 + i * 3]);
         const pelvis = joints[Where.Pelvis], chest = joints[Where.Chest], neck = joints[Where.Neck]; head = joints[Where.Head];
         forward.set(Math.cos(yaw), 0, Math.sin(yaw));
@@ -183,6 +194,11 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
           sleeves.setMatrixAt(body * 2 + i, between(m, shoulder, elbow, 0.06)); limbs.setMatrixAt(l + i, between(m, elbow, hand, 0.043)); limbs.setMatrixAt(l + 2 + i, between(m, hip, knee, 0.075));
           // Tangan melanjutkan lengan bawah, ibu jari ke depan atau ke atas, telapak ke arah badan.
           axis.subVectors(hand, elbow).normalize(); const reach = Math.abs(axis.dot(forward)); a.copy(forward).multiplyScalar(1 - reach); a.y += reach; a.addScaledVector(axis, -a.dot(axis)).normalize(); place(hands[i], body, hand, a, axis, b.crossVectors(a, axis), 1, 1, 1);
+          // Palu di tangan kanan: tegak saat diangkat, dan rebah ke depan saat memukul.
+          if (i && mallets.visible) {
+            if (S[o + 61] !== Act.Hammer) mallets.setMatrixAt(body, hidden);
+            else { const fell = 0.85 * smooth(-0.1, 0.22, shoulder.y - hand.y); eye.copy(hand).addScaledVector(axis, 0.05); a.multiplyScalar(1 - fell).addScaledVector(axis, fell).normalize(); down.copy(axis).addScaledVector(a, -axis.dot(a)); if (down.lengthSq() < 1e-4) down.set(0, -1, 0).addScaledVector(a, a.y); down.normalize(); place(mallets, body, eye, down, a, b.crossVectors(down, a), 1, 1, 1); }
+          }
           // Tumit terangkat saat kaki tertinggal di belakang, dan ujung kaki terangkat saat melangkah ke depan.
           const trail = a.subVectors(pelvis, foot).dot(forward), pitch = clamp((trail - 0.12) * 2.2, 0, 0.75) - clamp((-trail - 0.2) * 1.2, 0, 0.35), c = Math.cos(pitch), sn = Math.sin(pitch), pivot = pitch > 0 ? 0.06 : -0.06; up.set(0, 1, 0); side.crossVectors(forward, up);
           a.copy(forward).multiplyScalar(c).addScaledVector(up, -sn); b.copy(up).multiplyScalar(c).addScaledVector(forward, sn); eye.copy(foot).addScaledVector(forward, 0.05 + pivot).addScaledVector(a, -pivot); ankle.copy(eye).addScaledVector(b, 0.075).addScaledVector(a, -0.046); place(feet[i], body, eye, a, b, side, 1, 1, 1);
@@ -195,23 +211,28 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
         const h = body * HAIRS; if (wear.bun) place(hairs, h, point(-0.016, 0, 0.022), face, up, side, 0.104, 0.12, 0.101); else place(hairs, h, point(-0.02, 0, 0.014), face, up, side, 0.098, 0.115, 0.098);
         if (wear.bun && !covered) place(hairs, h + 1, point(-0.115, 0, 0.055), face, up, side, 0.045, 0.045, 0.05); else hairs.setMatrixAt(h + 1, hidden);
         if (wear.beard) place(hairs, h + 2, point(0.072, 0, -0.1), face, up, side, 0.036, 0.055, 0.05); else hairs.setMatrixAt(h + 2, hidden);
-        // Mata: kelopak berkedip, membelalak saat takut, dan menyipit saat menahan beban; bola mata sesekali melirik.
-        const beat = 3.1 + 0.7 * (who % 4), phase = (clock + who * 1.37) % beat, blink = still || phase > 0.17 ? 0 : Math.sin((Math.PI * phase) / 0.17), look = still ? 0 : 0.24 * Math.sin(Math.floor(clock * 0.55 + who * 0.37) * 12.9898) * (1 - effort);
-        const upper = (0.44 + 0.5 * fear - 0.26 * effort - (wear.sleepy ? 0.36 : 0)) * (1 - blink) - 0.28 * blink, lower = (0.36 + 0.16 * fear - 0.14 * effort) * (1 - blink) + 0.26 * blink, R = 0.0175, lid = R * 1.1;
+        // Mata: kelopak berkedip, membelalak saat takut, menyipit saat menahan beban atau tertawa, terpejam saat kesakitan; bola mata sesekali melirik.
+        const beat = 3.1 + 0.7 * (who % 4), phase = (clock + who * 1.37) % beat, blink = Math.max(pain * 0.92, still || phase > 0.17 ? 0 : Math.sin((Math.PI * phase) / 0.17)), look = still ? 0 : 0.24 * Math.sin(Math.floor(clock * 0.55 + who * 0.37) * 12.9898) * (1 - effort);
+        const upper = (0.44 + 0.5 * fear - 0.26 * effort - 0.06 * joy - 0.2 * sad - 0.2 * cross - (wear.sleepy ? 0.36 : 0)) * (1 - blink) - 0.28 * blink, lower = (0.36 + 0.16 * fear - 0.14 * effort - 0.3 * joy - 0.1 * cross) * (1 - blink) + 0.26 * blink, R = 0.0175, lid = R * 1.1;
         for (let i = 0; i < 2; i++) {
           const s = i === 0 ? -1 : 1, k = body * LIDS + i * 2; point(0.0735, s * 0.0375, 0.0175); ankle.copy(eye);
           a.copy(face).multiplyScalar(Math.cos(look)).addScaledVector(side, Math.sin(look)); b.crossVectors(a, up); place(eyes, body * 2 + i, ankle, a, up, b, R, R, R);
           a.copy(face).multiplyScalar(Math.cos(upper)).addScaledVector(up, Math.sin(upper)); b.copy(up).multiplyScalar(Math.cos(upper)).addScaledVector(face, -Math.sin(upper)); place(lids, k, ankle, a, b, side, lid, lid, lid * 1.06);
           a.copy(face).multiplyScalar(Math.cos(lower)).addScaledVector(up, -Math.sin(lower)); b.copy(up).multiplyScalar(-Math.cos(lower)).addScaledVector(face, -Math.sin(lower)); place(lids, k + 1, ankle, a, b, down.copy(side).negate(), lid, lid, lid * 1.06);
-          // Alis naik saat takut dan turun ke tengah saat mengerahkan tenaga. Pitanya dibalik supaya melengkung ke atas.
-          const tilt = s * (0.24 * fear - 0.35 * effort) - s * 0.08, c = Math.cos(tilt), sn = Math.sin(tilt); a.copy(up).multiplyScalar(-c).addScaledVector(side, -sn); b.copy(side).multiplyScalar(-c).addScaledVector(up, sn); point(0.0955, s * 0.039, 0.044 + 0.016 * fear - 0.008 * effort); ankle.copy(eye); place(bits, body * BITS + 3 + i, ankle, face, a, b, 0.0055, 0.0055, 0.0225);
+          // Alis naik saat takut, turun ke tengah saat mengerahkan tenaga atau marah, dan miring ke luar saat sedih. Pitanya dibalik supaya melengkung ke atas.
+          const tilt = s * (0.24 * fear + 0.42 * sad - 0.35 * effort - 0.5 * cross - 0.3 * pain) - s * 0.08, c = Math.cos(tilt), sn = Math.sin(tilt); a.copy(up).multiplyScalar(-c).addScaledVector(side, -sn); b.copy(side).multiplyScalar(-c).addScaledVector(up, sn); point(0.0955, s * 0.039, 0.044 + 0.016 * fear + 0.009 * joy + 0.005 * sad - 0.008 * effort - 0.011 * cross - 0.011 * pain); ankle.copy(eye); place(bits, body * BITS + 3 + i, ankle, face, a, b, 0.0055, 0.0055, 0.0225);
         }
-        const open = 0.001 + 0.021 * fear + 0.004 * effort, wide = 0.0265 - 0.007 * fear + 0.004 * effort, t = body * BITS;
-        place(bits, t, point(0.0985, 0, -0.0515 + open * 0.6), face, up, side, 0.0078, 0.0036, wide); place(bits, t + 1, point(0.0975, 0, -0.0575 - open * 0.8), face, up, side, 0.0088, 0.0046, wide * 0.88); place(bits, t + 2, point(0.0965, 0, -0.0543 - open * 0.1), face, up, side, 0.0062, 0.0014 + open, wide * 0.9);
+        // Mulut: rise = seberapa tinggi ujung bibir. Bibir bawah melengkung lebih dalam, jadi tawa terbuka berbentuk mangkuk.
+        const syllable = still ? 0.5 : Math.abs(Math.sin(clock * 9.5 + who * 2.1)) * (0.65 + 0.35 * Math.sin(clock * 3.7 + who)), open = 0.001 + 0.021 * fear + 0.004 * effort + 0.011 * joy * joy + 0.015 * talk * syllable * (1 - fear) + 0.007 * pain;
+        const wide = 0.0265 - 0.007 * fear + 0.004 * effort + 0.008 * joy + 0.005 * pain - 0.003 * sad - 0.004 * talk * syllable, rise = 0.011 * joy - 0.009 * sad - 0.007 * cross - 0.005 * pain - 0.002 * fear, out = 0.0025 * joy, t = body * BITS;
+        const lip = (i, f, u, deep, thick, half, ends) => { place(bits, t + i, point(f + out, 0, u - rise * 0.35), face, up, side, deep, thick, half); bend.array[t + i] = ends / thick; };
+        lip(0, 0.0985, -0.0515 + open * 0.6, 0.0078, 0.0036, wide, rise - open * 0.25); lip(1, 0.0975, -0.0575 - open * 0.8, 0.0088, 0.0046, wide * 0.88, rise + open * 0.75); lip(2, 0.0965, -0.0543 - open * 0.1, 0.0062, 0.002 + open * 0.72, wide * 0.9, rise + open * 0.2);
+        const bite = smooth(0.006, 0.013, open) * Math.max(joy, pain, 0.6 * talk); if (bite > 0.02) lip(TEETH, 0.0972, -0.0532 + open * 0.34, 0.0066, 0.0006 + 0.0034 * bite, wide * 0.74, rise - open * 0.1); else bits.setMatrixAt(t + TEETH, hidden);
         if (wear.flower) place(flowers, body, point(-0.09, 0.055, 0.1), face, up, side, 0.034, 0.034, 0.034); else flowers.setMatrixAt(body, hidden);
         for (const { name, mesh, size } of hatList) { if (!mesh.visible) continue; if (wear.hat !== name) mesh.setMatrixAt(body, hidden); else place(mesh, body, point(size[3], 0, size[4]), face, up, side, size[0], size[1], size[2]); }
       }
       for (const mesh of all) if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+      bend.needsUpdate = true;
     },
   };
 }

@@ -20,7 +20,7 @@ const count = (bits) => { let n = 0; for (let b = bits; b; b &= b - 1) n++; retu
 // ctx: $, t, prefs, save, stored, studio, sound, amount (angka menurut bahasa), clock (menit dan detik), radio, changed (penampilan berubah)
 export function makeCareer(ctx) {
   const { $, t, prefs, studio, sound, amount, clock, radio } = ctx;
-  let trying = null, focus = 0, waveUntil = 0; // trying = barang yang sedang dicoba tetapi belum dibeli
+  let trying = null, focus = 0, cheerUntil = 0; // trying = barang yang sedang dicoba tetapi belum dibeli
   const outfit = () => prefs.wear.map((item, kind) => (trying?.kind === kind ? trying.item : item));
   const nameOf = (kind, item) => t(WearNames[kind][1 + item]);
   const span = (xp) => { const level = progress.levelFor(xp), from = progress.levelXp(level), to = progress.levelXp(level + 1); return { level, part: (xp - from) / (to - from), left: to - xp }; };
@@ -69,7 +69,7 @@ export function makeCareer(ctx) {
   $('buy').addEventListener('click', () => {
     if (!trying) return;
     const { kind, item } = trying, after = progress.buy(prefs.progress, kind * WEAR_PER_KIND + item, today()); if (!after) return;
-    prefs.progress = after; prefs.wear[kind] = item; trying = null; waveUntil = performance.now() + 1800; ctx.save(); sound.bought();
+    prefs.progress = after; prefs.wear[kind] = item; trying = null; cheerUntil = performance.now() + 1800; ctx.save(); sound.bought();
     buildWardrobe(); refocus(kind, item); ctx.changed(outfit());
   });
 
@@ -94,7 +94,7 @@ export function makeCareer(ctx) {
     header, reward, dailyNote, goalText, outfit, buildWardrobe,
     enter() { trying = null; focus = 0; buildWardrobe(); },
     leave() { trying = null; },
-    get waving() { return performance.now() < waveUntil; },
+    get cheering() { return performance.now() < cheerUntil; },
     // Yang sedang dilihat kamera: tinggi titik pandang di badan peraga dan jaraknya, atau rumah untuk atap.
     get view() { return focus === ROOF ? { roof: true, height: 0.7, distance: 10.5 } : focus === HAT ? { height: 1.42, distance: 2.7 } : { height: 1.0, distance: 3.9 }; },
   };

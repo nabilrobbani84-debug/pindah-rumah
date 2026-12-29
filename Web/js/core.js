@@ -22,6 +22,7 @@ export const Cue = { PhaseChanged: 0, SectionReached: 1, EventWarning: 2, EventS
   CalloutStarted: 8, CalloutSuccess: 9, CalloutFailed: 10, CheckpointReset: 11, SnagReleased: 12, Interior: 13, PostCaught: 14, BuffaloUp: 15, HouseCollapsed: 16,
   WeatherComing: 17, WeatherTurned: 18, HazardAimed: 19, HazardLanded: 20, BoulderHit: 21, PlayerStruck: 22, LegDone: 23, LegBegan: 24 };
 export const Inside = { ItemBump: 0, ItemFell: 1, ItemRecovered: 2, FireStarted: 3, FireOut: 4, GrandmaMood: 5, GrandmaFell: 6, GrandmaRescued: 7, GrandmaFainted: 8, GrandmaPraise: 9, GuardStunned: 10 };
+export const Act = { None: 0, Wave: 1, Cheer: 2, Droop: 3, Hammer: 4 }; // gerak tubuh, menurut Gesture di PRFace.h
 export const Event = { None: 0, Chicken: 1, Ducks: 2, Boulder: 3, BridgeSway: 4, PostSnag: 5, RoadBlock: 6, Gust: 7, Coconut: 8 };
 // Kunci teks nama dan pengaruh tiap cuaca, menurut urutan di PRWeather.h.
 export const Weathers = [['Weather.Clear', 'Weather.ClearNote'], ['Weather.Cloudy', 'Weather.CloudyNote'], ['Weather.LightRain', 'Weather.LightRainNote'], ['Weather.HeavyRain', 'Weather.HeavyRainNote'],
@@ -43,7 +44,7 @@ export const K = { Tick: 0, Phase: 1, Where: 2, Balance: 3, Event: 4, Started: 5
   Repair: 13, Fire: 14, Callout: 15, Boost: 16, Snag: 17, Composure: 18, GrandmaPose: 19, GuardStun: 20, GuardTarget: 21, GuardItem: 22, CartX: 23, CartSide: 24,
   Distance: 25, Tilt: 26, Pos: 27, Rot: 30, Vel: 34, MyMode: 37, NearGrip: 38, MyGrip: 39, Stamina: 40, Slip: 41, Load: 42, UpX: 43, UpY: 44, Human: 45, Herd: 46,
   Forecast: 49, Wind: 50, Wash: 51, Topple: 52, Sway: 53, Ruin: 54, Fall: 55, FallPos: 56, FallLeft: 59, Place: 60, Meters: 61, Rest: 62, Failed: 63 };
-export const GRIPS = 80, GRIP_SIZE = 6, GRIP_COUNT = 10, ITEMS = 140, ITEM_SIZE = 10, PLAYERS = 220, PLAYER_SIZE = 7, BODIES = 280, BODY_SIZE = 56, BODY_COUNT = 17, MAX_PLAYERS = 8;
+export const GRIPS = 80, GRIP_SIZE = 6, GRIP_COUNT = 10, ITEMS = 140, ITEM_SIZE = 10, PLAYERS = 220, PLAYER_SIZE = 7, BODIES = 280, BODY_SIZE = 64, BODY_COUNT = 17, MAX_PLAYERS = 8;
 const STATE_SIZE = BODIES + BODY_COUNT * BODY_SIZE;
 
 const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
@@ -146,7 +147,7 @@ export const core = {
   // ahead = sisa waktu yang belum genap satu langkah.
   view(ahead, dt) { wasm.pr_view(core.clock + ahead, dt); const from = wasm.pr_state() >> 3; cell(0); state.set(heap.subarray(from, from + STATE_SIZE)); return state; },
   // Keadaan berisi satu tokoh saja, untuk buildFigures dengan count = 1.
-  doll(which, { x, y, z, yaw, wave = false }, dt) { const out = new Float64Array(BODIES + BODY_SIZE); out.set(doubles(wasm.pr_doll(which, x, y, z, yaw, wave ? 1 : 0, dt), BODY_SIZE), BODIES); return out; },
+  doll(which, { x, y, z, yaw, act = Act.None }, dt) { const out = new Float64Array(BODIES + BODY_SIZE); out.set(doubles(wasm.pr_doll(which, x, y, z, yaw, act, dt), BODY_SIZE), BODIES); return out; },
   state: () => state, // keadaan terakhir tanpa menghitung ulang; dipakai uji
   takeCues() {
     const count = wasm.pr_cue_count(); if (!count) return NOTHING;

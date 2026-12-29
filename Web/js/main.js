@@ -138,6 +138,7 @@ function begin(next, started = null) {
   S = core.view(0, 0);
   if (started) role = (hosting() ? S[PLAYERS + started.slot * PLAYER_SIZE + 1] === 1 : started.members.find((p) => p.slot === started.slot)?.guard) ? 'guard' : 'carrier';
   cam.yaw = guardRole() && human ? 0.5 : 0.12; cam.pitch = guardRole() && human ? -46 : -23;
+  cam.arrive = human;
   $('menu').hidden = human || dressing; $('wardrobe').hidden = !dressing; $('hud').hidden = !human;
   if (human) { sound.start(); sound.pause(false); canvas.focus({ preventScroll: true }); buildTouch(); } else { restStick(); if (document.pointerLockElement) document.exitPointerLock(); }
 }
@@ -425,7 +426,8 @@ function moveCamera(dt, now) {
   } else {
     camera.clearViewOffset();
     const o = PLAYERS + Math.max(0, S[K.Human]) * PLAYER_SIZE, mode = S[K.MyMode]; kit.at(S[o + 3], S[o + 4], S[o + 5], me);
-    if (guardRole()) { pivot.copy(housePos).lerp(me, 0.6); distance = 6.6; pitch = clamp(pitch, -68, -30); cam.pitch = pitch; yaw += houseYaw(); }
+    if (S[K.Phase] === Phase.Finished && !S[K.Failed]) { pivot.copy(housePos); pivot.y -= 0.2; distance = 10.5; pitch = -9; if (!calm) cam.yaw += dt * 0.32; yaw = cam.yaw; } // sorak di tujuan: kamera turun dan berkeliling pelan
+    else if (guardRole()) { pivot.copy(housePos).lerp(me, 0.6); distance = 6.6; pitch = clamp(pitch, -68, -30); cam.pitch = pitch; yaw += houseYaw(); }
     else if (S[K.Phase] === Phase.Broken) { pivot.copy(housePos).lerp(me, 0.3); pivot.y += 0.9; distance = 13.5; } // seluruh puing dan rekan yang membangun terlihat
     else if (mode === Mode.Carrying) {
       pivot.copy(housePos).lerp(me, 0.25); pivot.y += 0.6; distance = 12.5;
@@ -436,7 +438,7 @@ function moveCamera(dt, now) {
     else { pivot.copy(me); pivot.y += 1.35; distance = mode === Mode.Down ? 5 : 6.8; }
   }
   if (aspect < 0.8) { distance *= 1.3; fov = 62; }
-  const k = cam.snap ? 1 : 1 - Math.exp(-7 * dt); cam.pivot.lerp(pivot, k); cam.distance += (distance - cam.distance) * (cam.snap ? 1 : 1 - Math.exp(-3 * dt)); cam.snap = false;
+  const k = cam.snap ? 1 : 1 - Math.exp(-7 * dt); cam.pivot.lerp(pivot, k); cam.distance += (distance - cam.distance) * (cam.snap ? 1 : 1 - Math.exp(-3 * dt)); cam.snap = false; if (cam.arrive) { cam.arrive = false; if (!calm) cam.distance += 9; } // pertandingan dibuka dari jauh, lalu mendekat
   const p = (pitch * Math.PI) / 180; direction.set(Math.cos(p) * Math.cos(yaw), Math.sin(p), Math.cos(p) * Math.sin(yaw));
   eye.copy(cam.pivot).addScaledVector(direction, -cam.distance);
   eye.y = Math.max(eye.y, core.height(eye.x, eye.z) + 0.5, -0.05 + 0.5);
@@ -809,7 +811,7 @@ function frame(stamp) {
   creak -= dt;
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); drawVeil(now); }
-  view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.waving); view.studio.work();
+  view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.cheering); view.studio.work();
   if (draw) { setMood(real); kit.follow(); view.graphics.render(now); }
   if (finishAt && core.clock > finishAt) {
     finishAt = 0;

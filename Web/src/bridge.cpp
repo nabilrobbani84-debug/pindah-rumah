@@ -3,6 +3,7 @@
 // Susunan larik harus sama dengan konstanta di Web/js/core.js.
 #include "PRSim/PRBody.h"
 #include "PRSim/PRBots.h"
+#include "PRSim/PRFace.h"
 #include "PRSim/PRNet.h"
 #include "PRSim/PRProgress.h"
 #include "PRSim/PRSynth.h"
@@ -22,7 +23,7 @@ constexpr double kVillagerSpots[kLevelCount][kVillagers][2] = {
     {{12.0, 4.8}, {32.0, -5.4}, {50.0, -5.4}, {53.0, 5.6}, {89.0, -5.2}, {121.0, 5.4}, {138.0, -5.6}, {173.0, 6.2}}};
 // Tempat dalam satu angka: di bawah kLevelCount level tetap, mulai kLegs etape Tanpa Akhir. Sama dengan legCode di Web/js/core.js.
 constexpr int kLegs = 1000, kLegsPerRoute = kMaxLeg + 1;
-constexpr int kGripsAt = 80, kItemsAt = 140, kPlayersAt = 220, kBodiesAt = 280, kBodySize = 56, kStateSize = kBodiesAt + kBodies * kBodySize;
+constexpr int kGripsAt = 80, kItemsAt = 140, kPlayersAt = 220, kBodiesAt = 280, kBodySize = 64, kStateSize = kBodiesAt + kBodies * kBodySize;
 constexpr int kCueSize = 7, kMaxCues = 64;
 
 struct Figure
@@ -30,7 +31,9 @@ struct Figure
     BodySolver Solver;
     Vec3 LastFeet;
     Vec3 SmoothVel;
-    double Facing = 0.0, Fear = 0.0, Effort = 0.0;
+    double Facing = 0.0;
+    Face Look;
+    Gesture Act = Gesture::None;
 };
 
 // Gerak bebas satu pemain di luar rumah.
@@ -141,7 +144,6 @@ static_assert(sizeof(Progress) == 18 * sizeof(int) && sizeof(TripReport) == 23 *
 
 void Put(double*& Out, const Vec3& V) { *Out++ = V.X; *Out++ = V.Y; *Out++ = V.Z; }
 
-double Toward(double From, double To, double Dt, double Speed) { return From + (To - From) * Clamp(Dt * Speed, 0.0, 1.0); }
 
 // Pemain yang berjalan bebas: percepatan halus dan tidak menembus rintangan, seperti CharacterMovement di Unreal.
 void StepWalker(Walker& W, const PlayerInput& In, const LevelMap& L)
@@ -259,6 +261,14 @@ void ShowOwn(Snapshot& V, double Dt)
     else { Own.Pos.X = Pos.X; Own.Pos.Y = Pos.Y; }
 }
 
+void Pose(BodyInput& In, Gesture Act)
+{
+    In.bWave = Act == Gesture::Wave;
+    In.bCheer = Act == Gesture::Cheer;
+    In.bHammer = Act == Gesture::Hammer;
+    In.Droop = Act == Gesture::Droop ? 1.0 : 0.0;
+}
+
 // Salinan logika tampilan APRCharacter::AnimateBody.
 void AnimatePlayer(int Slot, double Dt, double*& Out)
 {
@@ -267,7 +277,7 @@ void AnimatePlayer(int Slot, double Dt, double*& Out)
     Figure& F = G->Figures[Slot];
     const CarryTuning T;
     BodyInput In;
-    double Fear = 0.0, Effort = 0.0;
+    const Reaction React = ReactPlayer(V, Slot);
     Vec3 Feet = Me.Pos;
     const NetGrip* Grip = nullptr;
     int GripIndex = -1;
@@ -279,8 +289,6 @@ void AnimatePlayer(int Slot, double Dt, double*& Out)
         In.Up = Up;
         In.Ground = [Floor, Up](double X, double Y) { return Floor.Z - ((X - Floor.X) * Up.X + (Y - Floor.Y) * Up.Y) / std::max(Up.Z, 0.5); };
         In.bDown = V.GuardStun > 0.05;
-        Effort = V.GuardTarget != TargetKind::None ? 0.4 : 0.0;
-        Fear = V.Balance == BalanceState::Critical ? 0.8 : 0.0;
         for (int I = 0; I < kItemCount; ++I)
         {
             if (!V.Items[I].bHeld) { continue; }
@@ -288,7 +296,6 @@ void AnimatePlayer(int Slot, double Dt, double*& Out)
             const Vec3 To = Hold - Feet;
             F.Facing = std::atan2(To.Y, To.X);
             In.bHands = true;
-            Effort = 0.9;
             for (int H = 0; H < 2; ++H) { In.Hands[H] = Hold + Vec3(-std::sin(F.Facing), std::cos(F.Facing), 0.0) * (H == 0 ? -0.18 : 0.18); }
         }
     }
@@ -296,7 +303,6 @@ void AnimatePlayer(int Slot, double Dt, double*& Out)
     {
         In.Ground = [](double X, double Y) { return G->ViewLevel.Sample(X, Y).Height; };
         In.bDown = Me.Mode == PlayerMode::Down;
-        Fear = In.bDown ? 1.0 : 0.0;
     }
     if (Grip)
     {
@@ -311,12 +317,9 @@ void AnimatePlayer(int Slot, double Dt, double*& Out)
         F.Facing = bEnd ? std::atan2(-OutDir.Y, -OutDir.X) : V.Rot.Yaw() - Side * 0.75;
         const Vec3 Right(-std::sin(F.Facing), std::cos(F.Facing), 0.0);
         const double Order = Dot(Along, Right) >= 0.0 ? 1.0 : -1.0;
-        In.bHands = true;
+        In.bHands = React.Act != Gesture::Cheer; // sudah sampai: pegangan dilepas untuk bersorak
         In.Hands[0] = Handle - Along * (0.17 * Order);
         In.Hands[1] = Handle + Along * (0.17 * Order);
-        Effort = Clamp(Grip->Load * 0.8 + (1.0 - Grip->Stamina) * 0.5, 0.0, 1.0);
-        Fear = std::max(Fear, Clamp(Grip->Slip * 1.4 - 0.4, 0.0, 1.0));
-        if (V.Balance == BalanceState::Critical) { Fear = std::max(Fear, 0.7); }
     }
     if (Me.Mode != PlayerMode::Inside) { Feet.Z = G->ViewLevel.Sample(Feet.X, Feet.Y).Height; }
 
@@ -328,10 +331,10 @@ void AnimatePlayer(int Slot, double Dt, double*& Out)
     In.Root = Feet;
     In.Yaw = F.Facing;
     In.Vel = {F.SmoothVel.X, F.SmoothVel.Y, 0.0};
-    In.Strain = Effort * 0.8;
-    In.bWave = V.bCallout && Me.Mode == PlayerMode::Free;
-    F.Fear = Toward(F.Fear, Fear, Dt, 6.0);
-    F.Effort = Toward(F.Effort, Effort, Dt, 4.0);
+    Ease(F.Look, React.Look, Dt);
+    F.Act = React.Act == Gesture::Hammer && F.SmoothVel.Length2D() > 0.6 ? Gesture::None : React.Act; // memaku sambil berdiri di tempat
+    In.Strain = F.Act == Gesture::Hammer ? 0.0 : F.Look.Effort * 0.8;
+    Pose(In, F.Act);
     F.Solver.Step(Dt, In);
     const TerrainSample At = G->ViewLevel.Sample(Feet.X, Feet.Y);
     const bool bInside = Me.Mode == PlayerMode::Inside;
@@ -356,8 +359,10 @@ void AnimateGrandma(double Time, double Dt)
     In.bDown = V.GrandmaPoseState == GrandmaPose::OnFloor;
     const Vec3 Floor = In.Root;
     In.Ground = [Floor, Up](double X, double Y) { return Floor.Z - ((X - Floor.X) * Up.X + (Y - Floor.Y) * Up.Y) / std::max(Up.Z, 0.5); };
-    F.Fear = Toward(F.Fear, Clamp(1.1 - V.GrandmaComposure / 80.0, 0.0, 1.0), Dt, 6.0);
-    if (F.Fear > 0.5 && !In.bDown)
+    const Reaction React = ReactGrandma(V);
+    Ease(F.Look, React.Look, Dt);
+    Pose(In, React.Act);
+    if (F.Look.Fear > 0.5 && !In.bDown)
     {
         const double Shake = 0.05 * std::sin(Time * 14.0);
         In.bHands = true;
@@ -374,12 +379,12 @@ bool AnimateVillager(int Index, double Dt)
     const double X = Spot[0], Y = G->ViewLevel.PathY(X) + Spot[1];
     if (std::fabs(V.Pos.X - X) > 60.0) { return false; }
     Figure& F = G->Figures[kMaxPlayers + 1 + Index];
-    const bool bWarn = V.Event != EventType::None && !V.bEventStarted;
+    const Reaction React = ReactVillager(V, std::fabs(V.Pos.X - X));
     BodyInput In;
     In.Root = {X, Y, G->ViewLevel.Sample(X, Y).Height};
     In.Yaw = std::atan2(V.Pos.Y - Y, V.Pos.X - X);
-    In.bWave = std::fabs(V.Pos.X - X) < 16.0;
-    F.Fear = Toward(F.Fear, bWarn ? 0.7 : 0.0, Dt, 6.0);
+    Pose(In, React.Act);
+    Ease(F.Look, React.Look, Dt);
     F.Solver.Step(Dt, In);
     return true;
 }
@@ -389,12 +394,13 @@ void WriteFigure(const Figure& F, bool bVisible, double* Out)
     const BodyPose& P = F.Solver.GetPose();
     Out[0] = bVisible;
     Out[1] = P.Yaw;
-    Out[2] = F.Fear;
-    Out[3] = F.Effort;
+    Out[2] = F.Look.Fear;
+    Out[3] = F.Look.Effort;
     Out[4] = bVisible && F.Solver.FootLanded();
     double* At = Out + 8;
     for (const Vec3* V : {&P.Pelvis, &P.Chest, &P.Neck, &P.Head}) { Put(At, *V); }
     for (const Vec3(*V)[2] : {&P.Shoulder, &P.Elbow, &P.Hand, &P.Hip, &P.Knee, &P.Foot}) { Put(At, (*V)[0]); Put(At, (*V)[1]); }
+    for (const double V : {F.Look.Joy, F.Look.Sad, F.Look.Cross, F.Look.Pain, F.Look.Talk, static_cast<double>(F.Act)}) { *At++ = V; }
 }
 
 int WriteNotes()
@@ -720,13 +726,17 @@ void PR_EXPORT(pr_view)(double Now, double Dt)
 }
 
 // Peraga di luar pertandingan: berdiri di tempat memakai pose yang sama dengan pemain.
-double* PR_EXPORT(pr_doll)(int Which, double X, double Y, double Z, double Yaw, int bWave, double Dt)
+double* PR_EXPORT(pr_doll)(int Which, double X, double Y, double Z, double Yaw, int Act, double Dt)
 {
     Figure& F = Dolls[Which == 1];
     BodyInput In;
     In.Root = {X, Y, Z};
     In.Yaw = Yaw;
-    In.bWave = bWave != 0;
+    F.Act = static_cast<Gesture>(Act);
+    Pose(In, F.Act);
+    Face Want;
+    Want.Joy = Act == 0 ? 0.5 : 1.0;
+    if (Dt > 0.0) { Ease(F.Look, Want, Dt); } else { F.Look = Want; }
     F.Solver.Step(Dt, In);
     WriteFigure(F, true, DollData);
     return DollData;
