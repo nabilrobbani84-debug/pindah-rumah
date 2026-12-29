@@ -135,7 +135,15 @@ export function buildWorld(scene, renderer, textures, materials) {
       const p = puffs[kind];
       for (let i = 0; i < count && p.live.length < 60; i++) p.live.push({ x, y: z, z: y, vx: (Math.random() * 2 - 1) * speed, vy: (0.5 + Math.random()) * speed, vz: (Math.random() * 2 - 1) * speed, life: 0.4 + Math.random() * 0.4, size: size * (0.6 + Math.random() * 0.7) });
     },
-    setDensity(value) { density = value; land?.setDensity(value); },
+    // Terapkan pilihan mutu dari graphics.js.
+    setQuality(gfx) {
+      density = { low: 0.3, medium: 0.65, high: 1 }[gfx.plants]; land?.setDensity(density);
+      const size = { off: 0, low: 1024, medium: 2048, high: 2048, ultra: 4096 }[gfx.shadow]; sun.castShadow = size > 0;
+      if (size && sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    },
+    setHour() {},
+    restore() {},
+    grade(mood) { mood.sun.copy(sky.uniforms.sun.value); mood.haze = scene.fog.density; mood.exposure = 1; mood.shafts.setRGB(0.2, 0.18, 0.14).multiplyScalar(1 - state.cloud); },
     reset() { animals = []; animalsOut = false; fresh = true; for (const f of flocks) f.visible = false; storm.reset(); },
     // S = larik keadaan simulasi.
     update(S, time, dt, camera, focus) {

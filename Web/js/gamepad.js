@@ -47,11 +47,18 @@ export function makePad() {
 }
 
 // Pindahkan fokus ke elemen terdekat pada arah yang diminta.
+// Gamepad tidak bisa membuka daftar pilihan peramban, jadi pilihannya digeser langsung.
+export function turnOption(select, step) {
+  const open = [...select.options].filter((o) => !o.disabled), at = open.findIndex((o) => o.selected), next = open[(at + step + open.length) % open.length];
+  if (next) { select.value = next.value; select.dispatchEvent(new Event('change', { bubbles: true })); }
+}
+
 export function moveFocus(scope, [dx, dy]) {
-  const list = [...scope.querySelectorAll('button, input')].filter((e) => !e.disabled && e.offsetParent !== null), current = document.activeElement;
+  const list = [...scope.querySelectorAll('button, input, select, summary')].filter((e) => !e.disabled && e.offsetParent !== null), current = document.activeElement;
   if (!list.length) return;
   if (!list.includes(current)) { (list.find((e) => e.classList.contains('main')) ?? list[0]).focus(); return; }
   if (dx && current.type === 'range') { if (dx > 0) current.stepUp(); else current.stepDown(); current.dispatchEvent(new Event('input', { bubbles: true })); return; }
+  if (dx && current.tagName === 'SELECT') { turnOption(current, dx); return; }
   const from = current.getBoundingClientRect(), cx = from.x + from.width / 2, cy = from.y + from.height / 2;
   const scroller = current.closest('.scroll'); let best = null, least = Infinity;
   for (const e of list) {

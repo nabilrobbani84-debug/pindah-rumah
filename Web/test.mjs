@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { core, K, STEP, Phase, Mode, BODIES, Sound, Levels, Modes, Medals, Badges, Goals, Weathers, Struck, Cue, WearNames, WearKinds, WEAR_PER_KIND, CHARACTERS, progress } from '../out/web/js/core.js';
 import texts from '../out/web/js/strings.js';
+import { CHOICES, PRESETS, preset, named, lightest, recommend, readGraphics, gpuClass, outputSize, sceneSize, fourK, makeGovernor } from '../out/web/js/quality.js';
 import { defaults, readPrefs, keepRecord, levelOpen, emptyRecord, canPlay, today } from '../out/web/js/prefs.js';
 import { makeRecorder, readGhost } from '../out/web/js/ghost.js';
 import { makePad } from '../out/web/js/gamepad.js';
@@ -51,6 +52,40 @@ for (const team of [4, 5, 8]) {
 const base = defaults(), none = Object.fromEntries(Levels.map((name) => [name, emptyRecord()])), fresh = { xp: 0, coins: 0, trips: 0, badges: 0, owned: 0, levels: 0, dailies: 0, lastDaily: 0, lastGoal: 0, dailyBest: 0 }, clean = { ...base, records: none, progress: fresh };
 for (const saved of [null, 3, 'x', [], {}, { tier: 9, team: 99, character: 42, unlocked: 7, quality: 5, best: null }, { team: 'x', tier: null, volume: 'keras', look: NaN, lang: 'xx', best: [], records: 4 }, { records: { Kampung: { story: 'x', stars: 9, race: -4, raceTeam: 99 }, Lumpur: [], Asing: {} }, level: 1, mode: 7, sky: 8, flash: 'x' }, { progress: 'x', wear: 4 }, { progress: { xp: -5, coins: 'banyak', badges: null, owned: NaN, lastDaily: -9 }, wear: [9, -1, 'x'] }, { progress: [], wear: [1, 1, 1], character: 9 }]) assert.deepEqual(readPrefs(saved, base), clean);
 assert.deepEqual(readPrefs({ lang: 'en', team: 7, tier: 3, unlocked: 2, best: { 1: 9100.4, 2: 1e9, 9: 5 }, name: 'x'.repeat(50), asing: 1 }, base), { ...clean, lang: 'en', team: 7, tier: 2, unlocked: 2, records: { ...none, Kampung: { story: { 1: 9100, 2: 10000 }, stars: 2, race: 0, raceTeam: 0 } }, name: 'x'.repeat(16) }, 'rekor versi lama pindah ke Kampung Halaman');
+
+// Pilihan mutu gambar: simpanan lama dipetakan, isi rusak diabaikan, dan pilihan utuh setelah disimpan dan dibaca.
+{
+  const ultra = preset('ultra'), read = (gfx) => readPrefs({ gfx }, base).gfx;
+  assert.deepEqual(base.gfx, ultra); assert.equal(defaults({ coarse: true }).gfx.preset, 'performance');
+  assert.deepEqual(readPrefs({ quality: 0 }, base).gfx, lightest()); assert.deepEqual(readPrefs({ quality: 1 }, base).gfx, preset('performance')); assert.deepEqual(readPrefs({ quality: 2 }, base).gfx, ultra);
+  for (const wrong of [null, 4, 'x', [], {}, { scale: 9, texture: 'x', dynamic: 1, preset: 'asing' }, { scale: NaN }]) assert.deepEqual(read(wrong), ultra);
+  for (const name of PRESETS) assert.deepEqual(read(JSON.parse(JSON.stringify(preset(name)))), preset(name));
+  for (const [key, list] of Object.entries(CHOICES)) for (const value of list) { const gfx = named({ ...ultra, [key]: value }); assert.deepEqual(read(JSON.parse(JSON.stringify(gfx))), gfx); assert.equal(gfx.preset === 'custom', value !== ultra[key], `${key} ${value}`); }
+  assert.equal(readPrefs({ hour: 'dusk' }, base).hour, 'dusk'); assert.equal(readPrefs({ hour: 'pagi buta' }, base).hour, 'auto');
+  for (const [name, kind] of [['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)', 'none'], ['ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', 'weak'], ['ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)', 'weak'], ['ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11)', 'strong'], ['ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)', 'weak'], ['ANGLE (AMD, AMD Radeon RX 7800 XT Direct3D11)', 'strong'], ['ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11)', 'strong'], ['ANGLE (Apple, ANGLE Metal Renderer: Apple M2)', 'strong'], ['Adreno (TM) 730', 'weak'], ['Mali-G78', 'weak'], ['', 'strong']]) assert.equal(gpuClass(name), kind, name);
+  assert.equal(gpuClass('Apple GPU', true), 'weak'); assert.equal(recommend('none').shadow, 'off'); assert.equal(recommend('weak').preset, 'performance'); assert.equal(recommend('strong').preset, 'ultra');
+  assert(fourK({ coarse: false, limit: 16384 }) && !fourK({ coarse: true, limit: 16384 }) && !fourK({ coarse: false, limit: 2048 }));
+}
+// Ukuran gambar: 4K berarti tepat 3840 x 2160 di layar 16:9, dan tidak pernah melewati batas kartu grafis.
+{
+  const wide = { width: 1920, height: 1080, ratio: 1 }, size = (w, h) => ({ width: w, height: h });
+  assert.deepEqual(outputSize(wide, '2160'), size(3840, 2160)); assert.deepEqual(outputSize(wide, '1440'), size(2560, 1440)); assert.deepEqual(outputSize(wide, '1080'), size(1920, 1080)); assert.deepEqual(outputSize(wide, 'auto'), size(1920, 1080));
+  assert.deepEqual(outputSize({ ...wide, ratio: 2 }, 'auto'), size(3840, 2160)); assert.deepEqual(outputSize({ width: 1080, height: 1920 }, '2160'), size(2160, 3840)); assert.deepEqual(outputSize({ width: 3440, height: 1440 }, '2160').width, 3840);
+  for (const strong of [true, false]) for (const resolution of CHOICES.resolution) for (const [w, h, ratio] of [[1920, 1080, 1], [412, 915, 2.6], [3840, 2160, 1.5], [1024, 1366, 2], [320, 200, 3]]) {
+    const out = outputSize({ width: w, height: h, ratio }, resolution, { strong, limit: 4096 }); assert(Math.max(out.width, out.height) <= 4096 && out.width % 2 === 0 && out.height % 2 === 0, `${resolution} ${w}x${h}`); assert(Math.abs(out.width / out.height / (w / h) - 1) < 0.02, 'perbandingan sisi tetap'); if (resolution === 'auto') assert(out.width * out.height <= 3840 * 2160 * (strong ? 1 : 0.25) * 1.01);
+    for (const scale of [0.5, 1, 2]) { const inner = sceneSize(out, scale, 0.5, 4096); assert(Math.max(inner.width, inner.height) <= 4096); }
+  }
+  assert.deepEqual(sceneSize(size(1920, 1080), 2, 1, 16384), size(3840, 2160)); assert.deepEqual(sceneSize(size(3840, 2160), 0.5, 1), size(1920, 1080));
+}
+// Resolusi dinamis: turun secukupnya di kartu lambat, tetap di tempat sesudahnya, dan tidak mengaburkan gambar bila penghambatnya prosesor.
+{
+  const drive = (cost, seconds) => { const governor = makeGovernor(), path = []; let moves = 0; for (let ms = 0; ms < seconds * 1000;) { const frame = Math.max(16.7, cost(governor.factor, ms)); ms += frame; if (governor.sample(frame)) moves++; path.push(governor.factor); } return { last: path.at(-1), low: Math.min(...path), moves, mean: path.slice(-600).reduce((a, b) => a + b, 0) / Math.min(600, path.length) }; };
+  assert.equal(drive(() => 9, 60).moves, 0, 'perangkat kuat tidak pernah turun');
+  const slow = drive((f) => 4 + 28 * f * f, 180); assert(slow.last >= 0.5 && slow.last <= 0.75, `kartu lambat berhenti di ${slow.last}`); assert(slow.moves <= 16, `tidak naik turun terus, ${slow.moves} kali`);
+  assert.equal(drive(() => 34, 40).last, 1, 'terhambat prosesor: ketajaman dikembalikan');
+  const brief = drive((f, ms) => (ms < 20000 ? 4 + 26 * f * f : 5), 90); assert(brief.low < 0.85 && brief.last === 1, 'naik lagi setelah beban hilang');
+  const odd = makeGovernor(); for (const ms of [NaN, -4, 0, 5000, Infinity]) assert.equal(odd.sample(ms), false);
+}
 
 // Level terkunci tidak bisa dipilih lewat simpanan, dan dua bintang membuka level berikutnya.
 assert.equal(readPrefs({ level: 1 }, base).level, 0); assert.equal(readPrefs({ level: 1, records: { Kampung: { stars: 2 } } }, base).level, 1);
