@@ -111,11 +111,13 @@ export function makeBaker(renderer) {
     renderer.setRenderTarget(null); renderer.autoClear = auto;
   }
   // Pasang hasil bakaran ke bahan yang menyebut nama kumpulannya di userData.set. Mutu rendah hanya memakai warna.
-  const wear = (m) => { const set = sets[m.userData.set]; if (!set) return; const rich = level !== 'low', changed = !!m.normalMap !== rich; m.map = m.face ?? set.map; m.roughness = rich ? 1 : m.userData.rough; m.normalMap = rich ? set.normalMap : null; m.roughnessMap = rich ? set.orm : null; m.aoMap = rich ? set.orm : null; if (changed) m.needsUpdate = true; };
+  // Semua bahan yang pernah dipasangi diingat, karena bahan bersama bisa dibuat sebelum mutunya diketahui atau sedang tidak dipakai level ini.
+  const worn = new Set();
+  const wear = (m) => { const set = sets[m.userData.set]; if (!set) return; if (!worn.has(m)) { worn.add(m); m.addEventListener('dispose', () => worn.delete(m)); } const rich = level !== 'low', changed = !!m.normalMap !== rich; m.map = m.face ?? set.map; m.roughness = rich ? 1 : m.userData.rough; m.normalMap = rich ? set.normalMap : null; m.roughnessMap = rich ? set.orm : null; m.aoMap = rich ? set.orm : null; if (changed) m.needsUpdate = true; };
   return {
     sets, ground: ground.texture, metres: GROUND_METRES, wear,
     get rich() { return level !== 'low'; }, get bytes() { return bytes; },
-    setLevel(next) { if (next === level) return false; level = next; bake(); return true; },
+    setLevel(next) { if (next === level) return false; level = next; bake(); worn.forEach(wear); return true; },
     rebake: bake,
     // Semua bahan yang terpasang di bawah satu simpul.
     dress(root) { const seen = new Set(); root.traverse((o) => { const m = trunkOf(o.material); if (m && !seen.has(m)) { seen.add(m); wear(m); } }); },
