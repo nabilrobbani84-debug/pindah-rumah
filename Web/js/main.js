@@ -734,8 +734,12 @@ function frame(stamp) {
   for (const cue of core.takeCues()) { onCue(cue); party?.cue(cue); }
   for (const cue of heardCues.splice(0)) onCue(cue);
   if (dt > 0) footsteps();
-  moveCamera(dt, now);
-  view.house.update(S, now, stage === 'match' && guardRole(), stage === 'match', dt, view.world.dark); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
+  if (still && !resting) wake(); resting = still; // kekaburan latar menu sempat masuk dulu
+  const draw = !compiling && (!still || now < awakeUntil); // selama jeda gambar terakhir tetap di layar dan kartu grafis beristirahat
+  if (draw) {
+    moveCamera(dt, now);
+    view.house.update(S, now, stage === 'match' && guardRole(), stage === 'match', dt, view.world.dark); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
+  }
 
   const { cloud, rain, gale } = view.world.state, live = stage === 'match'; if (dt > 0) surroundings(dt);
   tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0) + S[K.Topple], 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);
@@ -744,8 +748,7 @@ function frame(stamp) {
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); }
   view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.waving); view.studio.work();
-  if (still && !resting) wake(); resting = still; // kekaburan latar menu sempat masuk dulu
-  setMood(real); if (!compiling && (!still || now < awakeUntil)) view.graphics.render(now); // jeda: gambar terakhir tetap di layar dan kartu grafis beristirahat
+  if (draw) { setMood(real); view.graphics.render(now); }
   if (finishAt && core.clock > finishAt) {
     finishAt = 0;
     if (!live) travel(() => begin('menu'));

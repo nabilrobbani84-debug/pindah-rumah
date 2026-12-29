@@ -57,8 +57,8 @@ export function lighter(gfx, output) {
 }
 // Peringatan sebelum perangkat kewalahan: 'gpu' bila kartunya terlalu lemah untuk pilihan ini, 'memory' bila perkiraan memorinya terlalu besar, atau ''.
 export function risk(gfx, { gpu, bytes, inner, memory = 8 }) {
-  const heavy = inner.width * inner.height > (gpu === 'weak' ? 2.6e6 : 9e6), rich = gfx.ao === 'high' || gfx.post === 'ultra' || gfx.shadow === 'ultra';
-  if (gpu === 'none' ? gfx.shadow !== 'off' || gfx.post !== 'off' : heavy || (gpu === 'weak' && rich)) return 'gpu';
+  const heavy = inner.width * inner.height > ({ none: 1e6, weak: 2.6e6, strong: 9e6 }[gpu]), rich = gfx.ao === 'high' || gfx.post === 'ultra' || gfx.shadow === 'ultra';
+  if (gpu === 'none' ? heavy || gfx.shadow !== 'off' || gfx.post !== 'off' : heavy || (gpu === 'weak' && rich)) return 'gpu';
   return bytes > (gpu === 'strong' ? (memory <= 4 ? 1.2 : 2.2) : 0.7) * 2 ** 30 ? 'memory' : '';
 }
 // 4K asli hanya bila gambar di dalam dan kanvasnya sama-sama memuat 3840 x 2160.
