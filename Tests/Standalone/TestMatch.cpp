@@ -267,3 +267,46 @@ PR_TEST(Match_BotMemutariRumahMenujuPegangannya)
         }
     }
 }
+
+// Bot yang lama gagal mencapai pegangannya mengambil yang terdekat. Dulu pegangan itu langsung dilepas lagi karena berat sebelah,
+// berulang-ulang tanpa henti, dan tim empat orang tidak pernah bisa mengangkat rumah lagi.
+PR_TEST(Match_BotYangLamaTersesatTetapMemegang)
+{
+    for (const bool bLed : {true, false})
+    {
+        for (int Human = 0; Human < kGripCount; ++Human)
+        {
+            for (int Start = 0; Start < kGripCount; ++Start)
+            {
+                if (Start == Human) { continue; }
+                LedTeam T(4, 1, 30.0, false);
+                const HouseCarryingSystem& H = T.Sim.GetHouse();
+                const auto Place = [&](int Id, int Grip) { T.Sim.SetFreePosition(Id, H.WorldPoint(HouseCarryingSystem::GripLocal(Grip, H.GetTuning()))); };
+                Place(0, Human);
+                EXPECT_TRUE(T.Sim.RequestGrab(0, Human));
+                T.Sim.ReleaseFreePosition(0);
+                Place(2, Start);
+                PlayerInput Down; Down.Lift = -1.0;
+                const std::uint32_t Leaders = bLed ? 1u : 0u;
+                const auto Step = [&](bool bLost, const PlayerInput& Lead)
+                {
+                    for (int I = bLed ? 1 : 0; I < 4; ++I)
+                    {
+                        const BotCommand C = T.Bots[size_t(I)].Think(1.0 / 60, T.Sim, Leaders);
+                        if (I == 2 && bLost) { continue; } // perintahnya tidak pernah sampai: ia merasa tersesat
+                        T.Sim.SetInput(I, C.Input);
+                        if (C.Grab >= 0) { T.Sim.RequestGrab(I, C.Grab); }
+                        if (C.bRelease) { T.Sim.RequestRelease(I); }
+                    }
+                    if (bLed) { T.Sim.SetInput(0, Lead); }
+                    T.Sim.Step(1.0 / 60);
+                };
+                for (int I = 0; I < 60 * 30; ++I) { Step(true, Down); }
+                T.Sim.ReleaseFreePosition(2);
+                for (int I = 0; I < 60 * 40; ++I) { Step(false, Want(0.6, 0.0, 1.0)); }
+                if (H.GetState().Pos.X < 33.0) { std::printf("macet: %s orang %d bot dari %d, x %.1f, pemegang %d\n", bLed ? "dipimpin" : "semua bot", Human, Start, H.GetState().Pos.X, H.NumCarriers()); }
+                EXPECT_TRUE(H.GetState().Pos.X > 33.0);
+            }
+        }
+    }
+}

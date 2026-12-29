@@ -11,6 +11,8 @@ constexpr double kYieldRange = 3.0; // meter
 
 int CountBits(std::uint32_t V) { int N = 0; for (; V; V &= V - 1) { ++N; } return N; }
 
+constexpr double kLost = 25.0; // detik tanpa memegang sebelum bot puas dengan pegangan terdekat
+
 // Formasi dianggap berat sebelah bila pindah satu orang memangkas beban terberat sampai di bawah bagian ini.
 constexpr double kLopsided = 0.6;
 
@@ -202,6 +204,8 @@ BotCommand Bot::Think(double Dt, const MatchSim& M, std::uint32_t Humans)
     Noise = Noise * 0.8 + Vec3{Rng.Range(-Amp, Amp), Rng.Range(-Amp, Amp), 0.0} * 0.6;
 
     LostTime = std::max(0.0, LostTime + (P->Mode == PlayerMode::Carrying ? -0.5 : 1.0) * NextThink);
+    if (LostTime > 3.0 * kLost) { LostTime = 0.0; } // yang terdekat pun tidak berhasil: coba lagi tempat yang semestinya
+    bSettled = LostTime > 0.0 && LostTime < 2.0 * kLost && (bSettled || LostTime > kLost);
     const Lead L = ReadLead(M, Humans);
     switch (P->Mode)
     {
@@ -266,13 +270,18 @@ BotCommand Bot::ThinkFree(const MatchSim& M, const Lead& Leader, std::uint32_t H
     const auto Usable = [&](int G) { return !((Reserved >> G) & 1u) && Open(G); };
     for (int I = 0; I < kGripCount && !Usable(Grip); ++I) { Grip = kGripOrder[I]; }
     // Pegangan yang sama tidak kunjung tercapai, misalnya karena sisinya terlalu dekat ke tepi titian: ambil yang terdekat saja.
-    if (LostTime > 25.0)
+    // Yang membuat rumah berat sebelah dihindari dulu, karena akan segera dilepas lagi. Bila yang seimbang pun tidak tercapai, apa saja boleh.
+    if (LostTime > kLost)
     {
+        const std::uint32_t Held = ReadHolders(M, 0u).All;
+        const double Even = WorstShare(H, BestFormation(M, Held, Total));
         double Least = 1e9;
         for (int G = 0; G < kGripCount; ++G)
         {
-            const double Dist = (H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())) - P->Pos).Length2D();
-            if (Usable(G) && Dist < Least) { Least = Dist; Grip = G; }
+            if (!Usable(G)) { continue; }
+            const bool bLopsided = LostTime < 2.0 * kLost && Total >= 3 && kLopsided * WorstShare(H, BestFormation(M, Held | (1u << G), Total)) > Even;
+            const double Dist = (H.WorldPoint(HouseCarryingSystem::GripLocal(G, H.GetTuning())) - P->Pos).Length2D() + (bLopsided ? 1e3 : 0.0);
+            if (Dist < Least) { Least = Dist; Grip = G; }
         }
     }
     if (!Usable(Grip)) { return Out; }
@@ -320,7 +329,7 @@ BotCommand Bot::Follow(const MatchSim& M, const Lead& L, std::uint32_t Humans)
     {
         const std::uint32_t Best = BestFormation(M, Now.Human, Now.Carriers);
         const bool bGoodEnough = CountBits(Now.All) >= Now.Carriers && WorstShare(H, Now.All) < 1.12 * WorstShare(H, Best);
-        if (Best && !bGoodEnough && !((Best >> Grip) & 1u)) { Out.bRelease = true; return Out; }
+        if (Best && !bGoodEnough && !bSettled && !((Best >> Grip) & 1u)) { Out.bRelease = true; return Out; }
     }
     const bool bCallout = M.GetCalloutTime() > 0.0;
     if (L.Want.Lift < -0.5 && !bCallout) { WaitTime = 0.0; return Out; }
