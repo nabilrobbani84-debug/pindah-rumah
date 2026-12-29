@@ -1,6 +1,7 @@
 // Aturan lint versi web. Ditulis penuh di sini supaya tidak perlu memasang paket tambahan selain ESLint.
-const browser = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'performance', 'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'crypto', 'atob', 'btoa', 'console', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'matchMedia', 'addEventListener', 'self', 'Event', 'CustomEvent', 'AudioContext', 'TextDecoder', 'TextEncoder', 'WebAssembly', 'ResizeObserver', 'location', 'Image', 'URL', 'HTMLInputElement', 'PannerNode', 'StereoPannerNode'];
-const node = ['console', 'process', 'URL', 'TextEncoder', 'TextDecoder', 'atob', 'btoa', 'globalThis'];
+const browser = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'performance', 'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'crypto', 'atob', 'btoa', 'console', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'matchMedia', 'addEventListener', 'self', 'Event', 'CustomEvent', 'AudioContext', 'TextDecoder', 'TextEncoder', 'WebAssembly', 'ResizeObserver', 'location', 'Image', 'URL', 'HTMLInputElement', 'PannerNode', 'StereoPannerNode', 'WebSocket', 'globalThis'];
+const node = ['console', 'process', 'URL', 'TextEncoder', 'TextDecoder', 'atob', 'btoa', 'globalThis', 'crypto', 'setTimeout', 'fetch', 'Request', 'Response', 'WebSocket', 'Buffer', 'structuredClone'];
+const worker = ['URL', 'TextEncoder', 'TextDecoder', 'crypto', 'Request', 'Response', 'WebSocketPair', 'WebAssembly', 'console'];
 const names = (list) => Object.fromEntries(list.map((name) => [name, 'readonly']));
 const rules = {
   'no-undef': 'error', 'no-unused-vars': ['error', { args: 'after-used', caughtErrors: 'none' }], 'no-redeclare': ['error', { builtinGlobals: false }], 'no-dupe-keys': 'error', 'no-dupe-args': 'error', 'no-duplicate-case': 'error', 'no-dupe-else-if': 'error',
@@ -10,5 +11,6 @@ const rules = {
 };
 export default [
   { files: ['**/js/*.js'], languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: names(browser) }, linterOptions: { reportUnusedDisableDirectives: 'error' }, rules },
+  { files: ['Server/*.js'], languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: names(worker) }, linterOptions: { reportUnusedDisableDirectives: 'error' }, rules },
   { files: ['**/*.mjs'], languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: names(node) }, linterOptions: { reportUnusedDisableDirectives: 'error' }, rules },
 ];

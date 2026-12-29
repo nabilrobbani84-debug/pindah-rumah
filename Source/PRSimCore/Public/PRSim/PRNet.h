@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <algorithm>
 #include <vector>
 
 #include "PRSim/PRMatch.h"
@@ -64,20 +65,27 @@ PRSIMCORE_API bool DecodeSnapshot(const std::vector<std::uint8_t>& Bytes, Snapsh
 class PRSIMCORE_API InterpolationBuffer
 {
 public:
-    explicit InterpolationBuffer(double InDelay = 0.1, double InTickRate = 60.0) : Delay(InDelay), TickRate(InTickRate) {}
+    // bInSteady untuk jaringan yang bisa tersendat (TCP, ponsel): waktu tampil berjalan tanpa pernah melompat, dan jarak
+    // tunggunya melebar mengikuti kiriman yang paling telat, lalu menyempit perlahan.
+    explicit InterpolationBuffer(double InDelay = 0.1, double InTickRate = 60.0, bool bInSteady = false) : Delay(InDelay), TickRate(InTickRate), bSteady(bInSteady) {}
     void Push(const Snapshot& S, double LocalTime);
     // false bila belum ada data sama sekali.
     bool Sample(double LocalTime, Snapshot& Out) const;
-    void Clear() { Buffer.clear(); bHasOffset = false; }
+    void Clear() { Buffer.clear(); bHasOffset = bPlaying = false; Spread = 0.0; }
     size_t Size() const { return Buffer.size(); }
     int Extrapolations() const { return ExtrapolationCount; }
+    double GetDelay() const { return bSteady ? std::max(Delay, Spread + 0.04) : Delay; } // detik
 
 private:
     double Delay;
     double TickRate;
+    bool bSteady;
     double Offset = 0.0; // waktu server dikurangi waktu lokal, dihaluskan
     bool bHasOffset = false;
+    double Spread = 0.0; // keterlambatan terbesar akhir-akhir ini
     std::vector<Snapshot> Buffer; // terurut menurut Tick
+    mutable double Playhead = 0.0, PlayedAt = 0.0; // tick yang sedang ditampilkan, dan kapan
+    mutable bool bPlaying = false;
     mutable int ExtrapolationCount = 0;
 };
 } // namespace PRSim

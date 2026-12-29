@@ -426,6 +426,7 @@ void InterpolationBuffer::Push(const Snapshot& S, double LocalTime)
     const double Seen = S.Tick / TickRate - LocalTime;
     if (!bHasOffset || std::fabs(Seen - Offset) > 1.0) { Offset = Seen; bHasOffset = true; }
     else { Offset += (Seen - Offset) * (Seen > Offset ? 0.2 : 0.01); }
+    Spread = std::max(std::min(Offset - Seen, 0.4), Spread - 0.0015);
     Buffer.insert(At, S);
     if (Buffer.size() > 32) { Buffer.erase(Buffer.begin()); }
 }
@@ -433,7 +434,17 @@ void InterpolationBuffer::Push(const Snapshot& S, double LocalTime)
 bool InterpolationBuffer::Sample(double LocalTime, Snapshot& Out) const
 {
     if (Buffer.empty()) { return false; }
-    const double Want = (LocalTime + Offset - Delay) * TickRate;
+    double Want = (LocalTime + Offset - GetDelay()) * TickRate;
+    if (bSteady)
+    {
+        // Waktu tampil dikejar dengan mempercepat atau memperlambat sedikit. Saat kiriman terhenti ia menunggu, lalu melanjutkan dari situ.
+        const double Passed = LocalTime - PlayedAt, Gap = (Want - Playhead) / TickRate - Passed;
+        if (!bPlaying || std::fabs(Gap) > 1.0) { Playhead = Want; }
+        else { Playhead = std::max(Playhead, std::min(Playhead + Passed * (1.0 + std::max(-0.25, std::min(0.25, Gap * 2.0))) * TickRate, Buffer.back().Tick + 0.12 * TickRate)); }
+        bPlaying = true;
+        PlayedAt = LocalTime;
+        Want = Playhead;
+    }
     if (Want <= Buffer.front().Tick) { Out = Buffer.front(); return true; }
     if (Want >= Buffer.back().Tick)
     {

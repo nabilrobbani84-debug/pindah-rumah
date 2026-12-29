@@ -109,7 +109,7 @@ struct Game
     PlayerMode ShownMode = PlayerMode::Down;
     bool bShown = false;
 
-    Game(const MatchConfig& C, double Delay) : Sim(C), Buffer(Delay) {}
+    Game(const MatchConfig& C, double Delay, bool bSteady = false) : Sim(C), Buffer(Delay, 60.0, bSteady) {}
 };
 
 Game* G = nullptr;
@@ -422,7 +422,7 @@ MatchMode ToMode(int Mode)
 }
 
 // Sky: cuaca pilihan pemain, atau -1 supaya berganti sepanjang jalan. Rule hanya dibaca Mode Tantangan. Untuk Tanpa Akhir, Level adalah tempat etape pertamanya.
-void NewGame(double Seed, int Level, int Mode, int Rule, int Sky, double Difficulty, double Skill, double Delay)
+void NewGame(double Seed, int Level, int Mode, int Rule, int Sky, double Difficulty, double Skill, double Delay, bool bSteady = false)
 {
     delete G;
     MatchConfig C;
@@ -435,7 +435,7 @@ void NewGame(double Seed, int Level, int Mode, int Rule, int Sky, double Difficu
     C.Seed = static_cast<std::uint64_t>(Seed);
     C.Difficulty = Clamp(Difficulty, 0.0, 1.0);
     C.Sky = Sky >= 0 && Sky < kWeatherCount ? Sky : -1;
-    G = new Game(C, Delay);
+    G = new Game(C, Delay, bSteady);
     G->ViewLevel = Dry = First;
     G->Watching.Place(First);
     for (int I = 0; I < kMaxPlayers; ++I) { G->Bots.emplace_back(I, Skill, C.Seed); }
@@ -589,7 +589,7 @@ int PR_EXPORT(pr_snapshot_len)() { return static_cast<int>(Packet.size()); }
 // ---- Main bersama, sisi tamu
 void PR_EXPORT(pr_guest)(int Slot, int Level)
 {
-    NewGame(1.0, Level, 0, 0, -1, 0.5, 0.8, 0.15);
+    NewGame(1.0, Level, 0, 0, -1, 0.5, 0.8, 0.12, true);
     G->bGuest = true;
     G->Human = ValidSlot(Slot) ? Slot : 0;
 }
