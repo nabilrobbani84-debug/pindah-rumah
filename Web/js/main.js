@@ -423,7 +423,7 @@ function applyGraphics() {
   }
 }
 // Peramban ponsel mengirim banyak perubahan ukuran saat bilah alamatnya bergerak; semua bidang gambar cukup dibuat ulang sekali setelahnya.
-let resizeAt = 0, awakeUntil = 0, compiling = null, scriptMs = 0;
+let resizeAt = 0, awakeUntil = 0, resting = false, compiling = null, scriptMs = 0;
 addEventListener('resize', () => { resizeAt = last / 1000 + 0.12; });
 // Selama permainan dijeda gambar tidak digambar ulang, kecuali sebentar setelah ada yang berubah.
 function wake() { awakeUntil = last / 1000 + 1.5; }
@@ -442,12 +442,12 @@ const mega = (bytes) => Math.round(bytes / 1048576).toLocaleString(locale());
 const monitor = makeMonitor(), CAUSE = { shader: 'Web.CauseShader', loading: 'Web.CauseLoading', script: 'Web.CauseScript', graphics: 'Web.CauseGraphics' }, BLOCK = { '': 'Web.BlockNone', gpu: 'Web.BlockGpu', cpu: 'Web.BlockCpu', limit: 'Web.BlockLimit' };
 let statsAt = 0, heapAt = 0, heapBytes = 0, advice = null, refused = false, counted = null;
 function watch(ms, now) {
-  const { graphics, world } = view, idle = !!compiling || !!trip || stage !== 'match' || paused || $('results').open;
+  const { graphics, world } = view, halted = paused || $('results').open, idle = !!compiling || !!trip || stage !== 'match';
   if (now > heapAt) { monitor.heap(heapBytes = performance.memory?.usedJSHeapSize ?? 0, 5000); heapAt = now + 5; if (stage === 'match' && !world.pending && counted !== shape) { counted = shape; monitor.level(match.level, graphics.objects()); } }
-  monitor.frame(ms, scriptMs, graphics.gpuMs, graphics.programs, idle || world.preparing);
+  if (!halted) monitor.frame(ms, scriptMs, graphics.gpuMs, graphics.programs, idle || world.preparing); // saat dijeda tidak ada yang digambar, jadi tidak dinilai
   graphics.showStats = prefs.stats || monitor.strained; // waktu kartu grafis baru diukur ketika ada gunanya
   if (prefs.gfx.policy === 'adaptive') { if (monitor.strained) world.relief = true; else if (monitor.easy) world.relief = false; } else world.relief = false;
-  if (monitor.struggling && !advice && !refused && !idle) suggest(monitor.bottleneck);
+  if (monitor.struggling && !advice && !refused && !idle && !halted) suggest(monitor.bottleneck);
   if (now < statsAt) return; statsAt = now + 0.5; if ($('settings').open) showSizes();
   $('stats').hidden = !prefs.stats; if (!prefs.stats) return;
   const s = graphics.stats(), r = monitor.read(), short = (value) => comma(value.toFixed(1)), leak = monitor.leak;
@@ -744,6 +744,7 @@ function frame(stamp) {
   if (creak <= 0 && live && S[K.Balance] !== 0) { const stress = clamp(1.1 - S[K.Stability], 0.1, 1); creak = (0.7 + Math.random() * 0.9) / (0.4 + stress); sound.play(Math.random() < 0.5 ? Sound.WoodCreak : Sound.BambooRub, S[K.Pos], S[K.Pos + 1], S[K.Pos + 2], 0.25 + 0.6 * stress); }
   if (live) { updateHud(now); placeTags(); }
   view.studio.stand(stage === 'wardrobe', clamp(real, 0, 0.1), career.waving); view.studio.work();
+  if (still && !resting) wake(); resting = still; // kekaburan latar menu sempat masuk dulu
   setMood(real); if (!compiling && (!still || now < awakeUntil)) view.graphics.render(now); // jeda: gambar terakhir tetap di layar dan kartu grafis beristirahat
   if (finishAt && core.clock > finishAt) {
     finishAt = 0;

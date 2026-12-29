@@ -54,12 +54,13 @@ export function surface(baker, { color, roughness = 0.9, metalness = 0, set = nu
 }
 // three.js menyimpan satu program per bahan. Bila satu bahan dipakai bergantian oleh benda biasa, benda berulang, dan benda berulang
 // yang berwarna, kunci programnya disusun ulang di setiap pergantian, di setiap frame. Karena itu tiap jenis memakai bayangan bahannya
-// sendiri: isinya tetap dibaca dari bahan asal, jadi mengubah bahan asal mengubah semuanya.
+// sendiri: isinya tetap dibaca dari bahan asal, jadi mengubah bahan asal mengubah semuanya. Nomornya pecahan dari nomor bahan asal, karena
+// three.js mengurutkan gambar menurut nomor bahan: tanah yang mahal harus tetap digambar sesudah benda yang menutupinya.
 const shades = new WeakMap(), depths = {};
 function shade(trunk, kind) {
   let mine = shades.get(trunk);
   if (!mine) { shades.set(trunk, (mine = {})); trunk.addEventListener('dispose', () => { for (const s of Object.values(mine)) s.dispatchEvent({ type: 'dispose' }); }); }
-  return (mine[kind] ??= Object.create(trunk, { id: { value: new T.Material().id }, uuid: { value: T.MathUtils.generateUUID() }, trunk: { value: trunk }, _listeners: { value: undefined, writable: true }, needsUpdate: { set(on) { trunk.needsUpdate = on; } } }));
+  return (mine[kind] ??= Object.create(trunk, { id: { value: trunk.id + (kind === 'many' ? 0.25 : 0.5) }, uuid: { value: T.MathUtils.generateUUID() }, trunk: { value: trunk }, _listeners: { value: undefined, writable: true }, needsUpdate: { set(on) { trunk.needsUpdate = on; } } }));
 }
 // Panggil sekali setelah benda-benda di bawah root selesai dibuat.
 export function settle(root) {
@@ -128,6 +129,21 @@ export function merged(parts) {
 export function assetObject(name, materials) {
   const group = new T.Group();
   for (const { material, geometry } of assetParts(name)) { const mesh = new T.Mesh(geometry, materials[material]); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
+  return group;
+}
+
+// Satukan semua bagian di dalam group yang tidak pernah bergerak terhadapnya menjadi satu bentuk per bahan, jadi digambar dengan satu panggilan.
+export function weld(group) {
+  group.updateMatrixWorld(true); const inverse = group.matrixWorld.clone().invert(), piles = new Map();
+  group.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; const pile = piles.get(o.material); if (pile) pile.push(o); else piles.set(o.material, [o]); });
+  for (const [material, meshes] of piles) {
+    if (meshes.length < 2) continue;
+    const sources = meshes.map((o) => o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld))), out = new T.BufferGeometry(), total = sources.reduce((n, g) => n + g.attributes.position.count, 0), index = new Uint32Array(sources.reduce((n, g) => n + g.index.count, 0));
+    for (const [name, first] of Object.entries(sources[0].attributes)) { const all = new first.array.constructor(total * first.itemSize); let at = 0; for (const g of sources) { all.set(g.attributes[name].array, at); at += g.attributes[name].array.length; } out.setAttribute(name, new T.BufferAttribute(all, first.itemSize, first.normalized)); }
+    let at = 0, base = 0; for (const g of sources) { for (const i of g.index.array) index[at++] = i + base; base += g.attributes.position.count; }
+    out.setIndex(new T.BufferAttribute(index, 1)); const mesh = new T.Mesh(out, material); mesh.castShadow = mesh.receiveShadow = true; for (const o of meshes) o.removeFromParent(); group.add(mesh);
+  }
+  for (const child of [...group.children]) if (child.isGroup && !child.children.length) child.removeFromParent();
   return group;
 }
 

@@ -1,7 +1,7 @@
 // Rumah yang dipindahkan: badan, atap, perabot, penanda pegangan, api, dan tampilan potongan untuk penjaga.
 import * as T from 'three';
 import { core, K, ITEMS, ITEM_SIZE, GRIPS, GRIP_SIZE, GRIP_COUNT, Mode } from './core.js';
-import { at, setTurn, yawTurn, matrix, assetObject, assetParts, linear, between, clamp, twin, surface, metreUV, scaleUV, instanced, HOME_LIGHTS } from './kit.js';
+import { at, setTurn, yawTurn, matrix, assetObject, assetParts, linear, between, clamp, twin, surface, metreUV, scaleUV, weld, instanced, HOME_LIGHTS } from './kit.js';
 
 const FLOOR = -0.6, ITEM_ASSETS = ['SM_Lemari', 'SM_Kompor', 'SM_Meja', 'SM_Kursi', 'SM_Kursi', 'SM_AlatDapur', 'SM_Tempayan', 'SM_FotoKeluarga'];
 
@@ -30,7 +30,7 @@ export function buildHouse(scene, materials, textures, baker) {
     for (const x of [-1.775, 1.775]) add(roof, 'SM_Jendela', x, side * 1.97, 0.04);
     add(roof, 'SM_Jendela', 0, side * 1.97, 0.04, 0, [1.278, 1, 1]);
   }
-  add(roof, 'SM_Pintu', 2.48, 0.52, FLOOR, Math.PI / 2);
+  add(roof, 'SM_Pintu', 2.48, 0.52, FLOOR, Math.PI / 2); weld(roof);
   // Tangga dilepas dan diikat mendatar di bawah lantai selama rumah berpindah.
   const stairs = add(root, 'SM_Tangga', -0.9, 0, 0);
   stairs.position.y = -1.42; stairs.rotation.set(0, 0, -Math.atan(0.78)); stairs.position.x = -0.9 - 0.45;

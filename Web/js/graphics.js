@@ -158,6 +158,8 @@ export async function buildGraphics(renderer, scene, camera, { coarse = false } 
         if (present) { present.uniforms.time.value = time; present.uniforms.grain.value = cinema ? 0.02 : 0; }
         composer.render(0);
       },
+      // Efek yang baru menyala nanti, seperti berkas cahaya dan kabur gerak, dijalankan sekali supaya programnya sudah siap.
+      warm() { for (const pass of [shafts, focus, motion]) pass?.render(renderer, composer.renderTarget1, main); renderer.setRenderTarget(null); },
       dispose() { middle.visible = false; behind.on.value = 0; behind.color.value = behind.depth.value = null; for (const pass of composer.passes) pass.dispose(); composer.dispose(); main.depthTexture.dispose(); copy?.depthTexture.dispose(); for (const g of garbage) g.dispose(); },
     };
   }
@@ -190,7 +192,7 @@ export async function buildGraphics(renderer, scene, camera, { coarse = false } 
       const changed = [], small = chain ? new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }) : null;
       scene.traverse((o) => { if (o.isLight || o === middle) return; if (!o.visible || o.frustumCulled) changed.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
       renderer.setRenderTarget(small); if (!small) { renderer.setScissorTest(true); renderer.setScissor(0, 0, 4, 4); }
-      renderer.render(scene, camera); renderer.setScissorTest(false); renderer.setRenderTarget(null); small?.dispose();
+      renderer.render(scene, camera); renderer.setScissorTest(false); renderer.setRenderTarget(null); small?.dispose(); chain?.warm();
       for (const [o, visible, culled] of changed) { o.visible = visible; o.frustumCulled = culled; }
     },
     render(time) {
