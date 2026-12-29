@@ -1,6 +1,6 @@
 // Tokoh: posenya dihitung BodySolver di PRSimCore, di sini hanya dibalut bentuk, warna, dan mimik.
 import * as T from 'three';
-import { BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
+import { K, BODIES, BODY_SIZE, BODY_COUNT, MAX_PLAYERS } from './core.js';
 import { linear, between, merged, assetParts, surface, scaleUV, smooth, clamp, matrix, LOOKS } from './kit.js';
 
 const SHIRTS = [[0.55, 0.12, 0.08], [0.1, 0.35, 0.3], [0.7, 0.48, 0.1], [0.16, 0.2, 0.45], [0.35, 0.1, 0.32], [0.65, 0.62, 0.55], [0.12, 0.12, 0.14], [0.2, 0.42, 0.12],
@@ -120,15 +120,18 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
   const hands = [true, false].map((mirror) => make(handShape(mirror), soft({ vertexColors: true }), 1)), feet = [true, false].map((mirror) => make(footShape(mirror), soft({ vertexColors: true }), 1));
   const blossom = merged([[ball(), linear(0.8, 0.5, 0.03), lump(0, 0, 0, 0.35)], ...[0, 1, 2, 3, 4].map((i) => [ball(), linear(0.95, 0.86, 0.8), matrix(new T.Vector3(-0.1, 0.62 * Math.cos(i * 1.2566), 0.62 * Math.sin(i * 1.2566)), new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), i * 1.2566), new T.Vector3(0.18, 0.55, 0.36))])]), flowers = make(blossom, soft({ vertexColors: true }), 1);
   const hats = Object.fromEntries(Object.entries(hatShapes(profile)).map(([name, shape]) => { const material = soft({ roughness: 0.82, map: name === 'caping' ? textures.thatch : null }); material.vertexColors = !!shape.attributes.color; if (name === 'kerudung' || name === 'daun') material.side = T.DoubleSide; if (name === 'wajan') { material.roughness = material.userData.rough = 0.45; material.metalness = 0.4; } return [name, make(shape, material, 1)]; }));
+  for (const mesh of [eyes, lids, bits, flowers, ...hands]) mesh.castShadow = false;
   const hidden = new T.Matrix4().makeScale(0, 0, 0);
 
-  const wears = [];
+  const wears = [], paints = [], slots = []; let shown = '';
   // hat = kunci HATS atau kosong; bun = rambut disanggul.
   const dress = (body, { shirt, sarong, skin, hat = '', hair, bun = false, flower = false, beard = false, sleepy = false }) => {
-    wears[body] = { hat, bun, flower, beard, sleepy }; const paint = (mesh, colors) => colors.forEach((c, i) => mesh.setColorAt(body * mesh.userData.per + i, c)), strand = hair.clone().multiplyScalar(1.5), lip = skin.clone().multiply(new T.Color(0.88, 0.6, 0.56)), brow = hair.clone().multiplyScalar(0.8);
-    paint(limbs, Array(LIMBS).fill(skin)); paint(sleeves, [shirt, shirt]); paint(torsos, [shirt]); paint(skirts, [sarong]); paint(heads, [skin]); paint(lids, Array(LIDS).fill(skin)); paint(bits, [lip, lip, linear(0.05, 0.012, 0.01), brow, brow]); paint(hairs, Array(HAIRS).fill(strand));
-    for (const mesh of [...hands, ...feet]) paint(mesh, [skin]); paint(eyes, [WHITE, WHITE]); paint(flowers, [WHITE]);
-    for (const [name, mesh] of Object.entries(hats)) paint(mesh, [HAT_COLORS[name] ?? WHITE]);
+    wears[body] = { hat, bun, flower, beard, sleepy }; const strand = hair.clone().multiplyScalar(1.5), lip = skin.clone().multiply(new T.Color(0.88, 0.6, 0.56)), brow = hair.clone().multiplyScalar(0.8);
+    paints[body] = (paint) => {
+      paint(limbs, Array(LIMBS).fill(skin)); paint(sleeves, [shirt, shirt]); paint(torsos, [shirt]); paint(skirts, [sarong]); paint(heads, [skin]); paint(lids, Array(LIDS).fill(skin)); paint(bits, [lip, lip, linear(0.05, 0.012, 0.01), brow, brow]); paint(hairs, Array(HAIRS).fill(strand));
+      for (const mesh of [...hands, ...feet]) paint(mesh, [skin]); paint(eyes, [WHITE, WHITE]); paint(flowers, [WHITE]);
+      for (const [name, mesh] of Object.entries(hats)) paint(mesh, [HAT_COLORS[name] ?? WHITE]);
+    }; shown = '';
   };
   const HAT_COLORS = { caping: linear(0.8, 0.62, 0.32), songkok: linear(0.02, 0.02, 0.028), passapu: linear(0.5, 0.04, 0.05), kerudung: linear(0.62, 0.16, 0.3) }, WHITE = new T.Color(1, 1, 1), grey = linear(0.62, 0.62, 0.62);
   const tone = (i) => linear(0.42, 0.235, 0.13).multiplyScalar(0.8 + 0.09 * (i % 5)), black = linear(0.018, 0.013, 0.012);
@@ -151,19 +154,21 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
 
   return {
     // looks[i] = tokoh untuk pemain i, wear[i] = isi lemari yang dipakainya.
-    setLooks(looks, wear = []) { looks.slice(0, count).forEach((look, i) => wearLook(i, look, wear[i])); for (const mesh of all) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; for (const [name, mesh] of Object.entries(hats)) mesh.visible = wears.some((w) => w.hat === name); flowers.visible = wears.some((w) => w.flower); },
+    setLooks(looks, wear = []) { looks.slice(0, count).forEach((look, i) => wearLook(i, look, wear[i])); for (const [name, mesh] of Object.entries(hats)) mesh.visible = wears.some((w) => w.hat === name); flowers.visible = wears.some((w) => w.flower); },
     head: (S, body, out) => { const o = BODIES + body * BODY_SIZE + 8 + 9; return out.set(S[o], S[o + 2], S[o + 1]); },
     // clock hanya untuk napas, kedipan, dan lirikan; posenya tetap dari simulasi.
     update(S, clock = still ? 1.5 : performance.now() / 1000) {
-      for (let body = 0; body < count; body++) {
-        const o = BODIES + body * BODY_SIZE;
-        if (!S[o]) { for (const mesh of all) for (let i = 0; i < mesh.userData.per; i++) mesh.setMatrixAt(body * mesh.userData.per + i, hidden); continue; }
-        const yaw = S[o + 1], fear = S[o + 2], effort = S[o + 3], wear = wears[body];
+      // Hanya tokoh yang ada dan dekat dengan rumah yang digambar; mereka mengisi tempat dari depan supaya sisanya tidak dihitung.
+      slots.length = 0; for (let body = 0; body < count; body++) { const o = BODIES + body * BODY_SIZE; if (S[o] && (count === 1 || Math.hypot(S[o + 8] - S[K.Pos], S[o + 9] - S[K.Pos + 1]) < 80)) slots.push(body); }
+      if (shown !== slots.join()) { shown = slots.join(); slots.forEach((who, slot) => paints[who]((mesh, colors) => colors.forEach((c, i) => mesh.setColorAt(slot * mesh.userData.per + i, c)))); for (const mesh of all) { mesh.count = slots.length * mesh.userData.per; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; } }
+      for (let body = 0; body < slots.length; body++) {
+        const who = slots[body], o = BODIES + who * BODY_SIZE;
+        const yaw = S[o + 1], fear = S[o + 2], effort = S[o + 3], wear = wears[who];
         for (let i = 0; i < 16; i++) joints[i].set(S[o + 8 + i * 3], S[o + 10 + i * 3], S[o + 9 + i * 3]);
         const pelvis = joints[Where.Pelvis], chest = joints[Where.Chest], neck = joints[Where.Neck], head = joints[Where.Head];
         forward.set(Math.cos(yaw), 0, Math.sin(yaw));
         // Napas: makin berat bebannya, makin dalam dan cepat.
-        const l = body * LIMBS, breath = 1 + (0.012 + 0.02 * effort + 0.012 * fear) * Math.sin(clock * (1.7 + 0.35 * (body % 3)) * (effort > 0.35 ? 2 : 1) + body * 2);
+        const l = body * LIMBS, breath = 1 + (0.012 + 0.02 * effort + 0.012 * fear) * Math.sin(clock * (1.7 + 0.35 * (who % 3)) * (effort > 0.35 ? 2 : 1) + who * 2);
         along(torsos, body, axis.lerpVectors(pelvis, chest, -0.12).clone(), eye.lerpVectors(chest, neck, 0.75).clone(), 0.125 * breath, 0.185 * (0.5 + 0.5 * breath));
         // Sarung mengikuti kedua lutut supaya tetap menutup paha saat melangkah, jongkok, dan duduk.
         const knees = a.addVectors(joints[Where.Knee], joints[Where.Knee + 1]).multiplyScalar(0.5).clone(), spread = joints[Where.Knee].distanceTo(joints[Where.Knee + 1]);
@@ -188,7 +193,7 @@ export function buildFigures(scene, textures, baker, { count = BODY_COUNT, still
         if (wear.bun && !covered) place(hairs, h + 1, point(-0.115, 0, 0.055), face, up, side, 0.045, 0.045, 0.05); else hairs.setMatrixAt(h + 1, hidden);
         if (wear.beard) place(hairs, h + 2, point(0.072, 0, -0.1), face, up, side, 0.036, 0.055, 0.05); else hairs.setMatrixAt(h + 2, hidden);
         // Mata: kelopak berkedip, membelalak saat takut, dan menyipit saat menahan beban; bola mata sesekali melirik.
-        const beat = 3.1 + 0.7 * (body % 4), phase = (clock + body * 1.37) % beat, blink = still || phase > 0.17 ? 0 : Math.sin((Math.PI * phase) / 0.17), look = still ? 0 : 0.24 * Math.sin(Math.floor(clock * 0.55 + body * 0.37) * 12.9898) * (1 - effort);
+        const beat = 3.1 + 0.7 * (who % 4), phase = (clock + who * 1.37) % beat, blink = still || phase > 0.17 ? 0 : Math.sin((Math.PI * phase) / 0.17), look = still ? 0 : 0.24 * Math.sin(Math.floor(clock * 0.55 + who * 0.37) * 12.9898) * (1 - effort);
         const upper = (0.44 + 0.5 * fear - 0.26 * effort - (wear.sleepy ? 0.36 : 0)) * (1 - blink) - 0.28 * blink, lower = (0.36 + 0.16 * fear - 0.14 * effort) * (1 - blink) + 0.26 * blink, R = 0.0175, lid = R * 1.1;
         for (let i = 0; i < 2; i++) {
           const s = i === 0 ? -1 : 1, k = body * LIDS + i * 2; point(0.0735, s * 0.0375, 0.0175); ankle.copy(eye);

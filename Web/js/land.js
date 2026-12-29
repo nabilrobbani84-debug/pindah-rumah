@@ -90,11 +90,13 @@ export function makeStock(textures, materials, plants, baker, water) {
   const plain = (color, roughness = 0.9, set = null, more = {}) => surface(baker, { color, roughness, set, metric: true, ...more });
   const pole = new T.CylinderGeometry(1, 1, 1, 12);
   pole.userData.shared = true;
-  return { textures, materials, plants, baker, water, pole, plain, bark: plain(0x7d6550, 0.95, 'bark'), wood: plain(0x7a553a, 0.85, 'woodOld'), stone: plain(0x92928b, 0.9, 'stone'), bamboo: plain(0xc9b464, 0.5, 'bamboo'), rope: plain(0xc4a972, 0.95, 'thatch') };
+  // Rumpun dipakai semua level: padi, rumput, dan gelagah.
+  const tufts = { rice: grassTuft({ blades: 11, height: 0.95, width: 0.03, spread: 0.34, bottom: linear(0.07, 0.13, 0.02), top: linear(0.42, 0.46, 0.09), seed: 9, segments: 2 }), tuft: grassTuft({ blades: 7, height: 0.34, width: 0.02, spread: 0.2, bottom: linear(0.055, 0.1, 0.018), top: linear(0.24, 0.34, 0.06), segments: 2 }), reed: grassTuft({ blades: 12, height: 1.15, width: 0.03, spread: 0.5, bottom: linear(0.06, 0.1, 0.02), top: linear(0.3, 0.34, 0.09), seed: 4 }) };
+  return { textures, materials, plants, baker, water, pole, tufts, plain, bark: plain(0x7d6550, 0.95, 'bark'), wood: plain(0x7a553a, 0.85, 'woodOld'), stone: plain(0x92928b, 0.9, 'stone'), bamboo: plain(0xc9b464, 0.5, 'bamboo'), rope: plain(0xc4a972, 0.95, 'thatch') };
 }
 
 export function buildLand(level, stock, weather) {
-  const { textures, baker, water, materials, plants, pole, plain } = stock, theme = THEMES[level], shape = core.shape(), obstacles = core.obstacles(), features = core.features();
+  const { textures, baker, water, materials, plants, pole, plain, tufts: { rice, tuft, reed } } = stock, theme = THEMES[level], shape = core.shape(), obstacles = core.obstacles(), features = core.features();
   const root = new T.Group(), random = randomFrom(2024), thinned = [], canopies = [], flags = [], lampSpots = [], homeSpots = [], updates = [], owned = new Set();
   const own = (material) => { owned.add(material); return material; }, add = (...objects) => root.add(...objects), floor = (x, y) => groundHeight(theme, shape, x, y);
   const soil = own(groundMaterial(baker, weather)); add(buildGround(soil, theme, shape, features));
@@ -121,7 +123,6 @@ export function buildLand(level, stock, weather) {
   const keep = (mesh) => { mesh.userData.full = mesh.count; thinned.push(mesh); add(mesh); };
   const scatter = (geometry, list) => { if (!list.length) return; const mesh = plants.grove(geometry, plants.blades, shuffled(list), { cast: false, vary: 0.14 }); mesh.userData.full = list.length; thinned.push(mesh); add(mesh); };
   const place = (x, y, low = 0.8, high = 1.2) => { const size = mix(low, high, random()); return matrix(at(x, y, floor(x, y) - 0.015), yawTurn(random() * 6.28), new T.Vector3(mix(0.85, 1.15, random()), size, mix(0.85, 1.15, random()))); };
-  const rice = grassTuft({ blades: 13, height: 0.95, width: 0.026, spread: 0.34, bottom: linear(0.07, 0.13, 0.02), top: linear(0.42, 0.46, 0.09), seed: 9 }), tuft = grassTuft({ blades: 7, height: 0.34, width: 0.02, spread: 0.2, bottom: linear(0.055, 0.1, 0.018), top: linear(0.24, 0.34, 0.06), segments: 2 }), reed = grassTuft({ blades: 12, height: 1.15, width: 0.03, spread: 0.5, bottom: linear(0.06, 0.1, 0.02), top: linear(0.3, 0.34, 0.09), seed: 4 });
   if (shape.find('RiceField')) for (let from = 23; from < 57; from += 8.5) {
     const list = [];
     for (let x = from + 0.5; x < Math.min(57, from + 8.1); x += 0.42) for (const side of [-1, 1]) for (let off = 4.6; off < 22; off += 0.4) {
@@ -221,7 +222,7 @@ export function buildLand(level, stock, weather) {
     homeSpots.push(at(4.4, 0, -0.2).applyMatrix4(base));
   }
   const windows = instanced(new T.PlaneGeometry(1, 1), materials.glow, lights, { cast: false, receive: false }); windows.renderOrder = 2; if (lights.length) add(windows);
-  for (const [name, list] of Object.entries(homes)) add(assetInstances(name, materials, list));
+  for (const [name, list] of Object.entries(homes)) add(assetInstances(name, materials, list, { cast: name !== 'SM_Rumah_Ukiran_Jauh' && name !== 'SM_Jendela' }));
 
   // Titik tujuan: umpak batu dan umbul-umbul.
   const pads = [], poles = [], goal = shape.goal, goalY = core.path(goal), flagMaterials = [0xc2185b, 0xf2b632, 0x0f7a5a, 0xc2185b].map((color) => own(new T.MeshStandardMaterial({ color, roughness: 0.85, side: T.DoubleSide })));
@@ -259,7 +260,7 @@ export function buildLand(level, stock, weather) {
       if (random() < 0.8) pebbles.push(matrix(at(x, y, floor(x, y) + 0.01), yawTurn(random() * 6.28), new T.Vector3(1, 0.62, 0.8).multiplyScalar(0.05 + 0.2 * random() ** 3))); else if (h > -0.12 && look !== SEA && off > 6) reeds.push(place(x, y, 0.7, 1.3));
     }
     for (const list of chunks(bushes)) keep(plants.bushes(shuffled(list))); for (const list of chunks(ferns)) keep(plants.ferns(shuffled(list))); for (const list of chunks(bananas)) add(plants.bananas(list)); for (const list of chunks(reeds)) scatter(reed, list);
-    if (pebbles.length) { const stone = new T.IcosahedronGeometry(1, 2), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { const v = new T.Vector3().fromBufferAttribute(p, i), k = 1 + 0.1 * Math.sin(v.x * 3 + 1) + 0.08 * Math.sin(v.z * 4 + v.y * 3); p.setXYZ(i, v.x * k, v.y * k, v.z * k); } stone.computeVertexNormals(); for (const list of chunks(pebbles)) keep(plants.grove(stone, stock.stone, shuffled(list), { vary: 0.22 })); }
+    if (pebbles.length) { const stone = new T.IcosahedronGeometry(1, 2), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { const v = new T.Vector3().fromBufferAttribute(p, i), k = 1 + 0.1 * Math.sin(v.x * 3 + 1) + 0.08 * Math.sin(v.z * 4 + v.y * 3); p.setXYZ(i, v.x * k, v.y * k, v.z * k); } stone.computeVertexNormals(); for (const list of chunks(pebbles)) keep(plants.grove(stone, stock.stone, shuffled(list), { cast: false, vary: 0.22 })); }
   }
 
   // Papan mengikuti ayunan simulasi; tiang dan tali pegangan diam.
