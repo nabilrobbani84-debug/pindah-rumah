@@ -5,7 +5,7 @@ import { at, between, yawTurn, clamp, mix, smooth } from './kit.js';
 
 const RADIUS = { [Falling.Lightning]: 4.5, [Falling.Coconut]: 1.6 }, WARNING = { [Falling.Lightning]: 3.2, [Falling.Coconut]: 2.2 };
 
-export function buildStorm(scene, textures, burst) {
+export function buildStorm(scene, textures, burst, stoneMaterial) {
   const none = new T.Matrix4().makeScale(0, 0, 0), m4 = new T.Matrix4(), spot = new T.Vector3(), one = new T.Vector3(1, 1, 1), size = new T.Vector3(), flat = new T.Quaternion();
   const hide = (mesh) => { for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, none); mesh.instanceMatrix.needsUpdate = true; };
 
@@ -50,7 +50,7 @@ export function buildStorm(scene, textures, burst) {
 
   // ---- Batu menggelinding dan jalur yang akan dilewatinya.
   const stone = new T.IcosahedronGeometry(0.68, 2), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.13 * Math.sin(p.getX(i) * 9 + 1) * Math.sin(p.getY(i) * 8) + 0.07 * Math.sin(p.getZ(i) * 17); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } stone.computeVertexNormals();
-  const boulder = new T.Mesh(stone, new T.MeshStandardMaterial({ color: 0x8b8378, roughness: 0.95, map: textures.stone })); boulder.castShadow = boulder.receiveShadow = true; boulder.visible = false; scene.add(boulder);
+  const boulder = new T.Mesh(stone, stoneMaterial); boulder.castShadow = boulder.receiveShadow = true; boulder.visible = false; scene.add(boulder);
   const arrow = new T.ShapeGeometry(new T.Shape([[0.7, 0], [-0.1, 1.1], [-0.65, 1.1], [0.12, 0], [-0.65, -1.1], [-0.1, -1.1]].map(([a, b]) => new T.Vector2(a, b)))).rotateX(-Math.PI / 2), LANE = 7;
   const lane = new T.InstancedMesh(arrow, new T.MeshBasicMaterial({ color: 0xf7bd3e, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false, fog: false, toneMapped: false }), LANE); lane.frustumCulled = false; lane.renderOrder = 7; lane.visible = false; scene.add(lane);
   let rolled = 0, lastX = 0, dusty = 0;

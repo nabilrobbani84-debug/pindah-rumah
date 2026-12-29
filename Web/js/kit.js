@@ -14,6 +14,8 @@ export const linear = (r, g, b) => new T.Color().setRGB(r, g, b, T.LinearSRGBCol
 
 // Cuaca yang dibaca semua permukaan: kebasahan, derasnya hujan, dan jam untuk riak tetesnya.
 export const weather = { soak: { value: 0 }, rain: { value: 0 }, time: { value: 0 } };
+// Cahaya lampu minyak di balik jendela dan pintu: menyala saat gelap, padam saat terang.
+export const HOME_LIGHTS = [...[-1, 1].flatMap((side) => [[-1.775, 0.9], [0, 1.15], [1.775, 0.9]].map(([x, wide]) => ({ x, y: side * 1.9, z: 0.5, turn: 0, wide, tall: 0.91 }))), { x: 2.9, y: 0, z: 0.23, turn: Math.PI / 2, wide: 0.9, tall: 1.65 }];
 
 // Warna, kekasaran, kelogaman, dan kumpulan tekstur di bake.js (atau 'daun' dari textures.js).
 export const LOOKS = {
@@ -55,6 +57,8 @@ export function twin(material) { const copy = material.clone(); copy.userData = 
 export function makeMaterials(textures, baker) {
   const out = {};
   for (const [name, [color, roughness, metalness, set]] of Object.entries(LOOKS)) out[name] = surface(baker, { color, roughness, metalness, vertexColors: true, ...(set === 'leaf' ? { map: textures.leaf, side: T.DoubleSide } : { set }), moss: name === 'M_Batu' ? 0.85 : 0 });
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64; const g = canvas.getContext('2d'), warm = g.createRadialGradient(32, 40, 2, 32, 34, 46); warm.addColorStop(0, '#fff'); warm.addColorStop(0.45, '#b9b9b9'); warm.addColorStop(1, '#4a4a4a'); g.fillStyle = warm; g.fillRect(0, 0, 64, 64);
+  out.glow = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
   return out;
 }
 
@@ -86,17 +90,17 @@ export function assetParts(name) {
 
 // Satukan beberapa bentuk menjadi satu, masing-masing [bentuk, warna, matriks]. Hasilnya cukup sekali gambar.
 export function merged(parts) {
-  const positions = [], normals = [], colors = [], index = [];
+  const positions = [], normals = [], colors = [], uvs = [], index = [];
   for (const [shape, color, place] of parts) {
     const g = shape.clone(); if (place) g.applyMatrix4(place);
-    const start = positions.length / 3, { position, normal, color: shade } = g.attributes;
-    for (let i = 0; i < position.count; i++) { const k = shade ? shade.getX(i) : 1; positions.push(position.getX(i), position.getY(i), position.getZ(i)); normals.push(normal.getX(i), normal.getY(i), normal.getZ(i)); colors.push(color.r * k, color.g * k, color.b * k); }
+    const start = positions.length / 3, { position, normal, uv, color: shade } = g.attributes;
+    for (let i = 0; i < position.count; i++) { uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0); positions.push(position.getX(i), position.getY(i), position.getZ(i)); normals.push(normal.getX(i), normal.getY(i), normal.getZ(i)); colors.push(color.r * (shade ? shade.getX(i) : 1), color.g * (shade ? shade.getY(i) : 1), color.b * (shade ? shade.getZ(i) : 1)); }
     for (let i = 0; i < (g.index?.count ?? position.count); i++) index.push(start + (g.index ? g.index.getX(i) : i));
     g.dispose();
   }
   const out = new T.BufferGeometry();
   for (const [name, values] of Object.entries({ position: positions, normal: normals, color: colors })) out.setAttribute(name, new T.Float32BufferAttribute(values, 3));
-  return out.setIndex(index);
+  out.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); return out.setIndex(index);
 }
 
 export function assetObject(name, materials) {

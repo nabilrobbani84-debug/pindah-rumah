@@ -10,13 +10,13 @@ const WIDTH = 160, HEIGHT = 120, SPOT = { x: 4.2, side: -4.7, yaw: -1.85 }; // s
 // Letak kamera dan titik yang dilihat untuk tiap jenis gambar.
 const VIEWS = { face: [[1.15, 1.62, 0.42], [0, 1.545, 0], 26], Hat: [[1.3, 1.68, 0.5], [0, 1.6, 0], 27], Sarong: [[1.75, 1.0, 0.7], [0, 0.72, 0], 30], Roof: [[8.6, 4.2, 7.4], [0, 0.75, 0], 32] };
 
-export function buildStudio(renderer, world, textures, materials) {
+export function buildStudio(renderer, world, textures, materials, baker) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, WIDTH / HEIGHT, 0.1, 60), sun = new T.DirectionalLight(0xfff1d8, 2.7), person = new T.Group(), home = new T.Group();
   scene.background = new T.Color(0x9fc7b4); sun.position.set(5, 7, 3); scene.add(sun, new T.HemisphereLight(0xdfeeff, 0x8a7a58, 2.1), person, home);
-  const model = buildFigures(person, textures, 1), cover = roofMaterial(materials, textures);
-  for (const part of ['SM_Rumah_Tiang', 'SM_Rumah_Badan', 'SM_Rumah_Atap']) home.add(assetObject(part, { ...materials, M_Rumbia: cover.material }));
+  const model = buildFigures(person, textures, baker, { count: 1, still: true }), cover = roofMaterial(materials, textures);
+  for (const part of ['SM_Rumah_Tiang', 'SM_Rumah_Badan', 'SM_Rumah_Atap', 'SM_Rumah_Ukiran']) home.add(assetObject(part, { ...materials, M_Rumbia: cover.material }));
   let pose = null;
-  const doll = new T.Group(), mannequin = buildFigures(doll, textures, 1), spot = new T.Vector3(); doll.visible = false; world.add(doll);
+  const doll = new T.Group(), mannequin = buildFigures(doll, textures, baker, { count: 1 }), spot = new T.Vector3(); doll.visible = false; world.add(doll);
 
   const done = new Map(), queue = [];
   const show = (canvas, picture) => canvas.getContext('2d').drawImage(picture, 0, 0);

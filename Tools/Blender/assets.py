@@ -109,6 +109,86 @@ def house_roof(detail: int) -> Asset:
     return Asset("SM_Rumah_Atap", parts, hull)
 
 
+def _scroll(material: str, center: tuple, radius: float, turns: float, start: float, hand: int, thick: float, detail: int, plane: str = "yz") -> Part:
+    """Sulur: batang yang menggulung ke dalam di bidang YZ (muka rumah) atau XZ (samping rumah)."""
+    steps, path, radii = 9 + 4 * detail, [], []
+    for i in range(steps + 1):
+        t = i / steps
+        a, r = start + hand * 2 * math.pi * turns * t, radius * (1 - 0.82 * t)
+        u, w = r * math.cos(a), r * math.sin(a)
+        path.append((center[0], center[1] + u, center[2] + w) if plane == "yz" else (center[0] + u, center[1], center[2] + w))
+        radii.append(thick * (1 - 0.6 * t))
+    return tube(material, path, radii, 4 if detail < 3 else 6)
+
+
+def house_carving(detail: int) -> Asset:
+    """SM_Rumah_Ukiran: anjong di ujung bubungan, lisplang bersulur, renda tepi atap, dan bunga di timpalaja."""
+    parts, ox, oy = [], HX + 0.45, HY + 0.45
+    slope = (RIDGE - EAVE) / oy
+    for e in (-1, 1):
+        face = e * (ox + 0.03)
+        for s in (-1, 1):
+            a, b = s * (oy + 0.06), s * 0.004
+            za, zb = EAVE - 0.06, RIDGE - 0.004 * slope - 0.015
+            outline = [(a, za - 0.1), (a, za + 0.09), (b, zb + 0.09), (b, zb - 0.1)]
+            shift = 0.0 if s > 0 else 0.004
+            parts.append(prism(WOOD, outline if s > 0 else outline[::-1], min(face, face + e * (0.045 - shift)), max(face, face + e * (0.045 - shift))))
+            count = (0, 4, 8, 11)[min(detail, 3)]
+            for i in range(count):
+                t = (i + 0.6) / (count + 0.4)
+                y, z = s * oy * (1 - t), EAVE - 0.06 + (RIDGE - EAVE) * t
+                parts.append(_scroll(WOOD_LIGHT, (face + e * 0.055, y, z), 0.085, 1.35, math.atan2(slope, -s) + (math.pi if i % 2 else 0), s if i % 2 else -s, 0.017, detail - 1))
+            # Ujung bawah lisplang menggulung ke luar.
+            parts.append(_scroll(WOOD, (face + e * 0.022, s * (oy + 0.17), EAVE - 0.05), 0.15, 1.15, math.pi if s > 0 else 0.0, s, 0.034, detail))
+        # Anjong: kepala naga yang disederhanakan menjadi sulur bertanduk, tanda bangsawan pada rumah Bugis.
+        steps = 5 + 4 * detail
+        path = [(0.0, 0.02), (0.22, 0.06), (0.42, 0.2), (0.5, 0.44), (0.42, 0.68), (0.24, 0.76), (0.12, 0.64), (0.18, 0.52), (0.27, 0.55)]
+        spine, radii = [], []
+        for i in range(steps + 1):
+            f = i / steps * (len(path) - 1)
+            k = min(int(f), len(path) - 2)
+            p = [path[max(0, min(len(path) - 1, k + d))] for d in (-1, 0, 1, 2)]
+            t = f - k
+            u, w = (0.5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t + (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * t * t + (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t ** 3) for c in (0, 1))
+            spine.append((e * (ox - 0.12 + u), 0.0, RIDGE + 0.1 + w))
+            radii.append(0.072 * (1 - 0.72 * (i / steps)))
+        parts.append(tube(WOOD, spine, radii, segments(detail, 4)))
+        if detail:
+            for k in sorted({int((0.28 + 0.36 * i / (3 + detail)) * steps) for i in range(4 + detail)}):
+                x, _, z = spine[k]
+                parts.append(ellipsoid(WOOD_LIGHT, (x + e * 0.075, 0.0, z + 0.02), (0.13, 0.03, 0.05), detail - 1))
+            for s in (-1, 1):
+                parts.append(_scroll(WOOD_LIGHT, (e * (ox + 0.12), s * 0.05, RIDGE + 0.3), 0.13, 1.2, math.pi / 2, e, 0.022, detail, "xz"))
+        # Bunga parenreng di tiap susunan timpalaja: kelopak dan sepasang sulur.
+        for tier in range(3 if detail else 0):
+            x, z, size = e * (ox - 0.195 + 0.06 * tier), EAVE + 0.58 * tier + (0.33 if tier < 2 else 0.27), (1.0, 0.82, 0.5)[tier]
+            petals = 8 if detail > 1 else 6
+            for i in range(petals):
+                a = 360 * i / petals
+                parts.append(ellipsoid(WOOD, (0, 0, 0.095 * size), (0.03, 0.07 * size, 0.15 * size), detail - 1).moved((x, 0, z), roll=a))
+            parts.append(ellipsoid(WOOD_LIGHT, (x + e * 0.012, 0, z), (0.05, 0.085 * size, 0.085 * size), detail - 1))
+            for s in (-1, 1):
+                for k in range(3 - tier):
+                    parts.append(_scroll(WOOD, (x, s * (0.33 + 0.36 * k) * (1 if tier == 0 else 0.92), z - 0.02), 0.15 - 0.012 * k, 1.4, math.pi if s > 0 else 0.0, s if k % 2 else -s, 0.021, detail - 1))
+            half = (RIDGE - EAVE - 0.58 * tier) / slope * 0.93
+            parts.append(box(WOOD, (e * (ox - 0.205 + 0.06 * tier), 0, EAVE + 0.58 * tier + 0.012), (0.05, 2 * half, 0.075), _bevel(detail, 0.01)))
+    # Renda kayu di tepi atap: papan tipis dengan mata ketupat yang menggantung.
+    for s in (-1, 1):
+        y = s * (oy + 0.035)
+        parts.append(box(WOOD, (0, y, EAVE - 0.05), (2 * ox - 0.02, 0.028, 0.085), _bevel(detail, 0.006)))
+        count = (0, 13, 31, 43)[min(detail, 3)]
+        for i in range(count):
+            x = -ox + (i + 0.5) * 2 * ox / count
+            parts.append(box(WOOD_LIGHT, (0, 0, 0), (0.098, 0.017, 0.098)).moved((x, y, EAVE - 0.13), pitch=45))
+        # Mahkota kecil di atas tiap jendela.
+        for x in (-1.775, 0.0, 1.775) if detail else ():
+            wide = 1.3 if x == 0.0 else 1.0
+            parts.append(box(WOOD, (x, s * (HY + 0.022), FLOOR_Z + 1.6), (wide, 0.05, 0.05), _bevel(detail, 0.008)))
+            for k in (-1, 1):
+                parts.append(_scroll(WOOD, (x + k * 0.17, s * (HY + 0.018), FLOOR_Z + 1.72), 0.1, 1.3, math.pi if k > 0 else 0.0, k, 0.017, detail - 1, "xz"))
+    return Asset("SM_Rumah_Ukiran", parts, [box("UCX", (e * (ox + 0.2), 0, RIDGE + 0.45), (0.6, 0.16, 0.9)) for e in (-1, 1)])
+
+
 def stairs(detail: int) -> Asset:
     parts = [box(WOOD, (0.0, s * 0.42, 0.62), (1.62, 0.06, 0.12), _bevel(detail, 0.01)).moved((0, 0, 0)) for s in (-1, 1)]
     parts = [Part(p.material, [(x, y, z + x * 0.78) for x, y, z in p.verts], p.faces) for p in parts]
@@ -272,7 +352,7 @@ def _grounded(parts: list[Part]) -> list[Part]:
     return [p.moved((0, 0, -low)) for p in parts]
 
 
-ALL = [house_posts, house_body, house_roof, stairs, door, window, cabinet, stove, table, chair, utensils, jar, photo, palm, bamboo, bridge, rock, chicken, duck, buffalo]
+ALL = [house_posts, house_body, house_roof, house_carving, stairs, door, window, cabinet, stove, table, chair, utensils, jar, photo, palm, bamboo, bridge, rock, chicken, duck, buffalo]
 # Batas segitiga LOD0 (detail 2) per aset; diperiksa test_assets.py.
-BUDGET = {"SM_Rumah_Tiang": 3000, "SM_Rumah_Badan": 14000, "SM_Rumah_Atap": 1500, "SM_Kelapa": 4000, "SM_RumpunBambu": 9000, "SM_JembatanModul": 2500}
+BUDGET = {"SM_Rumah_Tiang": 3000, "SM_Rumah_Badan": 14000, "SM_Rumah_Atap": 1500, "SM_Rumah_Ukiran": 18000, "SM_Kelapa": 4000, "SM_RumpunBambu": 9000, "SM_JembatanModul": 2500}
 DEFAULT_BUDGET = 3000

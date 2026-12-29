@@ -15,11 +15,11 @@ const NOISE = `
 // tint() memberi warna (dikalikan warna bahan) dan kekasaran. U melintang serat, V sepanjang serat.
 const RECIPES = {
   wood: { hero: true, metres: [2, 2], bump: 3.2, relief: `
-    float bend = fbm(uv * vec2(6., 2.), vec2(6., 2.), 3), ring = fbm(vec2(uv.x * 10. + bend * 3., uv.y * 1.), vec2(10., 1.), 2);
+    float bend = fbm(uv * vec2(6., 2.), vec2(6., 2.), 3), ring = fbm(vec2(uv.x * 10. + bend * 1.5, uv.y * 1.), vec2(10., 1.), 2);
     float fibre = noise(vec2(uv.x * 210. + bend * 14., uv.y * 6.), vec2(210., 6.)) * .55 + noise(vec2(uv.x * 420. + bend * 22., uv.y * 14.), vec2(420., 14.)) * .45;
     float arch = .5 + .5 * sin(6.2832 * (ring * 13.)), crack = line(noise(vec2(uv.x * 34. + bend * 5., uv.y * 2.), vec2(34., 2.)), .5, .014) * smoothstep(.55, .75, noise(uv * vec2(20., 5.) + 3., vec2(20., 5.)));
     vec3 c = cells(uv * vec2(4., 3.) + 7., vec2(4., 3.)); float knot = step(.72, c.z) * smoothstep(.16, .02, c.x);
-    return clamp(.52 + .2 * (fibre - .5) + .16 * (arch - .5) - .5 * crack - .22 * knot * (.6 + .4 * sin(c.x * 160.)), 0., 1.);`,
+    return clamp(.52 + .2 * (fibre - .5) + .12 * (arch - .5) - .5 * crack - .22 * knot * (.6 + .4 * sin(c.x * 160.)), 0., 1.);`,
     tint: `float bend = fbm(uv * vec2(6., 2.), vec2(6., 2.), 3), wide = fbm(uv * vec2(8., 2.) + 5., vec2(8., 2.), 4), grey = smoothstep(.45, .8, fbm(uv * vec2(16., 3.) + 9., vec2(16., 3.), 4)); vec3 c = cells(uv * vec2(4., 3.) + 7., vec2(4., 3.)); float knot = step(.72, c.z) * smoothstep(.2, .02, c.x);
     vec3 tone = mix(vec3(.62, .5, .4), vec3(1.12, 1.04, .94), smoothstep(.3, .72, h)); tone = mix(tone, vec3(dot(tone, vec3(.34))) * vec3(1., .99, .95), grey * .45); tone *= .82 + .36 * wide; tone = mix(tone, vec3(.34, .22, .14), knot * .75);
     return vec4(tone, .66 + .22 * (1. - h) + .1 * grey);` },

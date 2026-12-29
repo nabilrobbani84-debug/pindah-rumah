@@ -53,7 +53,7 @@ export function buildWorld(scene, renderer, textures, materials, baker, behind) 
   const shadowSpot = new T.Vector3(), m4 = new T.Matrix4(), v4 = new T.Vector3(), one = new T.Vector3(1, 1, 1), still = new T.Quaternion(), cool = linear(0.8, 0.88, 0.96), glare = linear(1, 0.8, 0.52), dusty = linear(0.86, 0.68, 0.4), horizon = new T.Color(), over = new T.Color(), color = new T.Color(), turn = new T.Quaternion();
   const light = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, grey = (out, c, amount, strength) => { const l = light(c); return out.setRGB(mix(c.r, l * 0.95, amount) * strength, mix(c.g, l, amount) * strength, mix(c.b, l * 1.05, amount) * strength, T.LinearSRGBColorSpace); };
 
-  const storm = buildStorm(scene, textures, (...args) => api.burst(...args));
+  const storm = buildStorm(scene, textures, (...args) => api.burst(...args), materials.M_Batu);
   let land = null, shownLevel = -1, density = 1, fresh = true, bright = 0, hour = 'auto', dark = 0, rich = true;
 
   // Tiga lampu terdekat dari rumah yang benar-benar menerangi sekitarnya; terangnya pudar sebelum berpindah.
@@ -123,7 +123,7 @@ export function buildWorld(scene, renderer, textures, materials, baker, behind) 
       scene.fog.color.copy(horizon); scene.fog.density = mix(0.0036 * h.haze, 0.0098, c) + 0.024 * fog + 0.002 * gloom;
       u.overcast.value = c; u.mist.value = clamp(fog * 1.1 - 0.12, 0, 0.96); u.flash.value = bright; u.time.value = time; u.stars.value = h.stars; u.moon.value = h.moon;
       sky.mesh.position.copy(camera.position); mountains.mesh.position.set(camera.position.x, 0, camera.position.z);
-      dark = Math.max(h.dark, clamp(fog * 0.95 + gloom * 0.8 + (c - 0.6) * 0.6, 0, 1)); sky.step(dt, mix(0.42, 0.94, c), state.gale); ambience.update(dt, [c, gloom, heat, fog, light(h.horizon) * 3, h.sun.x], jump);
+      dark = Math.max(h.dark, clamp(fog * 0.95 + gloom * 0.8 + (c - 0.6) * 0.6, 0, 1)); { const lit = smooth(0.3, 0.85, dark) * (0.94 + 0.06 * Math.sin(time * 7.3) * Math.sin(time * 3.1)); materials.glow.color.setRGB(1.55 * lit, 0.62 * lit, 0.13 * lit); } sky.step(dt, mix(0.42, 0.94, c), state.gale); ambience.update(dt, [c, gloom, heat, fog, light(h.horizon) * 3, h.sun.x], jump);
       const gusty = S[K.Event] === Event.Gust && S[K.Started] > 0;
       const gale = Math.max(state.gale, gusty ? 0.75 : 0), force = Math.max(gale, 0) * (gusty && Math.abs(S[K.Wind]) < 100 ? -S[K.Side] : Math.sign(S[K.Wind]) || 1);
       wind.value += dt * (1 + 2.1 * gale); gust.value = ease(gust.value, 0.1 + 0.12 * c + 0.36 * gale, 2);

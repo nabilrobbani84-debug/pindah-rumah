@@ -43,7 +43,7 @@ class AssetTests(unittest.TestCase):
                 self.assertLessEqual(len(hull.verts), 32)
 
     def test_pivot_at_base(self):
-        house = {"SM_Rumah_Tiang", "SM_Rumah_Badan", "SM_Rumah_Atap", "SM_JembatanModul"}
+        house = {"SM_Rumah_Tiang", "SM_Rumah_Badan", "SM_Rumah_Atap", "SM_Rumah_Ukiran", "SM_JembatanModul"}
         for asset, _ in self.each():
             if asset.name not in house:
                 self.assertAlmostEqual(bounds(asset)[2][0], 0.0, delta=0.03)

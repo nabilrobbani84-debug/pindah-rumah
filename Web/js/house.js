@@ -1,7 +1,7 @@
 // Rumah yang dipindahkan: badan, atap, perabot, penanda pegangan, api, dan tampilan potongan untuk penjaga.
 import * as T from 'three';
 import { core, K, ITEMS, ITEM_SIZE, GRIPS, GRIP_SIZE, GRIP_COUNT, Mode } from './core.js';
-import { at, setTurn, yawTurn, assetObject, assetParts, linear, between, clamp, twin, surface, metreUV, scaleUV } from './kit.js';
+import { at, setTurn, yawTurn, matrix, assetObject, assetParts, linear, between, clamp, twin, surface, metreUV, scaleUV, instanced, HOME_LIGHTS } from './kit.js';
 
 const FLOOR = -0.6, ITEM_ASSETS = ['SM_Lemari', 'SM_Kompor', 'SM_Meja', 'SM_Kursi', 'SM_Kursi', 'SM_AlatDapur', 'SM_Tempayan', 'SM_FotoKeluarga'];
 
@@ -21,7 +21,8 @@ export function buildHouse(scene, materials, textures, baker) {
   const cover = roofMaterial(materials, textures), wallClean = wall.M_KayuPapan.color.clone(), wallBroken = linear(0.1, 0.075, 0.06);
   // Badan dan atap berada dalam satu cangkang yang bisa miring saat rumah roboh.
   const shell = new T.Group(), frame = assetObject('SM_Rumah_Tiang', wall); shell.matrixAutoUpdate = false; shell.add(assetObject('SM_Rumah_Badan', wall), roof); root.add(frame, shell);
-  roof.add(assetObject('SM_Rumah_Atap', { ...materials, M_Rumbia: cover.material }));
+  const glowing = instanced(new T.PlaneGeometry(1, 1), materials.glow, HOME_LIGHTS.map(({ x, y, z, turn, wide, tall }) => matrix(at(x, y, z), yawTurn(turn), new T.Vector3(wide, tall, 1))), { cast: false, receive: false }); glowing.renderOrder = 2;
+  roof.add(assetObject('SM_Rumah_Atap', { ...materials, M_Rumbia: cover.material }), assetObject('SM_Rumah_Ukiran', materials), glowing);
 
   const add = (parent, name, x, y, z, turn = 0, scale = null, set = wall) => { const o = assetObject(name, set); o.position.copy(at(x, y, z)); o.quaternion.copy(yawTurn(turn)); if (scale) o.scale.set(...scale); parent.add(o); return o; };
   for (const side of [-1, 1]) {
@@ -60,7 +61,7 @@ export function buildHouse(scene, materials, textures, baker) {
   return {
     root, setRoof: cover.paint,
     // live = ada orang yang bermain; di menu dan lemari penanda pegangan disembunyikan.
-    update(S, time, inside, live = true, dt = 0) {
+    update(S, time, inside, live = true, dt = 0, dark = 0) {
       root.position.copy(at(S[K.Pos], S[K.Pos + 1], S[K.Pos + 2]));
       setTurn(root.quaternion, S[K.Rot], S[K.Rot + 1], S[K.Rot + 2], S[K.Rot + 3]);
       roof.visible = !inside;
@@ -78,7 +79,7 @@ export function buildHouse(scene, materials, textures, baker) {
         items[i].position.copy(at(S[o], S[o + 1], S[o + 2])).add(spot.set(0, -half, 0).applyQuaternion(items[i].quaternion));
       }
       const fire = S[K.Fire];
-      lamp.intensity = fire > 0.01 ? (8 + 14 * fire) * (0.8 + 0.25 * Math.sin(time * 23)) : 0;
+      lamp.intensity = fire > 0.01 ? (8 + 14 * fire) * (0.8 + 0.25 * Math.sin(time * 23)) : 7 * dark * (0.95 + 0.05 * Math.sin(time * 9)); glowing.visible = dark > 0.02;
       flames.forEach((m, i) => { m.visible = fire > 0.01; const s = 0.6 + 1.5 * fire, f = 0.85 + 0.25 * Math.sin(time * (19 + i * 5) + i); m.scale.set(s, s * f, s); m.position.y = 0.66 + 0.28 * s * f; m.rotation.y = time * 3 + i; });
 
       const free = live && S[K.Human] >= 0 && S[K.MyMode] === Mode.Free;
@@ -131,7 +132,7 @@ function buildWreck(scene, wall, thatch) {
 // Rumah tembus pandang untuk bayangan Balap Waktu.
 export function buildGhost(scene) {
   const material = new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.3, depthWrite: false }), root = new T.Group(), house = new T.Vector3();
-  for (const name of ['SM_Rumah_Tiang_Jauh', 'SM_Rumah_Badan_Jauh', 'SM_Rumah_Atap_Jauh']) for (const { geometry } of assetParts(name)) root.add(new T.Mesh(geometry, material));
+  for (const name of ['SM_Rumah_Tiang_Jauh', 'SM_Rumah_Badan_Jauh', 'SM_Rumah_Atap_Jauh', 'SM_Rumah_Ukiran_Jauh']) for (const { geometry } of assetParts(name)) root.add(new T.Mesh(geometry, material));
   root.visible = false; scene.add(root);
   return {
     root,

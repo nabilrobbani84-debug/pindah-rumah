@@ -57,8 +57,8 @@ try {
   const built = world.buildWorld(scene, renderer, maps, materials, baker, graphics.behind); graphics.extraBytes = built.bytes;
   core.showLevel(prefs.level); built.show(prefs.level);
   await loaded(90);
-  view = { baker, renderer, scene, camera, graphics, world: built, house: house.buildHouse(scene, materials, maps, baker), figures: figures.buildFigures(scene, maps), swatch: figures.swatch };
-  view.markers = markers.buildMarkers(scene, view.figures, view.house.root); view.ghost = house.buildGhost(scene); view.studio = studio.buildStudio(renderer, scene, maps, materials);
+  view = { baker, renderer, scene, camera, graphics, world: built, house: house.buildHouse(scene, materials, maps, baker), figures: figures.buildFigures(scene, maps, baker), swatch: figures.swatch };
+  view.markers = markers.buildMarkers(scene, view.figures, view.house.root); view.ghost = house.buildGhost(scene); view.studio = studio.buildStudio(renderer, scene, maps, materials, baker);
 } catch (error) { fail('Web.NoGraphics', error); throw error; }
 
 // ---- Keadaan
@@ -665,7 +665,7 @@ function frame(stamp) {
   for (const cue of heardCues.splice(0)) onCue(cue);
   if (dt > 0) footsteps();
   moveCamera(dt, now);
-  view.house.update(S, now, stage === 'match' && guardRole(), stage === 'match', dt); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
+  view.house.update(S, now, stage === 'match' && guardRole(), stage === 'match', dt, view.world.dark); view.figures.update(S); view.markers.update({ S, now, dt, live: stage === 'match', carrier: !guardRole(), move: moving, colorSafe: prefs.colorSafe, calm, eye: view.camera.position }); view.ghost.update(racing() ? ghost : null, S); view.world.update(S, now, dt, view.camera, housePos);
 
   const { cloud, rain, gale } = view.world.state, live = stage === 'match'; if (dt > 0) surroundings(dt);
   tension += ((live ? clamp(1 - S[K.Stability] + (S[K.Event] ? 0.35 : 0) + S[K.Topple], 0, 1) : 0) - tension) * Math.min(1, dt * 0.8);

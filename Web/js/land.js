@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { core, K } from './core.js';
 import { randomFrom } from './textures.js';
-import { at, setTurn, yawTurn, smooth, mix, clamp, linear, assetInstances, instanced, matrix, between, merged, surface, metreUV, scaleUV } from './kit.js';
+import { at, setTurn, yawTurn, smooth, mix, clamp, linear, assetInstances, instanced, matrix, between, merged, surface, metreUV, scaleUV, HOME_LIGHTS } from './kit.js';
 import { grassTuft } from './plants.js';
 import { groundHeight, buildGround, groundMaterial } from './ground.js';
 
@@ -95,7 +95,7 @@ export function makeStock(textures, materials, plants, baker, water) {
 
 export function buildLand(level, stock, weather) {
   const { textures, baker, water, materials, plants, pole, plain } = stock, theme = THEMES[level], shape = core.shape(), obstacles = core.obstacles(), features = core.features();
-  const root = new T.Group(), random = randomFrom(2024), thinned = [], canopies = [], flags = [], lampSpots = [], updates = [], owned = new Set();
+  const root = new T.Group(), random = randomFrom(2024), thinned = [], canopies = [], flags = [], lampSpots = [], homeSpots = [], updates = [], owned = new Set();
   const own = (material) => { owned.add(material); return material; }, add = (...objects) => root.add(...objects), floor = (x, y) => groundHeight(theme, shape, x, y);
   const soil = own(groundMaterial(baker, weather)); add(buildGround(soil, theme, shape, features));
 
@@ -210,13 +210,17 @@ export function buildLand(level, stock, weather) {
   if (features.roots.length) buildRoots();
 
   // Rumah warga memakai aset rumah yang sama dengan detail rendah.
-  const homes = { SM_Rumah_Tiang_Jauh: [], SM_Rumah_Badan_Jauh: [], SM_Rumah_Atap_Jauh: [], SM_Tangga: [], SM_Jendela: [] };
+  const homes = { SM_Rumah_Tiang_Jauh: [], SM_Rumah_Badan_Jauh: [], SM_Rumah_Atap_Jauh: [], SM_Rumah_Ukiran_Jauh: [], SM_Tangga: [], SM_Jendela: [] };
+  const lights = [];
   for (const [x, off] of theme.homes) {
     const y = core.path(x) + off, yaw = (off > 0 ? -1 : 1) * Math.PI / 2, base = matrix(at(x, y, floor(x, y) + 1.72), yawTurn(yaw + (random() - 0.5) * 0.12));
     const put = (name, px, py, pz, turn = 0, scale = 1) => homes[name].push(base.clone().multiply(matrix(at(px, py, pz), yawTurn(turn), scale)));
-    put('SM_Rumah_Tiang_Jauh', 0, 0, 0); put('SM_Rumah_Badan_Jauh', 0, 0, 0); put('SM_Rumah_Atap_Jauh', 0, 0, 0); put('SM_Tangga', 3.72, 0, -1.78, Math.PI);
+    put('SM_Rumah_Tiang_Jauh', 0, 0, 0); put('SM_Rumah_Badan_Jauh', 0, 0, 0); put('SM_Rumah_Atap_Jauh', 0, 0, 0); put('SM_Rumah_Ukiran_Jauh', 0, 0, 0); put('SM_Tangga', 3.72, 0, -1.78, Math.PI);
     for (const wx of [-1.775, 1.775]) for (const side of [-1, 1]) put('SM_Jendela', wx, side * 1.97, 0.04);
+    for (const { x: px, y: py, z: pz, turn, wide, tall } of HOME_LIGHTS) lights.push(base.clone().multiply(matrix(at(px, py, pz), yawTurn(turn), new T.Vector3(wide, tall, 1))));
+    homeSpots.push(at(4.4, 0, -0.2).applyMatrix4(base));
   }
+  const windows = instanced(new T.PlaneGeometry(1, 1), materials.glow, lights, { cast: false, receive: false }); windows.renderOrder = 2; if (lights.length) add(windows);
   for (const [name, list] of Object.entries(homes)) add(assetInstances(name, materials, list));
 
   // Titik tujuan: umpak batu dan umbul-umbul.
@@ -230,6 +234,11 @@ export function buildLand(level, stock, weather) {
   [[-4.6, -3.6], [4.6, -3.6], [-4.6, 3.6], [4.6, 3.6]].forEach(([dx, dy], i) => addFlag(goal + dx, goalY + dy, i));
   theme.flags.forEach((x, i) => { for (const side of [-1, 1]) addFlag(x, core.path(x) + side * 5.4, i + (side > 0 ? 1 : 0)); });
   add(instanced(pole, stock.stone, pads), instanced(pole, stock.bamboo, poles));
+  // Untaian bendera kertas di kedua sisi tempat tujuan.
+  { const pieces = [], PENNANT = new T.BufferGeometry(); PENNANT.setAttribute('position', new T.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.36, 0.04], 3)); PENNANT.setIndex([0, 2, 1]); PENNANT.computeVertexNormals();
+    const tones = [linear(0.55, 0.02, 0.1), linear(0.85, 0.5, 0.05), linear(0.02, 0.25, 0.14), linear(0.8, 0.75, 0.66), linear(0.05, 0.16, 0.42)], line = [];
+    for (const side of [-1, 1]) { const a = at(goal - 4.6, goalY + side * 3.6, core.height(goal - 4.6, goalY + side * 3.6) + 4.3), b = at(goal + 4.6, goalY + side * 3.6, core.height(goal + 4.6, goalY + side * 3.6) + 4.3), spot_ = (t) => { const p = a.clone().lerp(b, t); p.y -= 0.75 * 4 * t * (1 - t); return p; }; for (let i = 0; i < 22; i++) { line.push(between(new T.Matrix4(), spot_(i / 22), spot_((i + 1) / 22), 0.009)); pieces.push([PENNANT, tones[i % 5], matrix(spot_((i + 0.5) / 22), new T.Quaternion().setFromEuler(new T.Euler(0.25 * Math.sin(i * 1.9), 0, 0)))]); } }
+    add(new T.Mesh(own(merged(pieces)), own(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: T.DoubleSide }))), instanced(pole, stock.wood, line)); }
 
   // Kerbau merumput di pinggir, dan kerbau yang rebah di jalan.
   add(assetInstances('SM_Kerbau', materials, theme.grazing.map(([x, off, yaw]) => { const y = core.path(x) + off; return matrix(at(x, y, floor(x, y) - 0.05), yawTurn(yaw), 1); })));
@@ -437,7 +446,7 @@ export function buildLand(level, stock, weather) {
 
   const spot = new T.Vector3(); let density = 1;
   return {
-    root, soil, theme, lamps: lampSpots,
+    root, soil, theme, lamps: [...lampSpots, ...homeSpots],
     setDensity(value) { density = value; },
     // dark: 0 terang, 1 gelap atau berkabut; gale: seberapa kencang anginnya, 0 sampai 1.
     update(S, time, dt, camera, focus, gale, dark) {
@@ -445,7 +454,7 @@ export function buildLand(level, stock, weather) {
       // Tumbuhan kecil berkurang bertahap menurut jarak; daftarnya sudah teracak, jadi menipisnya merata.
       for (const mesh of thinned) { const far = Math.max(0, spot.copy(mesh.boundingSphere.center).distanceTo(camera.position) - mesh.boundingSphere.radius * 0.6); mesh.count = Math.ceil(mesh.userData.full * density * mix(1, 0.12, smooth(18, 105, far))); mesh.visible = far < 170; }
       for (const { mesh, z } of floods) mesh.position.y = z + 0.08 * smooth(0.3, 1, S[K.Wetness]);
-      glow(dark, time);
+      glow(dark, time); windows.visible = dark > 0.02;
       for (const canopy of canopies) {
         const a = camera.position, ab = spot.subVectors(focus, a), t = clamp(canopy.center.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1);
         canopy.leaves.visible = a.clone().addScaledVector(ab, t).distanceTo(canopy.center) > canopy.reach;
