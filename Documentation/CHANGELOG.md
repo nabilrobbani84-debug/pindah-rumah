@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### 29 Desember 2026, tonggak 9: main bersama lintas situs dan papan peringkat
+
+Kode dan ujinya selesai di peniru Cloudflare. **Server belum dipasang**, jadi kode ruang dan papan peringkat belum tampil di halaman mana pun, dan empat jaringan sungguhan belum dicoba. Aturan permainan tidak berubah.
+
+**Ditambahkan**
+- Main bersama dari situs mana pun: kode ruang lima huruf, tautan undangan, dan sambung ulang setelah jaringan putus, halaman dimuat ulang, atau server dihidupkan ulang.
+- Papan peringkat mingguan untuk Balap Waktu. Server memutar ulang perjalanan pemain untuk menghitung waktunya. Pengiriman selalu pilihan pemain, tanpa nama.
+- Panduan pemasangan di `Server/README.md`, peniru Cloudflare di `Tools/room_server.mjs`, dan uji empat browser di `Tools/four_browsers.js`.
+
+**Diubah**
+- Rumah di layar tamu tidak lagi melompat saat jaringan tersendat, juga di claude.ai: lompatan terbesar pada kehilangan 15% turun dari 0,144 m menjadi 0,041 m.
+- Fungsi matematika simulasi ikut dikompilasi, jadi hasilnya sama di semua browser.
+
 ### 29 Desember 2026, tonggak 8: musik, raut wajah, dan menu utama
 
 Diuji di browser tanpa kartu grafis dan dengan bot. **Belum dinilai orang sungguhan**, dan musiknya belum didengar telinga manusia. Unreal belum menampilkan raut, gerak, dan menu ini. Aturan permainan tidak berubah.

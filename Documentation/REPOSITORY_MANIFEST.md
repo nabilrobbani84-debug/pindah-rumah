@@ -38,6 +38,8 @@ Dimuat halaman dari alamat ini saat dibuka; tidak disalin ke repositori.
 | three.js | 0.187.0 | MIT | cdn.jsdelivr.net |
 | Bowlby One, Plus Jakarta Sans | Google Fonts | OFL 1.1 | fonts.googleapis.com |
 
+Koefisien fungsi matematika di `Web/src/math.cpp` berasal dari FDLIBM (Sun Microsystems, 1993), yang boleh disalin dan diubah selama pemberitahuannya dipertahankan; pemberitahuan itu ada di berkasnya. Server main bersama tidak memakai pustaka tambahan. Alat pemasangnya, Wrangler, tidak disertakan dan tidak dipasang oleh proyek ini.
+
 ## Memasang sisanya
 
 Keempat langkah ini mengubah komputer pengguna, jadi belum dilakukan.

@@ -204,6 +204,18 @@ Dibandingkan dengan build tonggak 7 di mesin tanpa kartu grafis, berselang-selin
 
 Waktu menggambar di atas berasal dari perender perangkat lunak. FPS di kartu grafis dan ponsel sungguhan tetap **BELUM DIUKUR**.
 
+## Beban matematika sendiri dan perekam di versi web
+
+Tonggak 9 mengganti fungsi matematika browser dengan `Web/src/math.cpp` dan merekam input Balap Waktu. Diukur di mesin yang sama, bergantian, sembilan ribu frame per putaran:
+
+| Hal | Sebelum | Sesudah |
+|---|---|---|
+| Langkah simulasi dan gerak tubuh per frame | 0,015 ms | 0,016 ms |
+| Seluruh halaman, terkompresi | 1.194 KB | 1.204 KB |
+| Memutar ulang satu perjalanan di server | - | sekitar 0,1 detik prosesor |
+
+Selisihnya satu per seribu milidetik per frame, jauh di bawah yang bisa dirasakan. Gambar tidak berubah.
+
 ## Perlu diukur di Windows
 
 | Hal | Perintah | Sasaran |

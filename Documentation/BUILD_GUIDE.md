@@ -72,6 +72,20 @@ node Web/test.mjs
 node Web/test_party.mjs
 ```
 
+```bash
+node Web/test_room.mjs
+```
+
+```bash
+node Web/test_board.mjs
+```
+
+Empat browser yang menyelesaikan satu level bersama, sekitar empat menit, butuh Playwright:
+
+```bash
+node Tools/four_browsers.js
+```
+
 Lint membutuhkan ESLint 9 ke atas:
 
 ```bash
@@ -84,7 +98,12 @@ Hasilnya di `out/web`. Buka lewat server web, bukan dengan klik ganda, karena br
 python3 -m http.server 8080 --directory out/web
 ```
 
-Main bersama hanya aktif bila halaman dibuka sebagai artefak di claude.ai dengan kemampuan `room` dideklarasikan. Di server lokal tombolnya ada, tetapi sesi tidak bisa dibuka. Rancangannya di `MULTIPLAYER_DESIGN.md`.
+Main bersama punya dua jalan:
+
+- **Artefak claude.ai** dengan kemampuan `room` dideklarasikan.
+- **Situs mana pun**, setelah server di `Server/` dipasang dan alamatnya diisi lewat `PR_SERVER` saat membangun. Caranya di `Server/README.md`. Untuk mencobanya di komputer sendiri, jalankan `node Tools/room_server.mjs` lalu buka alamat yang ditampilkan.
+
+Tanpa keduanya tombol main bersama ada, tetapi sesi tidak bisa dibuka. Rancangannya di `MULTIPLAYER_DESIGN.md`.
 
 ## Bermain bersama
 

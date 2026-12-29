@@ -6,10 +6,14 @@ Terakhir dijalankan 29 Desember 2026. Baris Unreal berasal dari 25 dan 27 Desemb
 
 | Jenis | Alat | Hasil |
 |---|---|---|
-| Unit dan fungsional | `Tools/test_core.sh` | 156 dari 156 tes lulus |
+| Unit dan fungsional | `Tools/test_core.sh` | 163 dari 163 tes lulus |
 | Sanitizer memori dan perilaku tak terdefinisi | `-DPR_SANITIZE=ON` | Lulus, tanpa temuan |
 | Simulasi jaringan 4 dan 8 klien | Bagian dari uji inti | Lulus |
 | Main bersama versi web | `Web/test_party.mjs` | Sembilan perjalanan penuh (4, 5, dan 8 orang, lima level, empat mode, cuaca pilihan) dan satu jalur Tanpa Akhir pada jaringan tiruan, termasuk pakaian, hadiah tiap tamu, dan tamu yang terputus di tengah jalur; dua jendela browser untuk kedua mode baru; claude.ai sungguhan **BELUM DIUJI** |
+| Ruang lintas situs | `Web/test_room.mjs` | Tiga perjalanan penuh lewat peniru Cloudflare: sambungan berkedip, server dihidupkan ulang, dan halaman dimuat ulang di tengah jalan; kode salah, ruang penuh, tab ganda, kiriman terlalu besar, dan asal halaman yang tidak diizinkan |
+| Papan peringkat | `Web/test_board.mjs` | Waktu server sama sampai angka terakhir untuk empat perjalanan; rekaman palsu, rusak, dan milik orang lain ditolak; jatah kiriman, pergantian pekan, dan server yang tertidur |
+| Empat browser | `Tools/four_browsers.js` | Penyeberangan Sungai selesai dalam 204 detik lewat peniru Cloudflare, dengan jeda jaringan 15 sampai 230 ms yang berbeda untuk tiap orang. Orang dengan jaringan terburuk memuat ulang halaman di tengah jalan dan kembali dalam 3 detik. Hasil sama di keempat layar, tanpa lompatan mundur |
+| Server di Cloudflare sungguhan | `npx wrangler deploy` | **BELUM DIJALANKAN** |
 | Versi web | `Web/test.mjs` | 70 pertandingan penuh di lima level, 26 suara, delapan cuaca, rumah roboh dan dibangun lagi, simpanan, rekor, kemajuan, aturan Mode Tantangan, kode jalur dan pergantian etape, bayangan, pemetaan gamepad, pilihan grafis, kebijakan resolusi, ukuran kanvas, saran, peringatan, dan pemantau kinerja |
 | Gambar versi web | Playwright, dilihat satu per satu | Lima level; cerah, hujan deras, badai, kabut; siang, sore, senja, malam; semua preset dan setelan paling ringan; etape Tanpa Akhir di kelima alam; ponsel tiruan. Tanpa galat di konsol |
 | Setelan grafis | Playwright | Pilihan utama dan preset diterapkan dan tersimpan; 4K menghasilkan kanvas 3840 x 2160 dan tidak turun walau perangkat lambat; saran muncul dan bisa diterapkan |
@@ -22,7 +26,7 @@ Terakhir dijalankan 29 Desember 2026. Baris Unreal berasal dari 25 dan 27 Desemb
 | Laju frame dan VRAM versi web | Kartu grafis sungguhan | **BELUM DIUJI** |
 | Lint | `Tools/lint.sh` | Lolos: ESLint, sintaks Python dan bash |
 | Playtest bot | `pr_playtest` | 2.400 dari 2.400 perjalanan Cerita dan Balap Waktu selesai; 7.200 perjalanan Tantangan dan 300 jalur Tanpa Akhir tanpa ada yang macet |
-| Teks | `Tools/check_strings.py` | 543 kunci lengkap dalam 2 bahasa |
+| Teks | `Tools/check_strings.py` | 576 kunci lengkap dalam 2 bahasa |
 | Geometri aset | `Tools/Blender/test_assets.py` | 8 dari 8 lulus untuk 21 aset |
 | Berkas FBX | `Tools/Blender/check_fbx.py` | 21 dari 21 lolos: ukuran, LOD, tabrakan, material, UV, normal, tangent |
 | Pemeriksaan sintaks modul Unreal | Tiruan API buatan sendiri | 23 berkas lolos di g++ dan clang |

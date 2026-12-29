@@ -38,7 +38,10 @@ let now = 1_798_500_000; const board = () => { const { sql } = memorySql(); retu
   // Jatah per pemain, lalu pekan baru menghapus yang lama
   now += 120; for (let i = 0; i < 8; i++) assert.notEqual((await send(1, slow, { tape: 'AAAA' })).error, 'busy'); assert.equal((await send(1, slow)).error, 'busy'); now += 61; assert.equal((await send(1, slow)).better, false);
   now += 604800; assert.equal((await b.list({ level: 0 })).total, 0); answer = await send(1, slow); assert.equal(answer.me.rank, 1); assert.equal(answer.better, true); assert.equal(b.sql('SELECT COUNT(*) AS n FROM runs')[0].n, 1);
-  b.sql('UPDATE days SET count = 4000'); assert.equal((await send(6, fast)).error, 'busy');
+  // Daftar di ingatan harus sama dengan yang dibaca ulang dari penyimpanan
+  await send(7, runs[1]); await send(8, runs[2]); for (const level of [0, 1]) { const kept = b.table(weekOf(now), level); b.week = -1; assert.deepEqual(b.table(weekOf(now), level), kept.map((row) => ({ ...row }))); }
+  now += 61; let seen = 0; while (!(await b.list({ level: 0 }, 'x')).error) seen++; assert.equal(seen, 60, 'jatah melihat papan');
+  b.sql('UPDATE days SET count = 1000'); assert.equal((await send(6, fast)).error, 'busy');
 }
 { // Lewat alamat sungguhan di peniru Cloudflare
   const server = await startServer({ origins: 'https://gim.contoh' }), ask = (body, headers = { origin: server.url }) => fetch(`${server.url}/board`, { method: 'POST', headers, body: JSON.stringify(body) });

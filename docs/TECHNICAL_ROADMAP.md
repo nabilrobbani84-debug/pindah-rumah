@@ -24,7 +24,7 @@ Satu tonggak dikerjakan sampai teruji sebelum berikutnya dimulai. Yang belum diu
 | 6 | **Kinerja versi web.** Beban prosesor dan kartu grafis, ganti level tanpa macet, kebijakan resolusi, pemantau | Angka sebelum dan sesudah dari alat yang sama; gambar tidak berubah; aturan permainan tidak berubah | Selesai di browser (29 Desember 2026); FPS di kartu grafis dan ponsel sungguhan belum diukur |
 | 7 | **Mode Tantangan dan Tanpa Akhir.** Delapan aturan khusus; jalur dari kode yang makin berat | Seed yang sama menghasilkan rintangan yang sama | Selesai di browser (29 Desember 2026); Unreal belum menampilkan kedua mode |
 | 8 | **Polesan suara dan layar.** Ekspresi, musik bernuansa Nusantara, menu utama baru | Dinilai orang sungguhan; laju frame tidak turun | Selesai dibuat di browser (29 Desember 2026), dan beban per frame tidak naik; penilaian orang sungguhan **BELUM SELESAI**; Unreal belum menampilkannya |
-| 9 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | Menunggu keputusan pemilik |
+| 9 | **Main bersama lintas situs.** Kode ruang, tautan undangan, sambung ulang, papan peringkat mingguan | Empat browser di jaringan berbeda menyelesaikan satu level | **BELUM SELESAI**: kode dan ujinya selesai di peniru Cloudflare; server belum dipasang karena butuh akun pemilik, dan empat jaringan sungguhan belum dicoba |
 | 10 | **Pembuktian di perangkat nyata.** Mengukur dan menyetel di PC dan ponsel sungguhan | 60 FPS di PC sasaran, 30 FPS atau lebih di ponsel menengah, diukur di perangkatnya | Belum mulai |
 
 Kinerja dijaga di setiap tonggak; tonggak 10 adalah pembuktiannya. Lint (`Tools/lint.sh`) ada sejak tonggak 2.
@@ -144,6 +144,23 @@ Aturan permainan tidak berubah di tonggak ini.
 
 **Belum diuji:** orang sungguhan. Musiknya diperiksa lewat angka, belum didengar telinga manusia. Bunyinya terinspirasi alat musik Bugis dan belum ditinjau pemusik setempat.
 
+### Rincian tonggak 9
+
+| Perubahan | Tempat | Uji |
+|---|---|---|
+| Ruang WebSocket: kode lima huruf, sambung ulang, pembuat ruang yang kembali, tab ganda, batas ukuran dan laju | `Server/room.js`, `Server/worker.js` | `Web/test_room.mjs`: tiga perjalanan penuh dengan sambungan yang berkedip, server yang dihidupkan ulang, dan halaman yang dimuat ulang |
+| Penyambung di browser, layar kode ruang, dan tautan undangan `#ruang=KODE` | `relay.js`, `rooms.js`, `main.js` | Dua jendela browser, layar lebar dan ponsel tiruan: buat, undang, gabung, kode salah, muat ulang, server terputus |
+| Jam tayang yang tidak melompat saat kiriman tersendat | `PRNet.h`, `PRNet.cpp` | `Net_JaringanTersendatTidakMelompat` |
+| Fungsi matematika ikut dikompilasi, jadi hasil simulasi sama di setiap browser dan di server | `Web/src/math.cpp` | `WebMath_`: tiga uji; satu juta bentuk jalur sama dengan sebelumnya |
+| Rekaman input Balap Waktu dan pemutar ulangnya | `PRReplay.h`, `PRReplay.cpp`, `bridge.cpp` | `Rekaman_`: tiga uji; waktu sama sampai angka terakhir |
+| Papan peringkat mingguan yang dihitung ulang server | `Server/board.js`, `board.js` | `Web/test_board.mjs`: rekaman palsu, rusak, dan milik orang lain ditolak; jatah kiriman; pergantian pekan |
+| Pemasangan di Cloudflare | `wrangler.jsonc`, `Server/README.md` | **Belum pernah dipasang** |
+| Empat browser menyelesaikan satu level | `Tools/four_browsers.js` | Lewat peniru Cloudflare, dengan jeda jaringan berbeda untuk tiap orang |
+
+Aturan permainan tidak berubah di tonggak ini.
+
+**Batasannya.** Pembuat ruang tetap memegang simulasi, jadi perjalanan berhenti bila ia pergi lebih dari satu menit. Papan peringkat menjamin sebuah perjalanan sungguh mungkin, bukan bahwa pemainnya manusia. Halaman artefak claude.ai tetap memakai saluran `room` miliknya dan tidak menampilkan papan peringkat.
+
 ## Kinerja
 
 | Hal | Sekarang | Anggaran |
@@ -164,12 +181,12 @@ Kebutuhannya: 2 sampai 4 orang, satu pemegang simulasi, sekitar 85 byte per snap
 |---|---|---|---|
 | Saluran `room` claude.ai | Sudah jalan, tanpa server | Hanya di claude.ai, semua harus masuk akun | Dipertahankan |
 | WebRTC antarpemain | Latensi rendah, lalu lintas gratis | Tetap butuh server perantara dan TURN; sebagian jaringan seluler menolak | Cadangan |
-| **Ruang WebSocket di Cloudflare Durable Objects**, host tetap di browser | Satu ruang satu objek, kode ruang alami, ada paket gratis, tidak ada kunci di browser | Butuh akun Cloudflare; host yang keluar mengakhiri sesi kecuali dibuat pindah host | **Disarankan** |
-| Simulasi di server (WebAssembly yang sama) | Paling adil, tidak bergantung pada host | Server aktif sepanjang permainan, biaya lebih besar | Langkah lanjutan bila ada papan peringkat bersaing |
+| **Ruang WebSocket di Cloudflare Durable Objects**, host tetap di browser | Satu ruang satu objek, kode ruang alami, ada paket gratis, tidak ada kunci di browser | Butuh akun Cloudflare; host yang keluar mengakhiri sesi kecuali dibuat pindah host | **Dipakai** |
+| Simulasi di server (WebAssembly yang sama) | Paling adil, tidak bergantung pada host | Server aktif sepanjang permainan, biaya lebih besar | Tidak dipakai untuk bermain; server hanya memutar ulang rekaman papan peringkat |
 
-Hitungan kasar paket gratis (halaman harga Cloudflare, dibaca 28 Desember 2026): 13.000 GB-detik per hari dengan objek 128 MB cukup untuk sekitar 28 jam ruang aktif per hari. Pesan masuk dihitung 20 banding 1 dari 100.000 permintaan, jadi sekitar 7 jam permainan empat orang per hari.
+Hitungan kasar paket gratis (halaman harga Cloudflare, dibaca 28 Desember 2026): 13.000 GB-detik per hari dengan objek 128 MB cukup untuk sekitar 28 jam ruang aktif per hari. Pesan masuk dihitung 20 banding 1 dari 100.000 permintaan, jadi sekitar 6 jam permainan empat orang per hari pada 96 pesan per detik yang terukur.
 
-Papan peringkat mingguan juga butuh server ini. Skor yang dikirim browser bisa dipalsukan, jadi papan peringkat harus memutar ulang inputnya di server atau ditandai tidak resmi. Tidak ada kunci rahasia di kode browser.
+Papan peringkat mingguan memakai server yang sama. Skor yang dikirim browser bisa dipalsukan, jadi server memutar ulang inputnya dan memakai waktunya sendiri. Tidak ada kunci rahasia di kode browser. Cara memasangnya ada di [Server/README.md](../Server/README.md).
 
 ## Risiko
 
@@ -183,6 +200,6 @@ Papan peringkat mingguan juga butuh server ini. Skor yang dikirim browser bisa d
 
 ## Keputusan yang menunggu pemilik
 
-1. Akun Cloudflare untuk ruang main bersama dan papan peringkat, atau tetap di claude.ai saja.
+1. Akun dan izin memasang server Cloudflare untuk ruang main bersama dan papan peringkat. Kodenya sudah siap.
 2. Kapan situs GitHub Pages di `main` diperbarui dari hasil build `develop`.
 3. Siapa yang meninjau unsur budaya Bugis.

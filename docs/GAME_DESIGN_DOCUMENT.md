@@ -70,7 +70,7 @@ Kemiringan punya tiga tahap: stabil, goyah (5 derajat), dan bahaya (7,5 derajat)
 | Tantangan Harian **(ada)** | Level, rintangan, dan satu sasaran dari tanggal; sama untuk semua orang | 3 |
 | Tantangan **(ada)** | Satu aturan khusus di level mana pun; dua bintang berarti lulus. Tiap hari satu aturan memberi hadiah tambahan | 7 |
 | Tanpa Akhir **(ada)** | Etape demi etape yang makin berat, sampai rumah tidak bisa dibangun lagi. Kode jalur yang sama memberi jalur yang sama | 7 |
-| Main Bersama | 2 sampai 4 orang, bot mengisi sisanya **(ada, di claude.ai)**. Berlaku untuk semua mode | 9 untuk kode ruang |
+| Main Bersama | 2 sampai 4 orang, bot mengisi sisanya **(ada, di claude.ai)**. Berlaku untuk semua mode. Kode ruang dan tautan undangan untuk situs lain sudah dibuat, **menunggu servernya dipasang** | 9 |
 
 Di Balap Waktu, barang jatuh menambah 5 detik, nenek jatuh 5 detik, nenek pingsan 10 detik, dan rumah rusak sampai 20 detik. Medalinya:
 
@@ -183,6 +183,15 @@ Semuanya dibuat dari rumus, bukan salinan lagu daerah, dan belum ditinjau pemusi
 ## Raut dan gerak
 
 Wajah menceritakan keadaan tanpa HUD: takut saat rumah miring, mengejan saat beban berat, meringis saat terjatuh, dan tertawa saat sampai. Tim bersorak dengan tangan terangkat, memalu saat membangun kembali rumah, dan lesu saat gagal. Nenek dan warga ikut bereaksi. Semuanya hanya tampilan dan tidak mengubah aturan.
+
+## Papan peringkat
+
+Hanya untuk Balap Waktu yang dimainkan sendiri, karena di sana semua orang mendapat rintangan yang sama. Satu papan per level, dan semuanya mulai lagi setiap Senin pukul 00.00 WITA, jadi pemain baru selalu punya kesempatan.
+
+- Mengirim hasil selalu pilihan pemain, lewat tombol di layar hasil. Tidak pernah otomatis.
+- Pemain tercatat sebagai tokoh dan empat angka, misalnya *I Tenri 4821*. Tidak ada nama atau teks bebas, jadi tidak ada yang perlu dimoderasi.
+- Hanya waktu terbaik pekan ini yang dihitung. Ukuran tim dan peran ditampilkan, tidak dipisah.
+- Peringkat tidak memberi koin atau barang.
 
 ## Menu
 

@@ -502,7 +502,7 @@
 "Board.Days","Papan dimulai lagi dalam {0} hari.",""
 "Board.Hours","Papan dimulai lagi dalam {0} jam.",""
 "Board.Team","tim {0} orang",""
-"Board.Busy","Papan peringkat sedang ramai. Tunggu satu menit, lalu kirim lagi.",""
+"Board.Busy","Papan peringkat sedang ramai. Tunggu satu menit, lalu coba lagi.",""
 "Board.Rejected","Perjalanan ini tidak bisa dinilai server, jadi tidak masuk papan peringkat. Rekormu di perangkat ini tetap tersimpan.",""
 "Board.Unreachable","Papan peringkat tidak bisa dijangkau. Periksa internetmu, lalu coba lagi.",""
 "Web.RoomIntro","Buat ruang lalu kirim tautannya ke teman, atau ketik kode ruang temanmu. Namamu terlihat oleh orang di ruang itu.",""

@@ -76,8 +76,8 @@ export { Close };
 export class BoardObject {
   constructor(ctx) { this.board = new Board({ core, build, clock: () => Date.now() / 1000, sql: (command, ...values) => ctx.storage.sql.exec(command, ...values).toArray() }); }
   async fetch(request) {
-    let ask = null; try { ask = JSON.parse(await request.text()); } catch { /* dijawab di bawah */ }
-    const answer = !ask || typeof ask !== 'object' ? { error: 'bad' } : ask.tape === undefined ? await this.board.list(ask) : await this.board.submit(ask, request.headers.get('cf-connecting-ip') ?? '');
+    const place = request.headers.get('cf-connecting-ip') ?? ''; let ask = null; try { ask = JSON.parse(await request.text()); } catch { /* dijawab di bawah */ }
+    const answer = !ask || typeof ask !== 'object' ? { error: 'bad' } : ask.tape === undefined ? await this.board.list(ask, place) : await this.board.submit(ask, place);
     return new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   }
 }

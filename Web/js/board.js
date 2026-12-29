@@ -39,7 +39,7 @@ export function makeBoard({ $, t, server, sound, exact, swatch }) {
     const turn = ++asked, level = Number($('board-level').value); $('board-status').hidden = false; $('board-status').textContent = t('Menu.Loading'); $('board-list').replaceChildren(); $('board-me').hidden = true;
     let answer = null; try { answer = await ask({ level, key: deviceKey(false) }); } catch (error) { console.warn('papan', error?.name); }
     if (turn !== asked) return; // sudah memilih level lain
-    if (!answer || answer.error) { $('board-status').textContent = t('Board.Unreachable'); return; }
+    if (!answer || answer.error) { $('board-status').textContent = t(answer?.error === 'busy' ? 'Board.Busy' : 'Board.Unreachable'); return; }
     const hours = Math.ceil(answer.left / 3600), left = hours > 36 ? t('Board.Days', Math.round(hours / 24)) : t('Board.Hours', hours);
     $('board-status').textContent = answer.rows.length ? left : `${t('Board.Empty')} ${left}`;
     $('board-list').replaceChildren(...answer.rows.map((row, i) => line(i + 1, row, row.me)));

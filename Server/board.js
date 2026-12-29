@@ -8,7 +8,7 @@ export const LEVELS = 5, TOP = 20, MAX_TAPE = 240000;
 const CHARACTERS = 8, WEEK = 604800, SHIFT = 8 * 3600 - 4 * 86400; // pekan berganti Senin pukul 00.00 WITA
 export const weekOf = (seconds) => Math.floor((seconds + SHIFT) / WEEK), weekEnd = (week) => (week + 1) * WEEK - SHIFT;
 const KEY = /^[0-9a-f]{32}$/, isWhole = (value, count) => Number.isInteger(value) && value >= 0 && value < count;
-const DAILY = 4000, PER_KEY = 8, PER_PLACE = 20, SPAN = 60; // rekaman per hari, dan per pemain serta per alamat jaringan setiap menit
+const DAILY = 1000, PER_KEY = 8, PER_PLACE = 20, VIEWS = 60, SPAN = 60; // rekaman per hari; lalu setiap menit: rekaman per pemain, rekaman dan kunjungan per alamat jaringan
 
 // Memutar satu rekaman di modul yang masih segar, supaya tidak ada sisa dari pemain sebelumnya.
 export function replay(core, tape) {
@@ -34,18 +34,21 @@ export class Board {
   }
   async who(key) { return hexOf(`papan/${key}`); }
 
-  async list({ level, key }) {
-    if (!isWhole(level, LEVELS) || (key !== undefined && !KEY.test(key))) return { error: 'bad' };
-    const week = weekOf(this.clock()), who = key ? await this.who(key) : '';
-    const rows = this.sql('SELECT who, character, seconds, team, guard, medal FROM runs WHERE week = ? AND level = ? ORDER BY seconds, at LIMIT ?', week, level, TOP);
-    const [{ total }] = this.sql('SELECT COUNT(*) AS total FROM runs WHERE week = ? AND level = ?', week, level);
-    return { level, total, left: Math.max(0, Math.round(weekEnd(week) - this.clock())), me: who ? this.standing(week, level, who) : null,
-      rows: rows.map((row) => ({ character: row.character, tag: tagOf(row.who), seconds: row.seconds, team: row.team, guard: !!row.guard, medal: row.medal, me: row.who === who })) };
+  // Daftar satu level pekan ini, terurut, dibaca dari penyimpanan sekali saja setiap server bangun. Jatah baca harian yang habis
+  // akan ikut menghentikan ruang main bersama, jadi melihat papan tidak boleh membaca ulang semuanya.
+  table(week, level) {
+    if (this.week !== week) { this.week = week; this.tables = []; }
+    return (this.tables[level] ??= this.sql('SELECT who, seconds, at, character, team, guard, medal FROM runs WHERE week = ? AND level = ? ORDER BY seconds, at', week, level));
   }
   standing(week, level, who) {
-    const [mine] = this.sql('SELECT seconds, at, character FROM runs WHERE week = ? AND level = ? AND who = ?', week, level, who); if (!mine) return null;
-    const [{ ahead }] = this.sql('SELECT COUNT(*) AS ahead FROM runs WHERE week = ? AND level = ? AND (seconds < ? OR (seconds = ? AND (at < ? OR (at = ? AND who < ?))))', week, level, mine.seconds, mine.seconds, mine.at, mine.at, who);
-    return { rank: ahead + 1, seconds: mine.seconds, tag: tagOf(who), character: mine.character };
+    const table = this.table(week, level), i = table.findIndex((row) => row.who === who); if (i < 0) return null;
+    const { seconds, character } = table[i]; return { rank: i + 1, seconds, tag: tagOf(who), character };
+  }
+  async list({ level, key }, place = '') {
+    if (!isWhole(level, LEVELS) || (key !== undefined && !KEY.test(key))) return { error: 'bad' };
+    const week = weekOf(this.clock()), who = key ? await this.who(key) : ''; if (!this.allow(`v${place}`, VIEWS)) return { error: 'busy' };
+    const table = this.table(week, level), rows = table.slice(0, TOP).map((row) => ({ character: row.character, tag: tagOf(row.who), seconds: row.seconds, team: row.team, guard: !!row.guard, medal: row.medal, me: row.who === who }));
+    return { level, total: table.length, left: Math.max(0, Math.round(weekEnd(week) - this.clock())), me: who ? this.standing(week, level, who) : null, rows };
   }
 
   async submit({ key, character, build, tape }, place = '') {
@@ -62,7 +65,11 @@ export class Board {
     const week = weekOf(this.clock()), print = await hexOf(tape), { level } = run; this.sql('DELETE FROM runs WHERE week < ?', week); this.sql('DELETE FROM days WHERE day < ?', day);
     if (this.sql('SELECT who FROM runs WHERE tape = ? AND who <> ?', print, who).length) return { error: 'bad' }; // perjalanan orang lain
     const before = this.standing(week, level, who), better = !before || run.seconds < before.seconds;
-    if (better) this.sql('INSERT OR REPLACE INTO runs (week, level, who, seconds, at, character, team, guard, tier, medal, tape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', week, level, who, run.seconds, Math.floor(this.clock()), character, run.team, run.guard, run.tier, run.medal, print);
+    if (better) {
+      this.sql('INSERT OR REPLACE INTO runs (week, level, who, seconds, at, character, team, guard, tier, medal, tape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', week, level, who, run.seconds, Math.floor(this.clock()), character, run.team, run.guard, run.tier, run.medal, print);
+      const table = this.table(week, level).filter((row) => row.who !== who), row = { who, seconds: run.seconds, at: Math.floor(this.clock()), character, team: run.team, guard: run.guard, medal: run.medal }, after = table.findIndex((other) => other.seconds > run.seconds);
+      table.splice(after < 0 ? table.length : after, 0, row); this.tables[level] = table;
+    }
     return { level, seconds: run.seconds, better, before: before?.seconds ?? 0, me: this.standing(week, level, who) };
   }
 }

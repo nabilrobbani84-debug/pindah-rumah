@@ -502,7 +502,7 @@
 "Board.Days","The leaderboard restarts in {0} days.",""
 "Board.Hours","The leaderboard restarts in {0} hours.",""
 "Board.Team","team of {0}",""
-"Board.Busy","The leaderboard is busy. Wait a minute, then submit again.",""
+"Board.Busy","The leaderboard is busy. Wait a minute, then try again.",""
 "Board.Rejected","The server couldn't score this journey, so it isn't on the leaderboard. Your record on this device is still saved.",""
 "Board.Unreachable","The leaderboard can't be reached. Check your internet, then try again.",""
 "Web.RoomIntro","Create a room and send the link to friends, or type a friend's room code. People in the room can see your name.",""

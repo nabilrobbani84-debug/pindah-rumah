@@ -1,0 +1,22 @@
+// Pemasangan versi web di Cloudflare: halaman gim, ruang main bersama, dan papan peringkat dalam satu alamat.
+// Panduannya di Server/README.md. Tidak ada kunci rahasia di berkas ini, dan tidak perlu ada.
+{
+  "name": "pindah-rumah",
+  "main": "Server/main.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "out/web" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RoomObject" },
+      { "name": "BOARD", "class_name": "BoardObject" }
+    ]
+  },
+  // Paket gratis mengharuskan penyimpanan SQLite. Jenis penyimpanan tidak bisa diganti setelah terpasang.
+  "exports": {
+    "RoomObject": { "type": "durable-object", "storage": "sqlite" },
+    "BoardObject": { "type": "durable-object", "storage": "sqlite" }
+  },
+  // Alamat lain yang halamannya boleh memakai server ini, dipisah koma. Halaman dari alamat ini sendiri selalu boleh.
+  "vars": { "ORIGINS": "" },
+  "preview_urls": false
+}
